@@ -730,6 +730,8 @@ export const CollectionAndDecksView: React.FC<CollectionAndDecksViewProps> = ({
         card={inspectCard}
         customArtUrl={inspectCard ? customArtMap[inspectCard.id] : undefined}
         ownedCount={inspectCard ? collection[inspectCard.id] ?? 0 : undefined}
+        enableArtExpand
+        reducedMotion={reducedMotion}
         onClose={() => setInspectCard(null)}
       />
     </div>

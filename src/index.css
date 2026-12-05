@@ -600,11 +600,70 @@
   mix-blend-mode: screen;
 }
 
+/* Expanded artwork lightbox transitions (compositor-only, smooth open & close) */
+@keyframes artLightboxBackdropIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes artLightboxBackdropOut {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes artLightboxPanelIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0) scale(0.965);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes artLightboxPanelOut {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0) scale(0.975);
+  }
+}
+
+.art-lightbox-backdrop {
+  animation: artLightboxBackdropIn 200ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.art-lightbox-backdrop.is-closing {
+  animation: artLightboxBackdropOut 160ms ease-in forwards;
+}
+
+.art-lightbox-panel {
+  animation: artLightboxPanelIn 220ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.art-lightbox-panel.is-closing {
+  animation: artLightboxPanelOut 160ms ease-in forwards;
+}
+
 /* Reduced motion honors both OS preference and in-app setting (.reduced-motion class) */
 .reduced-motion .anim-idle-monster,
 .reduced-motion .anim-idle-spell,
 .reduced-motion .card-rarity-sweep,
-.reduced-motion .card-rarity-aura {
+.reduced-motion .card-rarity-aura,
+.reduced-motion .art-lightbox-backdrop,
+.reduced-motion .art-lightbox-panel {
   animation: none !important;
 }
 .reduced-motion .card-rarity-sweep {
@@ -627,7 +686,9 @@
   .anim-pack-body-open,
   .anim-dialogue-in,
   .card-rarity-sweep,
-  .card-rarity-aura {
+  .card-rarity-aura,
+  .art-lightbox-backdrop,
+  .art-lightbox-panel {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
   }

@@ -1,4 +1,5 @@
 import React, { useCallback, useRef, useState } from 'react';
+import { Maximize2 } from 'lucide-react';
 import {
   ARCHETYPE_META,
   CardDefinition,
@@ -54,6 +55,10 @@ interface GameCardProps {
   onClick?: () => void;
   onDoubleClick?: () => void;
   onInspect?: () => void;
+  /** Optional click handler bound strictly to the artwork window (used when card is not itself a button, e.g. inspection modal). */
+  onArtClick?: () => void;
+  /** Optional ref attached to the artwork expand button so focus can be restored on lightbox close. */
+  artButtonRef?: React.Ref<HTMLButtonElement>;
   onPointerDown?: (e: React.PointerEvent<HTMLElement>) => void;
   onPointerEnter?: () => void;
   onPointerLeave?: () => void;
@@ -150,6 +155,8 @@ export const GameCard: React.FC<GameCardProps> = ({
   animClass = '',
   onClick,
   onDoubleClick,
+  onArtClick,
+  artButtonRef,
   onPointerDown,
   onPointerEnter,
   onPointerLeave,
@@ -376,19 +383,44 @@ export const GameCard: React.FC<GameCardProps> = ({
 
       {/* Artwork Window — flat static plane separated from frame */}
       <div
-        className={`relative w-full overflow-hidden bg-[#0C0E11] ${
+        className={`relative z-10 w-full overflow-hidden bg-[#0C0E11] ${
           size === 'board'
             ? 'flex-1 min-h-0'
             : size === 'hand'
-            ? 'h-[45%] shrink-0'
+            ? 'h-[49%] shrink-0'
             : size === 'inspect'
-            ? 'h-[47%] shrink-0'
-            : 'h-[47%] shrink-0'
+            ? 'h-[52%] shrink-0'
+            : 'h-[52%] shrink-0'
         }`}
       >
-        <div className="absolute inset-0 w-full h-full">
-          <CardArtwork card={card} customArtUrl={customArtUrl} />
-        </div>
+        {onArtClick && !isInteractive ? (
+          <button
+            ref={artButtonRef}
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onArtClick();
+            }}
+            aria-label={`Ampliar ilustração de ${card.name}`}
+            title="Clique para ampliar a ilustração"
+            className="group/art relative block w-full h-full p-0 m-0 border-0 bg-transparent cursor-zoom-in focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#F2B45B]"
+          >
+            <div className="absolute inset-0 w-full h-full pointer-events-none">
+              <CardArtwork card={card} customArtUrl={customArtUrl} />
+            </div>
+            <span
+              aria-hidden="true"
+              className="absolute bottom-1.5 right-1.5 z-10 inline-flex items-center gap-1 px-1.5 py-1 bg-[#0A0C10]/82 border border-white/25 text-[9.5px] font-medium text-[#ECE6D8] opacity-80 group-hover/art:opacity-100 group-hover/art:border-[#F2B45B]/80 group-hover/art:text-[#F2B45B] group-focus-visible/art:opacity-100 transition-opacity duration-150"
+            >
+              <Maximize2 size={11} />
+              <span>Ampliar</span>
+            </span>
+          </button>
+        ) : (
+          <div className="absolute inset-0 w-full h-full">
+            <CardArtwork card={card} customArtUrl={customArtUrl} />
+          </div>
+        )}
 
         {/* Non-hue-only Locked Plate for unowned cards in collection/catalog */}
         {isLocked && size !== 'board' && size !== 'hand' && (

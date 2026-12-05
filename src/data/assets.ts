@@ -22,36 +22,222 @@ export const GENERATED_ASSETS = {
   cardMuralhaPedra: '/src/assets/images/card_muralha_pedra_1796458625584.jpg',
   cardCorvoCarniceiro: '/src/assets/images/card_corvo_carniceiro_1796458626684.jpg',
   cardRaposaAstuta: '/src/assets/images/card_raposa_astuta_1796458625807.jpg',
+  // Batch 3 — 6 Priority Painted Cards (21/63 total integrated painted artworks)
+  cardMarteloEscoria: '/src/assets/images/card_martelo_escoria_1796463411172.jpg',
+  cardAprendizBigorna: '/src/assets/images/card_aprendiz_bigorna_1796463379857.jpg',
+  cardFornalhaLinha: '/src/assets/images/card_fornalha_linha_1796463382819.jpg',
+  cardPiromanteFenda: '/src/assets/images/card_piromante_fenda_1796463385850.jpg',
+  cardDevoradorPedra: '/src/assets/images/card_devorador_pedra_1796463389870.jpg',
+  cardLoboColunas: '/src/assets/images/card_lobo_colunas_1796463389243.jpg',
+  // Batch 4 — 6 Painted Cards (#06, #10, #11, #12, #17, #18 — 27/63 total, Ferrúneos 12/12 complete)
+  cardOperarioFundidor: '/src/assets/images/card_operario_fundidor_1796463919457.jpg',
+  cardDesmontarPeca: '/src/assets/images/card_desmontar_peca_1796463923391.jpg',
+  cardReparoCampo: '/src/assets/images/card_reparo_campo_1796463926485.jpg',
+  cardFalhaTempera: '/src/assets/images/card_falha_tempera_1796463928880.jpg',
+  cardRastreadorBrasas: '/src/assets/images/card_rastreador_brasas_1796463930957.jpg',
+  cardVigiaCinzas: '/src/assets/images/card_vigia_cinzas_1796463931733.jpg',
+  // Batch 5 — 6 Painted Cards (#19, #20, #21, #23, #24, #28 — 33/63 total, Vigília 12/12 complete)
+  cardRajadaRepulsora: '/src/assets/images/card_rajada_repulsora_1796464213449.jpg',
+  cardFagulhaRuptura: '/src/assets/images/card_fagulha_ruptura_1796464216912.jpg',
+  cardFumacaCegante: '/src/assets/images/card_fumaca_cegante_1796464220040.jpg',
+  cardVentoBrasa: '/src/assets/images/card_vento_brasa_1796464222426.jpg',
+  cardExtincaoChamas: '/src/assets/images/card_extincao_chamas_1796464226662.jpg',
+  cardGuardiaoMonolito: '/src/assets/images/card_guardiao_monolito_1796464225785.jpg',
+  // Batch 6 — 6 Painted Orun Cards (#29, #30, #31, #32, #33, #35 — 39/63 total, #01-#35 consecutive)
+  cardEscavadorRocha: '/src/assets/images/card_escavador_rocha_1796464929260.jpg',
+  cardBaluarteBasalto: '/src/assets/images/card_baluarte_basalto_1796464932007.jpg',
+  cardDemolidorColunas: '/src/assets/images/card_demolidor_colunas_1796464936663.jpg',
+  cardArautoSismico: '/src/assets/images/card_arauto_sismico_1796464938955.jpg',
+  cardTremorTerra: '/src/assets/images/card_tremor_terra_1796464942704.jpg',
+  cardOferendaRocha: '/src/assets/images/card_oferenda_rocha_1796464942348.jpg',
+  // Batch 7 — 6 Painted Cards (#36 closes Orun 12/12; #39-#43 Feras — 45/63 total, #01-#43 consecutive)
+  cardFraturaTectonica: '/src/assets/images/card_fratura_tectonica_1796465197725.jpg',
+  cardUrsoPedra: '/src/assets/images/card_urso_pedra_1796465202565.jpg',
+  cardViboraFenda: '/src/assets/images/card_vibora_fenda_1796465205760.jpg',
+  cardCorujaVigia: '/src/assets/images/card_coruja_vigia_1796465209575.jpg',
+  cardJavaliCarga: '/src/assets/images/card_javali_carga_1796465215304.jpg',
+  cardFalcaoBatedor: '/src/assets/images/card_falcao_batedor_1796465215103.jpg',
+  // Batch 8 — 6 Painted Independent Cards (#44, #45, #47, #48, #49, #50 — 51/63 total, all 32/32 monsters done)
+  cardJavaliEscavador: '/src/assets/images/card_javali_escavador_1796465436920.jpg',
+  cardTartarugaCouracada: '/src/assets/images/card_tartaruga_couracada_1796465441257.jpg',
+  cardTouroCampo: '/src/assets/images/card_touro_campo_1796465444806.jpg',
+  cardSerpenteCinza: '/src/assets/images/card_serpente_cinza_1796465448062.jpg',
+  cardTerrenoInstavel: '/src/assets/images/card_terreno_instavel_1796465451582.jpg',
+  cardFossoEspinhos: '/src/assets/images/card_fosso_espinhos_1796465452014.jpg',
+  // Batch 9 — 6 Painted Cards (#51-#54 Independent spells, #55-#56 Ferrúneos responses — 57/63 total, Ferrúneos 14/14 & all spells complete)
+  cardInstintoMatilha: '/src/assets/images/card_instinto_matilha_1796465813930.jpg',
+  cardTrocaTrilha: '/src/assets/images/card_troca_trilha_1796465816319.jpg',
+  cardDissiparEncanto: '/src/assets/images/card_dissipar_encanto_1796465820026.jpg',
+  cardFolegoCacador: '/src/assets/images/card_folego_cacador_1796465823323.jpg',
+  cardRebitagemEmergencia: '/src/assets/images/card_rebitagem_emergencia_1796465827312.jpg',
+  cardContrapesoForja: '/src/assets/images/card_contrapeso_forja_1796465827964.jpg',
+  // Batch 10 (FINAL) — 6 Painted Response Cards (#57-#62 — 63/63 total, 100% catalog complete, 0 pending)
+  cardPassoFuligem: '/src/assets/images/card_passo_fuligem_1796466045783.jpg',
+  cardVeuCinzas: '/src/assets/images/card_veu_cinzas_1796466048879.jpg',
+  cardLastroBasalto: '/src/assets/images/card_lastro_basalto_1796466051725.jpg',
+  cardJuramentoMonolito: '/src/assets/images/card_juramento_monolito_1796466055082.jpg',
+  cardInstintoSobrevivencia: '/src/assets/images/card_instinto_sobrevivencia_1796466058887.jpg',
+  cardEsquivaInstintiva: '/src/assets/images/card_esquiva_instintiva_1796466059352.jpg',
 } as const;
 
 /**
  * Integrated painted raster artwork indexed by official card ID (1..63).
- * ONLY cards with genuine static painted image files appear here (15/63).
- * Remaining 48 cards render their temporary procedural vector fallback and are
- * explicitly tracked as 'pending_illustration' in CARD_ART_MANIFEST.
+ * All 63/63 cards have genuine static painted image files registered here (0 pending).
+ * CARD_ART_MANIFEST tracks every card truthfully against this registry.
  */
 export const BUILTIN_CARD_ART: Partial<Record<number, string>> = {
   1: GENERATED_ASSETS.heroColosso,
   2: GENERATED_ASSETS.cardMestreForja,
+  3: GENERATED_ASSETS.cardMarteloEscoria,
   4: GENERATED_ASSETS.cardSentinelaAco,
+  5: GENERATED_ASSETS.cardAprendizBigorna,
+  6: GENERATED_ASSETS.cardOperarioFundidor,
   7: GENERATED_ASSETS.cardLaminaRubra,
   8: GENERATED_ASSETS.cardPlacaTempera,
+  9: GENERATED_ASSETS.cardFornalhaLinha,
+  10: GENERATED_ASSETS.cardDesmontarPeca,
+  11: GENERATED_ASSETS.cardReparoCampo,
+  12: GENERATED_ASSETS.cardFalhaTempera,
   13: GENERATED_ASSETS.cardEspectroBrasa,
   14: GENERATED_ASSETS.heroArauto,
   15: GENERATED_ASSETS.cardCaoFuligem,
+  16: GENERATED_ASSETS.cardPiromanteFenda,
+  17: GENERATED_ASSETS.cardRastreadorBrasas,
+  18: GENERATED_ASSETS.cardVigiaCinzas,
+  19: GENERATED_ASSETS.cardRajadaRepulsora,
+  20: GENERATED_ASSETS.cardFagulhaRuptura,
+  21: GENERATED_ASSETS.cardFumacaCegante,
   22: GENERATED_ASSETS.cardPiraCinzas,
+  23: GENERATED_ASSETS.cardVentoBrasa,
+  24: GENERATED_ASSETS.cardExtincaoChamas,
   25: GENERATED_ASSETS.heroTita,
   26: GENERATED_ASSETS.cardGoliasRunico,
+  27: GENERATED_ASSETS.cardDevoradorPedra,
+  28: GENERATED_ASSETS.cardGuardiaoMonolito,
+  29: GENERATED_ASSETS.cardEscavadorRocha,
+  30: GENERATED_ASSETS.cardBaluarteBasalto,
+  31: GENERATED_ASSETS.cardDemolidorColunas,
+  32: GENERATED_ASSETS.cardArautoSismico,
+  33: GENERATED_ASSETS.cardTremorTerra,
   34: GENERATED_ASSETS.cardMuralhaPedra,
+  35: GENERATED_ASSETS.cardOferendaRocha,
+  36: GENERATED_ASSETS.cardFraturaTectonica,
   37: GENERATED_ASSETS.cardCorvoCarniceiro,
+  38: GENERATED_ASSETS.cardLoboColunas,
+  39: GENERATED_ASSETS.cardUrsoPedra,
+  40: GENERATED_ASSETS.cardViboraFenda,
+  41: GENERATED_ASSETS.cardCorujaVigia,
+  42: GENERATED_ASSETS.cardJavaliCarga,
+  43: GENERATED_ASSETS.cardFalcaoBatedor,
+  44: GENERATED_ASSETS.cardJavaliEscavador,
+  45: GENERATED_ASSETS.cardTartarugaCouracada,
   46: GENERATED_ASSETS.cardRaposaAstuta,
+  47: GENERATED_ASSETS.cardTouroCampo,
+  48: GENERATED_ASSETS.cardSerpenteCinza,
+  49: GENERATED_ASSETS.cardTerrenoInstavel,
+  50: GENERATED_ASSETS.cardFossoEspinhos,
+  51: GENERATED_ASSETS.cardInstintoMatilha,
+  52: GENERATED_ASSETS.cardTrocaTrilha,
+  53: GENERATED_ASSETS.cardDissiparEncanto,
+  54: GENERATED_ASSETS.cardFolegoCacador,
+  55: GENERATED_ASSETS.cardRebitagemEmergencia,
+  56: GENERATED_ASSETS.cardContrapesoForja,
+  57: GENERATED_ASSETS.cardPassoFuligem,
+  58: GENERATED_ASSETS.cardVeuCinzas,
+  59: GENERATED_ASSETS.cardLastroBasalto,
+  60: GENERATED_ASSETS.cardJuramentoMonolito,
+  61: GENERATED_ASSETS.cardInstintoSobrevivencia,
+  62: GENERATED_ASSETS.cardEsquivaInstintiva,
   63: GENERATED_ASSETS.cardQuebraRocha,
 };
 
-/** Optional framing scale overrides to ensure strict full-bleed edge cropping (no inner border). */
+/** Balanced default upward-biased focal fallback for custom imported artwork. */
+export const DEFAULT_CARD_ART_CROP_CLASS = 'object-[50%_38%]';
+
+/**
+ * Individual per-card focal framing positions (and full-bleed edge scale fixes)
+ * audited visually against every 3:4 painted illustration so primary subjects sit
+ * clearly inside the card art window without blind global shifting or clipping.
+ */
 export const CARD_ART_CROP_CLASS: Partial<Record<number, string>> = {
-  4: 'scale-[1.13] object-center',
+  // Ferrúneos (#01–#12)
+  1: 'object-[50%_18%]',
+  2: 'object-[50%_40%]',
+  3: 'object-[50%_20%]',
+  4: 'scale-[1.13] object-[50%_44%]',
+  5: 'object-[50%_38%]',
+  6: 'object-[50%_44%]',
+  7: 'object-[50%_58%]',
+  8: 'object-[50%_50%]',
+  9: 'object-[50%_68%]',
+  10: 'object-[50%_48%]',
+  11: 'object-[50%_62%]',
+  12: 'object-[50%_54%]',
+  // Vigília de Véspera (#13–#24)
+  13: 'object-[50%_26%]',
+  14: 'object-[50%_20%]',
+  15: 'object-[50%_44%]',
+  16: 'object-[50%_38%]',
+  17: 'object-[50%_46%]',
+  18: 'object-[50%_42%]',
+  19: 'object-[50%_58%]',
+  20: 'object-[50%_46%]',
+  21: 'object-[50%_50%]',
+  22: 'object-[50%_72%]',
+  23: 'object-[50%_50%]',
+  24: 'object-[50%_76%]',
+  // Despertos de Orun (#25–#36)
+  25: 'object-[50%_20%]',
+  26: 'object-[50%_26%]',
+  27: 'object-[50%_38%]',
+  28: 'object-[50%_44%]',
+  29: 'object-[50%_62%]',
+  30: 'object-[50%_34%]',
+  31: 'object-[50%_38%]',
+  32: 'object-[50%_38%]',
+  33: 'object-[50%_28%]',
+  34: 'object-[50%_58%]',
+  35: 'object-[50%_58%]',
+  36: 'object-[50%_42%]',
+  // Independentes & Feras (#37–#54)
+  37: 'object-[50%_38%]',
+  38: 'object-[50%_68%]',
+  39: 'object-[50%_52%]',
+  40: 'object-[50%_46%]',
+  41: 'object-[50%_26%]',
+  42: 'object-[50%_48%]',
+  43: 'object-[50%_24%]',
+  44: 'object-[50%_68%]',
+  45: 'object-[50%_62%]',
+  46: 'object-[50%_82%]',
+  47: 'scale-[1.10] object-center',
+  48: 'object-[50%_72%]',
+  49: 'object-[50%_64%]',
+  50: 'object-[50%_58%]',
+  51: 'object-[50%_46%]',
+  52: 'object-[50%_56%]',
+  53: 'object-[50%_46%]',
+  54: 'scale-[1.10] object-[50%_58%]',
+  // Respostas (#55–#62) e Quebra-Rocha (#63)
+  55: 'object-[50%_52%]',
+  56: 'object-[50%_54%]',
+  57: 'object-[50%_58%]',
+  58: 'object-[50%_48%]',
+  59: 'object-[50%_38%]',
+  60: 'object-[50%_44%]',
+  61: 'object-center',
+  62: 'object-[50%_54%]',
+  63: 'object-[50%_38%]',
 };
+
+/**
+ * Resolves the Tailwind focal/scale framing classes for a card inside its clipped artwork window.
+ * Custom user-imported art always receives the neutral default fallback rather than a built-in crop.
+ */
+export function getCardArtCropClass(cardId: number, customArtUrl?: string): string {
+  if (customArtUrl) return DEFAULT_CARD_ART_CROP_CLASS;
+  return CARD_ART_CROP_CLASS[cardId] ?? DEFAULT_CARD_ART_CROP_CLASS;
+}
 
 export type CardArtStatus = 'painted' | 'pending_illustration';
 

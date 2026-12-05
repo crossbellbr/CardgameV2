@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { ARCHETYPE_META, CardDefinition } from '../data/cards';
-import { BUILTIN_CARD_ART, CARD_ART_CROP_CLASS } from '../data/assets';
+import { BUILTIN_CARD_ART, getCardArtCropClass } from '../data/assets';
 
 interface CardArtworkProps {
   card: CardDefinition;
@@ -20,7 +20,7 @@ export const CardArtwork: React.FC<CardArtworkProps> = ({
 }) => {
   const src = customArtUrl ?? BUILTIN_CARD_ART[card.id];
   const [imgFailed, setImgFailed] = useState(false);
-  const cropClass = !customArtUrl ? CARD_ART_CROP_CLASS[card.id] ?? 'object-top' : 'object-top';
+  const cropClass = getCardArtCropClass(card.id, customArtUrl);
 
   if (src && !imgFailed) {
     return (
@@ -37,7 +37,7 @@ export const CardArtwork: React.FC<CardArtworkProps> = ({
           className="absolute inset-0 pointer-events-none"
           style={{
             background:
-              'linear-gradient(180deg, rgba(10,11,14,0.12) 0%, rgba(10,11,14,0) 38%, rgba(10,11,14,0.55) 100%)',
+              'linear-gradient(180deg, rgba(8,9,12,0.34) 0%, rgba(8,9,12,0) 20%, rgba(8,9,12,0) 70%, rgba(8,9,12,0.68) 100%)',
           }}
         />
       </div>

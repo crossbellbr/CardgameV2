@@ -11,7 +11,10 @@ import {
 } from '../data/cards';
 import {
   BUILTIN_CARD_ART,
+  CARD_ART_CROP_CLASS,
   CARD_ART_MANIFEST,
+  DEFAULT_CARD_ART_CROP_CLASS,
+  getCardArtCropClass,
   getCardArtStatus,
   PAINTED_CARD_IDS,
   PENDING_CARD_IDS,
@@ -83,13 +86,13 @@ test('§7: all 63 cards have clean non-empty effectText AND 63 unique non-empty 
   assert.equal(seenFlavor.size, 63);
 });
 
-test('§2: CARD_ART_MANIFEST tracks all 63 cards accurately (15 painted on disk, 48 pending_illustration)', () => {
+test('§2: CARD_ART_MANIFEST tracks all 63 cards accurately (63 painted on disk, 0 pending_illustration)', () => {
   assert.equal(CARD_ART_MANIFEST.length, 63);
-  assert.equal(PAINTED_CARD_IDS.length, 15);
-  assert.equal(PENDING_CARD_IDS.length, 48);
+  assert.equal(PAINTED_CARD_IDS.length, 63);
+  assert.equal(PENDING_CARD_IDS.length, 0);
   assert.deepEqual(
     [...PAINTED_CARD_IDS].sort((a, b) => a - b),
-    [1, 2, 4, 7, 8, 13, 14, 15, 22, 25, 26, 34, 37, 46, 63]
+    Array.from({ length: 63 }, (_, i) => i + 1)
   );
 
   for (const entry of CARD_ART_MANIFEST) {
@@ -432,4 +435,28 @@ test('§13: event-driven duelist dialogue maps resolved VisualEvents and stays s
     timestamp: 100,
   });
   assert.equal(quiet, null);
+});
+
+test('Art framing: all 63 cards have valid per-card focal classes, edge-bleed scales preserved, and official flavorText', () => {
+  assert.equal(CARDS.length, 63);
+  const validClassPattern = /^(?:scale-\[1\.\d{2}\]\s+)?object-(?:center|top|bottom|\[\d+%_\d+%\])$/;
+  for (const card of CARDS) {
+    assert.ok(
+      CARD_ART_CROP_CLASS[card.id],
+      `Card #${card.code} (${card.name}) should have an explicit focal class in CARD_ART_CROP_CLASS`
+    );
+    const resolved = getCardArtCropClass(card.id);
+    assert.match(resolved, validClassPattern, `Invalid crop class for #${card.code}: ${resolved}`);
+    // Custom imported artwork must always receive the neutral default crop fallback
+    assert.equal(getCardArtCropClass(card.id, 'data:image/png;base64,abc'), DEFAULT_CARD_ART_CROP_CLASS);
+    // Catalog narrative quote exists and is non-empty for the expanded artwork lightbox
+    assert.ok(
+      typeof card.flavorText === 'string' && card.flavorText.trim().length > 0,
+      `Card #${card.code} (${card.name}) is missing official flavorText`
+    );
+  }
+  // Edge-frame scale guards preserved for #04, #47, #54
+  assert.ok(getCardArtCropClass(4).includes('scale-[1.13]'));
+  assert.ok(getCardArtCropClass(47).includes('scale-[1.10]'));
+  assert.ok(getCardArtCropClass(54).includes('scale-[1.10]'));
 });
