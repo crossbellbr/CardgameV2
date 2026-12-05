@@ -1,0 +1,211 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Cinzel", Georgia, "Times New Roman", serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+
+  /* Core Dark Fantasy Neutrals (60-30-10) */
+  --color-abyss: #0D0E11;
+  --color-obsidian-bg: #121418;
+  --color-slate-surface: #181B21;
+  --color-slate-raised: #20242C;
+  --color-parchment: #ECE6D8;
+  --color-parchment-muted: #B8B0A0;
+  --color-stone-muted: #847E73;
+
+  /* Fixed Archetype Palettes (Direção Visual 1.1.0 §3.2) */
+  --color-ferr-primary: #A85E32;
+  --color-ferr-light: #F2B45B;
+  --color-ferr-shadow: #303A40;
+
+  --color-vig-primary: #9E3D2E;
+  --color-vig-light: #E58A43;
+  --color-vig-shadow: #494047;
+
+  --color-orun-primary: #202A31;
+  --color-orun-light: #81A7A0;
+  --color-orun-shadow: #50565A;
+
+  --color-ind-primary: #AEB6B7;
+  --color-ind-light: #D6C9A7;
+  --color-ind-shadow: #3D4148;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    background-color: #0D0E11;
+    color: #ECE6D8;
+    font-family: var(--font-sans);
+    letter-spacing: 0.01em;
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-display {
+    font-family: var(--font-display);
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible {
+    outline: 2px solid #F2B45B;
+    outline-offset: 2px;
+  }
+
+  /* Custom refined dark scrollbar */
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: #101216;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #333842;
+    border-radius: 3px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #4E5460;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.title-text-shadow {
+  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.9), 0 1px 3px rgba(0, 0, 0, 0.95);
+}
+
+.hud-num-stroke {
+  paint-order: stroke fill;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.95), 0 0 2px rgba(0, 0, 0, 0.95);
+}
+
+/* Compositor-only Card & VFX keyframes (Direção Visual 1.1.0 §5, §8) */
+@keyframes cardSummonSettle {
+  0% {
+    opacity: 0.72;
+    transform: scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes cardLungeUp {
+  0% {
+    transform: translateY(0) scale(1);
+  }
+  42% {
+    transform: translateY(-16px) scale(1.03);
+  }
+  100% {
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes cardLungeDown {
+  0% {
+    transform: translateY(0) scale(1);
+  }
+  42% {
+    transform: translateY(16px) scale(1.03);
+  }
+  100% {
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes cardImpactRecoil {
+  0% {
+    transform: translate(0, 0);
+  }
+  25% {
+    transform: translate(-4px, 3px);
+  }
+  60% {
+    transform: translate(3px, -2px);
+  }
+  100% {
+    transform: translate(0, 0);
+  }
+}
+
+@keyframes cardDestroyFade {
+  0% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}
+
+@keyframes atkDeltaPulse {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.22);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes packRevealFlip {
+  0% {
+    opacity: 0;
+    transform: translateY(18px) scale(0.92);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.anim-summon {
+  animation: cardSummonSettle 160ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.anim-lunge-up {
+  animation: cardLungeUp 480ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.anim-lunge-down {
+  animation: cardLungeDown 480ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.anim-impact {
+  animation: cardImpactRecoil 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.anim-atk-pulse {
+  animation: atkDeltaPulse 280ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.anim-pack-reveal {
+  animation: packRevealFlip 340ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-summon,
+  .anim-lunge-up,
+  .anim-lunge-down,
+  .anim-impact,
+  .anim-atk-pulse,
+  .anim-pack-reveal {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
