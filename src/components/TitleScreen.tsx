@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { BookOpen, History, Layers, Package, Settings, Swords } from 'lucide-react';
+import { BookOpen, Compass, History, Layers, Package, Settings, Swords } from 'lucide-react';
 import { DeckDefinition } from '../data/cards';
 import { GENERATED_ASSETS } from '../data/assets';
+import { AiOpponentMode } from '../utils/storage';
 import { HollowStarEmblem, PointsCoinIcon } from './GameIcons';
 
 interface TitleScreenProps {
@@ -10,9 +11,12 @@ interface TitleScreenProps {
   allDecks: DeckDefinition[];
   selectedPlayerDeckId: string;
   selectedAiDeckId: string;
+  aiOpponentMode: AiOpponentMode;
+  activeRoguelikeStage?: number | null;
   onSelectPlayerDeck: (id: string) => void;
-  onSelectAiDeck: (id: string) => void;
+  onSelectAiOpponentOption: (value: string) => void;
   onStartDuel: () => void;
+  onOpenRoguelike: () => void;
   onOpenCollection: () => void;
   onOpenPacks: () => void;
   onOpenTutorial: () => void;
@@ -30,9 +34,12 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
   allDecks,
   selectedPlayerDeckId,
   selectedAiDeckId,
+  aiOpponentMode,
+  activeRoguelikeStage,
   onSelectPlayerDeck,
-  onSelectAiDeck,
+  onSelectAiOpponentOption,
   onStartDuel,
+  onOpenRoguelike,
   onOpenCollection,
   onOpenPacks,
   onOpenTutorial,
@@ -48,7 +55,10 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
-      if (target && (target.tagName === 'SELECT' || target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) {
+      if (
+        target &&
+        (target.tagName === 'SELECT' || target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')
+      ) {
         return;
       }
       if (e.key === 'Enter' || e.key === ' ') {
@@ -66,6 +76,8 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [onStartDuel]);
 
+  const aiSelectValue = aiOpponentMode === 'random' ? '__random__' : selectedAiDeckId;
+
   return (
     <div className="relative h-screen w-screen overflow-hidden bg-[#0D0E11] text-[#F1EBE0] flex flex-col justify-between select-none">
       {/* Full-viewport painted dark-fantasy backdrop */}
@@ -81,12 +93,12 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_72%_46%,#2C221A_0%,#14171D_48%,#0B0C0F_100%)]" />
       )}
 
-      {/* Subtle directional readability scrim on left negative space (leaves monolith clean on right) */}
+      {/* Subtle directional readability scrim on left negative space */}
       <div
         className="pointer-events-none absolute inset-0"
         style={{
           background:
-            'linear-gradient(90deg, rgba(10,11,14,0.92) 0%, rgba(10,11,14,0.72) 40%, rgba(10,11,14,0.18) 72%, rgba(10,11,14,0.35) 100%)',
+            'linear-gradient(90deg, rgba(10,11,14,0.93) 0%, rgba(10,11,14,0.74) 42%, rgba(10,11,14,0.18) 74%, rgba(10,11,14,0.35) 100%)',
         }}
       />
       <div
@@ -96,7 +108,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
         }}
       />
 
-      {/* Quiet top-right balance strip (NO marketing header bar) */}
+      {/* Quiet top-right balance strip */}
       <div className="relative z-10 flex items-center justify-end px-8 pt-6 gap-6 text-xs text-[#D6C9A7] tabular-nums">
         {recoveredNotice && (
           <div className="mr-auto flex items-center gap-3 px-3 py-1.5 bg-[#2A1D18]/90 border border-[#E58A43]/60 text-[#F1EBE0]">
@@ -122,10 +134,10 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
         </span>
       </div>
 
-      {/* Left-aligned main title lockup & primary actions (Stage Approach #4) */}
-      <main className="relative z-10 px-10 md:px-16 max-w-2xl my-auto space-y-7">
+      {/* Left-aligned main title lockup & primary actions */}
+      <main className="relative z-10 px-10 md:px-16 max-w-2xl my-auto space-y-6">
         <div className="space-y-3">
-          <HollowStarEmblem size={58} className="drop-shadow-[0_4px_18px_rgba(0,0,0,0.85)]" />
+          <HollowStarEmblem size={56} className="drop-shadow-[0_4px_18px_rgba(0,0,0,0.85)]" />
           <h1 className="font-display text-5xl md:text-6xl font-bold tracking-[0.06em] text-[#F6F1E7] leading-[1.02] title-text-shadow">
             ESTRELA OCA
           </h1>
@@ -138,12 +150,13 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
         </div>
 
         {/* Compact duel deck selectors */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-md pt-1">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-lg pt-1">
           <label className="block space-y-1">
             <span className="text-[11px] uppercase tracking-wider text-[#B8B0A0] title-text-shadow">
               Seu Deck
             </span>
             <select
+              aria-label="Seu Deck"
               value={selectedPlayerDeckId}
               onChange={(e) => onSelectPlayerDeck(e.target.value)}
               className="w-full px-3 py-2 bg-[#14171D]/92 border border-white/18 text-xs text-[#F4EFE4] focus:border-[#F2B45B] focus:outline-none cursor-pointer"
@@ -160,15 +173,19 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
               Adversário (IA)
             </span>
             <select
-              value={selectedAiDeckId}
-              onChange={(e) => onSelectAiDeck(e.target.value)}
+              aria-label="Adversário (IA)"
+              value={aiSelectValue}
+              onChange={(e) => onSelectAiOpponentOption(e.target.value)}
               className="w-full px-3 py-2 bg-[#14171D]/92 border border-white/18 text-xs text-[#F4EFE4] focus:border-[#F2B45B] focus:outline-none cursor-pointer"
             >
-              {allDecks.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.name}
-                </option>
-              ))}
+              <option value="__random__">Aleatório · Deck Gerado (30 cartas)</option>
+              <optgroup label="Decks Fixos">
+                {allDecks.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.name}
+                  </option>
+                ))}
+              </optgroup>
             </select>
           </label>
         </div>
@@ -191,7 +208,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
           </div>
         )}
 
-        {/* 3 primary buttons */}
+        {/* Primary duel & mode actions */}
         <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-3 pt-1">
           <button
             type="button"
@@ -204,6 +221,20 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
           >
             <Swords size={16} />
             <span>Jogar Duelo</span>
+          </button>
+
+          <button
+            type="button"
+            data-testid="open-roguelike-btn"
+            onClick={onOpenRoguelike}
+            className="inline-flex items-center justify-center gap-2 px-5 py-3.5 bg-[#162024]/92 hover:bg-[#1E2C31] border border-[#81A7A0]/70 text-[#E4F0ED] font-display font-semibold text-xs tracking-[0.06em] uppercase transition-colors cursor-pointer"
+          >
+            <Compass size={15} className="text-[#81A7A0]" />
+            <span>
+              {activeRoguelikeStage
+                ? `Continuar Jornada (${activeRoguelikeStage}/5)`
+                : 'Jornada Roguelike'}
+            </span>
           </button>
 
           <button

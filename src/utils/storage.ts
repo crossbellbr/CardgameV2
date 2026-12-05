@@ -7,10 +7,17 @@ import {
   STARTER_DECKS,
 } from '../data/cards';
 import { PackType, validateDeck } from '../engine/economy';
+import {
+  RoguelikeRunState,
+  RoguelikeRunSummary,
+  sanitizeRoguelikeRun,
+} from '../engine/roguelike';
 
-/** Storage key preserved across v1 -> v2 so existing player saves migrate seamlessly in place. */
+/** Storage key preserved across v1 -> v2 -> v3 so existing player saves migrate seamlessly in place. */
 export const SAVE_STORAGE_KEY = 'estrela_oca_save_v1';
-export const SAVE_SCHEMA_VERSION = 2;
+export const SAVE_SCHEMA_VERSION = 3;
+
+export type AiOpponentMode = 'random' | 'fixed';
 
 export interface MatchHistoryRecord {
   id: string;
@@ -23,6 +30,8 @@ export interface MatchHistoryRecord {
   aiFinalPv: number;
   pointsAwarded: number;
   reason: string;
+  mode?: 'quick' | 'roguelike';
+  roguelikeStage?: number;
 }
 
 export interface PackTransactionLog {
@@ -50,9 +59,13 @@ export interface SaveData {
   customDecks: DeckDefinition[];
   selectedPlayerDeckId: string;
   selectedAiDeckId: string;
+  aiOpponentMode: AiOpponentMode;
   matchHistory: MatchHistoryRecord[];
   processedMatchIds: string[];
   packHistory: PackTransactionLog[];
+  activeRoguelikeRun: RoguelikeRunState | null;
+  claimedRoguelikeRunIds: string[];
+  roguelikeHistory: RoguelikeRunSummary[];
   settings: UserSettings;
   recoveredFromCorruption?: boolean;
   migratedFromVersion?: number;
@@ -78,7 +91,7 @@ function pickDefaultAiDeck(playerStarterId: string): string {
 }
 
 /**
- * Creates a fresh v2 save.
+ * Creates a fresh v3 save.
  * When `starterDeckId` is omitted, starts awaiting first-access starter selection
  * (`onboardingCompleted: false`, empty owned `collection: {}`).
  * When `starterDeckId` is supplied, seeds ONLY that starter deck's cards (18 unique / 30 copies).
@@ -96,9 +109,13 @@ export function createDefaultSave(starterDeckId?: string): SaveData {
     customDecks: [],
     selectedPlayerDeckId: validStarter ?? STARTER_DECKS[0].id,
     selectedAiDeckId: validStarter ? pickDefaultAiDeck(validStarter) : STARTER_DECKS[1].id,
+    aiOpponentMode: 'random',
     matchHistory: [],
     processedMatchIds: [],
     packHistory: [],
+    activeRoguelikeRun: null,
+    claimedRoguelikeRunIds: [],
+    roguelikeHistory: [],
     settings: {
       audioEnabled: true,
       audioVolume: 0.45,
@@ -137,11 +154,13 @@ function sanitizeSaveWithWarnings(raw: unknown): ParsedSaveResult | null {
   }
 
   const warnings: string[] = [];
-  const rawVersion = typeof obj.version === 'number' && Number.isFinite(obj.version) ? obj.version : 1;
+  const rawVersion =
+    typeof obj.version === 'number' && Number.isFinite(obj.version) ? obj.version : 1;
 
-  // Detect legacy v1 save so we migrate 100% of player's owned cards, points, decks and history losslessly.
+  // Detect legacy v1 / v2 saves so we migrate 100% of owned cards, points, decks, and history losslessly.
   const isLegacyV1 =
-    rawVersion === 1 || (obj.onboardingCompleted === undefined && rawVersion < SAVE_SCHEMA_VERSION);
+    rawVersion === 1 || (obj.onboardingCompleted === undefined && rawVersion < 2);
+  const wasMigrated = rawVersion < SAVE_SCHEMA_VERSION;
 
   // CRITICAL: Start from an empty map — never backfill unowned starter cards!
   const cleanCollection: Record<number, number> = {};
@@ -258,6 +277,9 @@ function sanitizeSaveWithWarnings(raw: unknown): ParsedSaveResult | null {
     ? rawAiDeckId
     : pickDefaultAiDeck(selectedPlayerDeckId);
 
+  const aiOpponentMode: AiOpponentMode =
+    obj.aiOpponentMode === 'fixed' ? 'fixed' : 'random';
+
   const rawSettings =
     obj.settings && typeof obj.settings === 'object'
       ? (obj.settings as Partial<UserSettings>)
@@ -281,13 +303,49 @@ function sanitizeSaveWithWarnings(raw: unknown): ParsedSaveResult | null {
   const processedMatchIds = Array.isArray(obj.processedMatchIds)
     ? (obj.processedMatchIds as unknown[])
         .filter((x): x is string => typeof x === 'string')
-        .slice(-100)
+        .slice(-150)
     : [];
 
   const packHistory = Array.isArray(obj.packHistory)
     ? (obj.packHistory as PackTransactionLog[])
         .filter((p) => p && typeof p === 'object' && typeof p.transactionId === 'string')
         .slice(0, 60)
+    : [];
+
+  let activeRoguelikeRun: RoguelikeRunState | null = null;
+  if (obj.activeRoguelikeRun !== undefined && obj.activeRoguelikeRun !== null) {
+    const cleaned = sanitizeRoguelikeRun(obj.activeRoguelikeRun);
+    if (cleaned) {
+      // Ensure referenced player deck still exists
+      if (!allDeckIds.has(cleaned.playerDeckId)) {
+        cleaned.playerDeckId = selectedPlayerDeckId;
+      }
+      activeRoguelikeRun = cleaned;
+    } else {
+      warnings.push('A jornada roguelike salva estava corrompida e foi reiniciada.');
+    }
+  }
+
+  const claimedRoguelikeRunIds = Array.isArray(obj.claimedRoguelikeRunIds)
+    ? Array.from(
+        new Set(
+          (obj.claimedRoguelikeRunIds as unknown[]).filter(
+            (x): x is string => typeof x === 'string' && x.trim().length > 0
+          )
+        )
+      ).slice(-200)
+    : [];
+
+  const roguelikeHistory = Array.isArray(obj.roguelikeHistory)
+    ? (obj.roguelikeHistory as RoguelikeRunSummary[])
+        .filter(
+          (h) =>
+            h &&
+            typeof h === 'object' &&
+            typeof h.runId === 'string' &&
+            (h.status === 'completed' || h.status === 'failed')
+        )
+        .slice(0, 40)
     : [];
 
   const save: SaveData = {
@@ -299,11 +357,15 @@ function sanitizeSaveWithWarnings(raw: unknown): ParsedSaveResult | null {
     customDecks: validCustomDecks,
     selectedPlayerDeckId,
     selectedAiDeckId,
+    aiOpponentMode,
     matchHistory,
     processedMatchIds,
     packHistory,
+    activeRoguelikeRun,
+    claimedRoguelikeRunIds,
+    roguelikeHistory,
     settings,
-    ...(isLegacyV1 ? { migratedFromVersion: rawVersion } : {}),
+    ...(wasMigrated ? { migratedFromVersion: rawVersion } : {}),
   };
 
   return { save, warnings };

@@ -1,4 +1,4 @@
-import { getCard, CardDefinition } from '../data/cards';
+import { getCard, getMonsterClass, CardDefinition } from '../data/cards';
 import {
   ActionValidation,
   AttachedEquipment,
@@ -1896,7 +1896,7 @@ function resolveMonsterEntrance(
       // Operário Fundidor: if controller has OTHER allied Guerreiro or Guardião, +2 ATK unique permanent mod
       const hasOther = ps.monsters.some((m) => {
         if (!m || m.instanceId === monster.instanceId) return false;
-        const cls = getCard(m.cardId).cardClass;
+        const cls = getMonsterClass(getCard(m.cardId));
         return cls === 'Guerreiro' || cls === 'Guardião';
       });
       if (hasOther) {
@@ -2701,7 +2701,7 @@ export function canSpellBeActivated(
       // Fagulha de Ruptura: requires allied Mago or Ladino
       const ok = ps.monsters.some((m) => {
         if (!m) return false;
-        const cls = getCard(m.cardId).cardClass;
+        const cls = getMonsterClass(getCard(m.cardId));
         return cls === 'Mago' || cls === 'Ladino';
       });
       return ok
@@ -2758,7 +2758,7 @@ export function canSpellBeActivated(
     case 51: {
       // Instinto de Matilha: allied Monstro class without persistent mod
       const ok = ps.monsters.some(
-        (m) => m && getCard(m.cardId).cardClass === 'Monstro' && m.persistentModifier === null
+        (m) => m && getMonsterClass(getCard(m.cardId)) === 'Monstro' && m.persistentModifier === null
       );
       return ok
         ? { valid: true }
@@ -3123,7 +3123,7 @@ function validateExplicitSpellTarget(
     case 51:
       if (target.col !== undefined) {
         const m = ps.monsters[target.col];
-        if (!m || getCard(m.cardId).cardClass !== 'Monstro' || m.persistentModifier !== null) {
+        if (!m || getMonsterClass(getCard(m.cardId)) !== 'Monstro' || m.persistentModifier !== null) {
           return {
             valid: false,
             reason: 'Instinto de Matilha exige aliado da classe Monstro sem modificador persistente.',
@@ -3758,7 +3758,7 @@ function resolveSpellActivation(
         target.col ??
         COLUMNS.find((c) => {
           const m = ps.monsters[c];
-          return m && getCard(m.cardId).cardClass === 'Monstro' && m.persistentModifier === null;
+          return m && getMonsterClass(getCard(m.cardId)) === 'Monstro' && m.persistentModifier === null;
         })!;
       const am = ps.monsters[col];
       emitVisual(state, {

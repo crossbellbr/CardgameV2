@@ -53,6 +53,14 @@ export const TutorialView: React.FC<{ onBack: () => void }> = ({ onBack }) => {
       title: '12. Economia, Coleção e Progressão Local',
       body: 'No primeiro acesso, você escolhe 1 dos 4 decks iniciais para formar sua coleção inicial (18 cartas únicas / 30 cópias). Os outros três decks iniciais continuam gratuitos como decks prontos apenas para jogar, sem conceder propriedade automática no construtor. Partidas concluídas concedem Pontos: 100 por vitória, 60 por empate, 40 por derrota e 0 por abandono. Use Pontos para abrir Pacote Geral (350), Independente (600) ou de Arquétipo (700).',
     },
+    {
+      title: '13. Classes Exclusivas de Monstros e Controles',
+      body: 'Apenas Monstros possuem Classe (Guardião, Guerreiro, Mago, Ladino ou Monstro); Magias e Cartas Resposta nunca possuem Classe e não contam em sinergias de Classe. Durante o duelo, você pode arrastar qualquer carta jogável da mão (inclusive Cartas Resposta elegíveis) diretamente até a zona destacada ou usar clique e teclado. Selecionar cartas na mão mantém os botões Mover e Sacrificar vinculados ao monstro aliado selecionado em campo.',
+    },
+    {
+      title: '14. Jornada da Estrela Oca (Modo Roguelike)',
+      body: 'Encare uma sequência ramificada de 5 etapas contra adversários com decks gerados aleatoriamente a partir de todo o catálogo de 63 cartas. Cada vitória libera os caminhos conectados até o Chefe Final e concluir a 5.ª etapa concede +100 Pontos de bônus (além das recompensas normais de partida). Derrota, empate ou desistência encerram a jornada imediatamente sem bônus.',
+    },
   ];
 
   return (

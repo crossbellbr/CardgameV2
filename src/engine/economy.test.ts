@@ -36,9 +36,9 @@ test('catalog integrity: 63 official cards, exact rarities, pools, parcels, and 
   assert.equal(findCard(64), undefined);
   assert.equal(findCard(-5), undefined);
 
-  // Built-in painted artwork registry matches count (3 heroes + 6 newly generated cards = 9)
+  // Built-in painted artwork registry matches count (15 painted cards integrated)
   assert.equal(BUILTIN_CARD_ART_COUNT, Object.keys(BUILTIN_CARD_ART).length);
-  assert.equal(BUILTIN_CARD_ART_COUNT, 9);
+  assert.equal(BUILTIN_CARD_ART_COUNT, 15);
 
   // Exact Doc Complementar §12.1 rarity counts
   const rarityCounts: Record<string, number> = {};

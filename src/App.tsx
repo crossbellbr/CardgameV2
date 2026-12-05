@@ -8,6 +8,14 @@ import {
   PackType,
   validatePlayableDeck,
 } from './engine/economy';
+import { generateOpponentDeck } from './engine/deckGenerator';
+import {
+  canStartRoguelikeNode,
+  createRoguelikeRun,
+  markRoguelikeNodeActive,
+  resolveRoguelikeBattle,
+  RoguelikeRunSummary,
+} from './engine/roguelike';
 import { GameState } from './engine/types';
 import {
   claimInitialStarterDeck,
@@ -27,10 +35,11 @@ import {
 } from './utils/artStorage';
 import { soundFx } from './utils/audio';
 import { TitleScreen } from './components/TitleScreen';
-import { DuelArena } from './components/DuelArena';
+import { DuelArena, DuelRoguelikeContext } from './components/DuelArena';
 import { CollectionAndDecksView } from './components/CollectionAndDecksView';
 import { PacksView } from './components/PacksView';
 import { ArtStudioView } from './components/ArtStudioView';
+import { RoguelikeView } from './components/RoguelikeView';
 import { HistoryView, SettingsView, TutorialView } from './components/SecondaryViews';
 import { VisualFxLab } from './components/VisualFxLab';
 import { StarterOnboardingOverlay } from './components/StarterOnboardingOverlay';
@@ -38,6 +47,7 @@ import { StarterOnboardingOverlay } from './components/StarterOnboardingOverlay'
 type Screen =
   | 'title'
   | 'duel'
+  | 'roguelike'
   | 'collection'
   | 'packs'
   | 'art_studio'
@@ -49,6 +59,17 @@ type Screen =
 interface ActiveMatchSession {
   matchId: string;
   initialState: GameState;
+  opponentSubtitle?: string;
+  roguelike?: {
+    runId: string;
+    nodeId: string;
+    stage: number;
+    nodeLabel: string;
+    opponentTitle: string;
+    strategyLabel: string;
+    isBoss: boolean;
+  };
+  roguelikeBonusAwarded?: number;
 }
 
 export default function App() {
@@ -60,6 +81,8 @@ export default function App() {
   const [customArtMap, setCustomArtMap] = useState<Record<number, string>>({});
   const [screen, setScreen] = useState<Screen>('title');
   const [session, setSession] = useState<ActiveMatchSession | null>(null);
+  const sessionRef = useRef<ActiveMatchSession | null>(session);
+  sessionRef.current = session;
   const [deckErrorNotice, setDeckErrorNotice] = useState<string | null>(null);
 
   const allDecks = useMemo<DeckDefinition[]>(
@@ -72,7 +95,12 @@ export default function App() {
     soundFx.configure(save.settings.audioEnabled, save.settings.audioVolume);
   }, [save.settings.audioEnabled, save.settings.audioVolume]);
 
-  // Persist save changes (also commits lossless v1 -> v2 migration immediately)
+  // Apply root .reduced-motion helper class when setting is toggled
+  useEffect(() => {
+    document.documentElement.classList.toggle('reduced-motion', save.settings.reducedMotion);
+  }, [save.settings.reducedMotion]);
+
+  // Persist save changes (also commits lossless v1/v2 -> v3 migration immediately)
   useEffect(() => {
     persistSaveData(save);
   }, [save]);
@@ -88,7 +116,7 @@ export default function App() {
     };
   }, []);
 
-  // Build and start a fresh deterministic duel with strict pre-match deck validation
+  // Build and start a fresh quick duel (uses random generated valid 30-card AI deck by default!)
   const startNewDuel = useCallback(
     (overridePlayerDeckId?: string, forceFirstPlayer?: 'player' | 'ai') => {
       const current = saveRef.current;
@@ -96,8 +124,6 @@ export default function App() {
       const pDeck =
         decks.find((d) => d.id === (overridePlayerDeckId ?? current.selectedPlayerDeckId)) ??
         STARTER_DECKS[0];
-      const aiDeck =
-        decks.find((d) => d.id === current.selectedAiDeckId) ?? STARTER_DECKS[1];
 
       const pCheck = validatePlayableDeck(pDeck, current.collection);
       if (!pCheck.valid) {
@@ -107,29 +133,159 @@ export default function App() {
         return;
       }
 
-      const aiCheck = validatePlayableDeck(aiDeck, current.collection);
-      const effectiveAiDeck = aiCheck.valid ? aiDeck : STARTER_DECKS[1];
+      let aiCards: number[];
+      let aiDeckName: string;
+      let aiName: string;
+      let opponentSubtitle: string | undefined;
+
+      if (current.aiOpponentMode === 'fixed') {
+        const aiDeck =
+          decks.find((d) => d.id === current.selectedAiDeckId) ?? STARTER_DECKS[1];
+        const aiCheck = validatePlayableDeck(aiDeck, current.collection);
+        const effectiveAiDeck = aiCheck.valid ? aiDeck : STARTER_DECKS[1];
+        aiCards = effectiveAiDeck.cards;
+        aiDeckName = effectiveAiDeck.name;
+        aiName = 'Guardião da Estrela';
+      } else {
+        const generated = generateOpponentDeck();
+        aiCards = generated.deck.cards;
+        aiDeckName = generated.deck.name;
+        aiName = generated.name;
+        opponentSubtitle = generated.strategyLabel;
+      }
 
       setDeckErrorNotice(null);
       const matchId = `match-${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
       const initialState = createMatch({
         playerDeck: pDeck.cards,
-        aiDeck: effectiveAiDeck.cards,
+        aiDeck: aiCards,
         playerDeckName: pDeck.name,
-        aiDeckName: effectiveAiDeck.name,
+        aiDeckName,
         playerName: 'Você',
-        aiName: 'Guardião da Estrela',
+        aiName,
         forceFirstPlayer,
       });
 
-      setSession({ matchId, initialState });
+      const nextSession: ActiveMatchSession = {
+        matchId,
+        initialState,
+        opponentSubtitle,
+      };
+      sessionRef.current = nextSession;
+      setSession(nextSession);
       setScreen('duel');
       document.body.dataset.state = 'playing';
     },
     []
   );
 
-  // Internal URL query parameter triggers (?autostart=1, ?lab=1, ?art=1)
+  // Roguelike handlers (§11)
+  const handleStartNewRoguelikeRun = useCallback((deckId: string) => {
+    const current = saveRef.current;
+    const decks = [...STARTER_DECKS, ...current.customDecks];
+    const pDeck = decks.find((d) => d.id === deckId) ?? STARTER_DECKS[0];
+    const check = validatePlayableDeck(pDeck, current.collection);
+    if (!check.valid) {
+      setDeckErrorNotice(`Deck "${pDeck.name}" não está válido para iniciar jornada: ${check.errors[0]}`);
+      return;
+    }
+    const run = createRoguelikeRun(pDeck.id, pDeck.name);
+    setSave((prev) => {
+      const next: SaveData = {
+        ...prev,
+        selectedPlayerDeckId: pDeck.id,
+        activeRoguelikeRun: run,
+      };
+      saveRef.current = next;
+      persistSaveData(next);
+      return next;
+    });
+  }, []);
+
+  const handleAbandonRoguelikeRun = useCallback(() => {
+    setSave((prev) => {
+      if (!prev.activeRoguelikeRun) return prev;
+      const run = prev.activeRoguelikeRun;
+      const summary: RoguelikeRunSummary = {
+        runId: run.runId,
+        finishedAt: new Date().toISOString(),
+        status: 'failed',
+        stagesCleared: run.completedNodeIds.length,
+        playerDeckName: run.playerDeckName,
+        bonusPointsAwarded: 0,
+      };
+      const alreadyLogged = prev.roguelikeHistory.some((h) => h.runId === run.runId);
+      const next: SaveData = {
+        ...prev,
+        activeRoguelikeRun: null,
+        roguelikeHistory: alreadyLogged
+          ? prev.roguelikeHistory
+          : [summary, ...prev.roguelikeHistory].slice(0, 40),
+      };
+      saveRef.current = next;
+      persistSaveData(next);
+      return next;
+    });
+  }, []);
+
+  const handleStartRoguelikeBattle = useCallback((nodeId: string) => {
+    const current = saveRef.current;
+    const run = current.activeRoguelikeRun;
+    if (!run || !canStartRoguelikeNode(run, nodeId)) return;
+    const node = run.nodes.find((n) => n.id === nodeId);
+    if (!node) return;
+
+    const decks = [...STARTER_DECKS, ...current.customDecks];
+    const pDeck =
+      decks.find((d) => d.id === run.playerDeckId) ??
+      decks.find((d) => d.id === current.selectedPlayerDeckId) ??
+      STARTER_DECKS[0];
+    const pCheck = validatePlayableDeck(pDeck, current.collection);
+    if (!pCheck.valid) {
+      setDeckErrorNotice(`Deck "${pDeck.name}" inválido: ${pCheck.errors[0]}`);
+      return;
+    }
+
+    const updatedRun = markRoguelikeNodeActive(run, nodeId);
+    setSave((prev) => {
+      const next: SaveData = { ...prev, activeRoguelikeRun: updatedRun };
+      saveRef.current = next;
+      persistSaveData(next);
+      return next;
+    });
+
+    const matchId = `rl-${run.runId}-${nodeId}-${Date.now()}`;
+    const initialState = createMatch({
+      playerDeck: pDeck.cards,
+      aiDeck: node.opponent.deck.cards,
+      playerDeckName: pDeck.name,
+      aiDeckName: node.opponent.deck.name,
+      playerName: 'Você',
+      aiName: node.opponent.name,
+    });
+
+    const nextSession: ActiveMatchSession = {
+      matchId,
+      initialState,
+      opponentSubtitle: node.opponent.strategyLabel,
+      roguelike: {
+        runId: run.runId,
+        nodeId: node.id,
+        stage: node.stage,
+        nodeLabel: node.label,
+        opponentTitle: node.opponent.title,
+        strategyLabel: node.opponent.strategyLabel,
+        isBoss: node.isBoss,
+      },
+      roguelikeBonusAwarded: 0,
+    };
+    sessionRef.current = nextSession;
+    setSession(nextSession);
+    setScreen('duel');
+    document.body.dataset.state = 'playing';
+  }, []);
+
+  // Internal URL query parameter triggers (?autostart=1, ?lab=1, ?art=1, ?roguelike=1)
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get('lab') === '1') {
@@ -137,6 +293,9 @@ export default function App() {
       document.body.dataset.state = 'title';
     } else if (params.get('art') === '1') {
       setScreen('art_studio');
+      document.body.dataset.state = 'title';
+    } else if (params.get('roguelike') === '1') {
+      setScreen('roguelike');
       document.body.dataset.state = 'title';
     } else if (params.get('autostart') === '1') {
       startNewDuel(undefined, 'player');
@@ -160,8 +319,12 @@ export default function App() {
     });
   }, []);
 
-  // Transactional match reward recorder (prevents duplicate rewards via processedMatchIds)
+  // Transactional match reward + idempotent Roguelike resolution in a single SaveData commit
   const handleMatchFinished = useCallback((matchId: string, finalState: GameState) => {
+    const activeSess = sessionRef.current;
+    const rlMeta = activeSess?.matchId === matchId ? activeSess.roguelike : undefined;
+    let grantedBonus = 0;
+
     setSave((prev) => {
       if (prev.processedMatchIds.includes(matchId)) return prev;
       const resultKind: 'win' | 'loss' | 'draw' | 'forfeit' =
@@ -174,6 +337,40 @@ export default function App() {
           : 'loss';
       const pointsAwarded = getMatchReward(resultKind);
 
+      let nextRun = prev.activeRoguelikeRun;
+      let nextClaimedIds = prev.claimedRoguelikeRunIds;
+      let nextRlHistory = prev.roguelikeHistory;
+
+      if (rlMeta && nextRun && nextRun.runId === rlMeta.runId) {
+        const res = resolveRoguelikeBattle(
+          nextRun,
+          rlMeta.nodeId,
+          resultKind,
+          matchId,
+          prev.claimedRoguelikeRunIds
+        );
+        nextRun = res.nextRun;
+        grantedBonus = res.bonusAwarded;
+        if (res.newlyClaimedRunId && !nextClaimedIds.includes(res.newlyClaimedRunId)) {
+          nextClaimedIds = [...nextClaimedIds, res.newlyClaimedRunId].slice(-200);
+        }
+        if (
+          (nextRun.status === 'completed' || nextRun.status === 'failed') &&
+          !nextRlHistory.some((h) => h.runId === nextRun!.runId)
+        ) {
+          const summary: RoguelikeRunSummary = {
+            runId: nextRun.runId,
+            finishedAt: nextRun.finishedAt ?? new Date().toISOString(),
+            status: nextRun.status,
+            stagesCleared: nextRun.completedNodeIds.length,
+            playerDeckName: nextRun.playerDeckName,
+            bonusPointsAwarded: nextRun.bonusPointsAwarded,
+            lastOpponentName: finalState.players.ai.name,
+          };
+          nextRlHistory = [summary, ...nextRlHistory].slice(0, 40);
+        }
+      }
+
       const record: MatchHistoryRecord = {
         id: matchId,
         playedAt: new Date().toISOString(),
@@ -183,19 +380,33 @@ export default function App() {
         turns: finalState.turnNumber,
         playerFinalPv: finalState.players.player.pv,
         aiFinalPv: finalState.players.ai.pv,
-        pointsAwarded,
+        pointsAwarded: pointsAwarded + grantedBonus,
         reason: finalState.outcomeReason ?? 'Partida encerrada.',
+        mode: rlMeta ? 'roguelike' : 'quick',
+        roguelikeStage: rlMeta?.stage,
       };
 
       const next: SaveData = {
         ...prev,
-        points: prev.points + pointsAwarded,
+        points: prev.points + pointsAwarded + grantedBonus,
         matchHistory: [record, ...prev.matchHistory].slice(0, 50),
-        processedMatchIds: [...prev.processedMatchIds, matchId].slice(-100),
+        processedMatchIds: [...prev.processedMatchIds, matchId].slice(-150),
+        activeRoguelikeRun: nextRun,
+        claimedRoguelikeRunIds: nextClaimedIds,
+        roguelikeHistory: nextRlHistory,
       };
       saveRef.current = next;
+      persistSaveData(next);
       return next;
     });
+
+    if (grantedBonus > 0) {
+      setSession((prev) =>
+        prev && prev.matchId === matchId
+          ? { ...prev, roguelikeBonusAwarded: grantedBonus }
+          : prev
+      );
+    }
   }, []);
 
   // Atomic synchronous pack purchase & opening (guarded by saveRef + mutex against double-clicks)
@@ -298,10 +509,24 @@ export default function App() {
   );
 
   if (screen === 'duel' && session) {
+    const rlContext: DuelRoguelikeContext | undefined = session.roguelike
+      ? {
+          stage: session.roguelike.stage,
+          nodeLabel: session.roguelike.nodeLabel,
+          opponentTitle: session.roguelike.opponentTitle,
+          strategyLabel: session.roguelike.strategyLabel,
+          isBoss: session.roguelike.isBoss,
+          completionBonusAwarded: session.roguelikeBonusAwarded ?? 0,
+          onReturnToMap: () => setScreen('roguelike'),
+        }
+      : undefined;
+
     return (
       <DuelArena
         matchId={session.matchId}
         initialState={session.initialState}
+        opponentSubtitle={session.opponentSubtitle}
+        roguelikeContext={rlContext}
         customArtMap={customArtMap}
         audioEnabled={save.settings.audioEnabled}
         animationSpeed={save.settings.animationSpeed}
@@ -312,6 +537,25 @@ export default function App() {
         onMatchFinished={handleMatchFinished}
         onRestartMatch={() => startNewDuel()}
         onExitToMenu={() => setScreen('title')}
+      />
+    );
+  }
+
+  if (screen === 'roguelike') {
+    return (
+      <RoguelikeView
+        points={save.points}
+        activeRun={save.activeRoguelikeRun}
+        history={save.roguelikeHistory}
+        availableDecks={allDecks}
+        selectedPlayerDeckId={save.selectedPlayerDeckId}
+        onSelectPlayerDeck={(id) =>
+          setSave((prev) => ({ ...prev, selectedPlayerDeckId: id }))
+        }
+        onStartNewRun={handleStartNewRoguelikeRun}
+        onAbandonRun={handleAbandonRoguelikeRun}
+        onStartBattle={handleStartRoguelikeBattle}
+        onBack={() => setScreen('title')}
       />
     );
   }
@@ -349,6 +593,7 @@ export default function App() {
         collection={save.collection}
         packHistory={save.packHistory}
         customArtMap={customArtMap}
+        reducedMotion={save.settings.reducedMotion}
         onPurchasePack={handlePurchasePack}
         onBack={() => setScreen('title')}
       />
@@ -419,6 +664,11 @@ export default function App() {
     );
   }
 
+  const activeRoguelikeStage =
+    save.activeRoguelikeRun?.status === 'in_progress'
+      ? save.activeRoguelikeRun.currentStage
+      : null;
+
   return (
     <>
       <TitleScreen
@@ -427,12 +677,25 @@ export default function App() {
         allDecks={allDecks}
         selectedPlayerDeckId={save.selectedPlayerDeckId}
         selectedAiDeckId={save.selectedAiDeckId}
+        aiOpponentMode={save.aiOpponentMode}
+        activeRoguelikeStage={activeRoguelikeStage}
         onSelectPlayerDeck={(id) => {
           setDeckErrorNotice(null);
           setSave((prev) => ({ ...prev, selectedPlayerDeckId: id }));
         }}
-        onSelectAiDeck={(id) => setSave((prev) => ({ ...prev, selectedAiDeckId: id }))}
+        onSelectAiOpponentOption={(val) => {
+          if (val === '__random__') {
+            setSave((prev) => ({ ...prev, aiOpponentMode: 'random' }));
+          } else {
+            setSave((prev) => ({
+              ...prev,
+              aiOpponentMode: 'fixed',
+              selectedAiDeckId: val,
+            }));
+          }
+        }}
         onStartDuel={() => startNewDuel()}
+        onOpenRoguelike={() => setScreen('roguelike')}
         onOpenCollection={() => setScreen('collection')}
         onOpenPacks={() => setScreen('packs')}
         onOpenTutorial={() => setScreen('tutorial')}

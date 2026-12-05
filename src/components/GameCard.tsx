@@ -3,6 +3,7 @@ import {
   ARCHETYPE_META,
   CardDefinition,
   getCardTypeLabel,
+  getMonsterClass,
   Rarity,
   RARITY_META,
 } from '../data/cards';
@@ -42,6 +43,10 @@ interface GameCardProps {
   dimmed?: boolean;
   /** Marks cards not yet owned in player's collection with a non-hue-only lock badge and dimmed frame. */
   locked?: boolean;
+  /** Genuinely disables interaction (used for unowned/maxed cards in deck builder). */
+  disabled?: boolean;
+  /** Optional subtle dark-plate tag over bottom-left of art (e.g. 'Esgotada', 'Máx. 2/2'). */
+  statusTag?: string;
   ownedCount?: number;
   deckCount?: number;
   reducedMotion?: boolean;
@@ -49,6 +54,7 @@ interface GameCardProps {
   onClick?: () => void;
   onDoubleClick?: () => void;
   onInspect?: () => void;
+  onPointerDown?: (e: React.PointerEvent<HTMLElement>) => void;
   onPointerEnter?: () => void;
   onPointerLeave?: () => void;
   onFocus?: () => void;
@@ -136,12 +142,15 @@ export const GameCard: React.FC<GameCardProps> = ({
   playable = false,
   dimmed = false,
   locked = false,
+  disabled = false,
+  statusTag,
   ownedCount,
   deckCount,
   reducedMotion = false,
   animClass = '',
   onClick,
   onDoubleClick,
+  onPointerDown,
   onPointerEnter,
   onPointerLeave,
   onFocus,
@@ -152,16 +161,24 @@ export const GameCard: React.FC<GameCardProps> = ({
   const frameRef = useRef<HTMLDivElement | null>(null);
   const meta = ARCHETYPE_META[card.archetype];
   const rMeta = RARITY_META[card.rarity];
+  const monsterClass = getMonsterClass(card);
   const displayAtk = currentAtk !== undefined ? currentAtk : card.baseAtk;
   const atkBoosted =
     displayAtk !== null && card.baseAtk !== null && displayAtk + combatAtkDelta > card.baseAtk;
   const atkReduced =
     displayAtk !== null && card.baseAtk !== null && displayAtk + combatAtkDelta < card.baseAtk;
 
-  const isInteractive = Boolean(onClick || onDoubleClick);
+  const isInteractive = Boolean(onClick || onDoubleClick || onPointerDown || disabled);
   const isLocked = locked || ownedCount === 0;
   const frameStyle = getRarityFrameStyle(card.rarity, card.isHero);
-  const enableSheen = !reducedMotion && !isLocked;
+  const enableSheen = !reducedMotion && !isLocked && !disabled;
+  const showAmbientRarity = !reducedMotion && !isLocked && !disabled && !dimmed && card.rarity !== 'common';
+  const showAura =
+    showAmbientRarity &&
+    (card.rarity === 'rare' || card.rarity === 'epic' || card.rarity === 'legendary');
+  const sweepDelayStyle: React.CSSProperties = {
+    animationDelay: `${((card.id * 1.37) % 6.5).toFixed(2)}s`,
+  };
 
   const handlePointerMove = useCallback(
     (e: React.PointerEvent<HTMLElement>) => {
@@ -229,18 +246,40 @@ export const GameCard: React.FC<GameCardProps> = ({
           />
         )}
         {(card.rarity === 'epic' || card.rarity === 'legendary') && (
+          <>
+            <path
+              d="M24 2 H76 M24 140 H76"
+              stroke={rMeta.color}
+              strokeWidth="1.6"
+              vectorEffect="non-scaling-stroke"
+              strokeOpacity="0.88"
+            />
+            {/* Engraved corner geometric notches (dark-fantasy metalwork, zero confetti) */}
+            <path
+              d="M2 24 L5 27 L2 30 M98 24 L95 27 L98 30 M2 112 L5 115 L2 118 M98 112 L95 115 L98 118"
+              stroke={rMeta.color}
+              strokeWidth="1"
+              vectorEffect="non-scaling-stroke"
+              fill="none"
+              opacity={card.rarity === 'legendary' ? 0.85 : 0.55}
+            />
+          </>
+        )}
+        {card.rarity === 'legendary' && (
           <path
-            d="M28 2 H72 M28 140 H72"
-            stroke={rMeta.color}
-            strokeWidth="1.6"
+            d="M4 18 V124 M96 18 V124"
+            stroke="#F2B45B"
+            strokeWidth="0.8"
             vectorEffect="non-scaling-stroke"
-            strokeOpacity="0.85"
+            strokeOpacity="0.38"
           />
         )}
       </svg>
     ) : null;
 
-  const selectionRing = selected
+  const selectionRing = disabled
+    ? ''
+    : selected
     ? 'ring-2 ring-[#F2B45B] -translate-y-1.5 z-30'
     : playable
     ? 'ring-1 ring-[#F2B45B]/75 hover:-translate-y-1.5 hover:ring-[#F2B45B]'
@@ -256,11 +295,29 @@ export const GameCard: React.FC<GameCardProps> = ({
       data-card-size={size}
       data-card-rarity={card.rarity}
       data-card-locked={isLocked ? 'true' : 'false'}
+      data-card-disabled={disabled ? 'true' : 'false'}
       className={`relative flex flex-col w-full h-full overflow-hidden rounded-[5px] border-2 bg-[#14171C] text-left transition-transform duration-150 ease-out select-none ${selectionRing} ${
-        dimmed || isLocked ? 'opacity-65 saturate-[0.38]' : ''
+        isLocked
+          ? 'opacity-55 grayscale-[0.82] brightness-[0.82]'
+          : dimmed || disabled
+          ? 'opacity-65 saturate-[0.42]'
+          : ''
       } ${animClass}`}
     >
       {cornerDecor}
+      {showAura && (
+        <div
+          className={`card-rarity-aura card-rarity-aura-${card.rarity}`}
+          aria-hidden="true"
+        />
+      )}
+      {showAmbientRarity && (
+        <div
+          className={`card-rarity-sweep card-rarity-sweep-${card.rarity}`}
+          style={sweepDelayStyle}
+          aria-hidden="true"
+        />
+      )}
       {enableSheen && <div className={`card-sheen-layer ${getSheenClass(card)}`} aria-hidden="true" />}
 
       {/* Top micro header bar — archetype tint + card name + Hero crown */}
@@ -407,6 +464,11 @@ export const GameCard: React.FC<GameCardProps> = ({
             {ownedCount}/{card.isHero ? 1 : 2}
           </div>
         )}
+        {statusTag && (
+          <div className="absolute bottom-1 left-1 z-20 px-1.5 py-0.5 bg-[#0D0E11]/92 border border-white/25 text-[8.5px] font-semibold uppercase tracking-wider text-[#C8C0B0]">
+            {statusTag}
+          </div>
+        )}
         {deckCount !== undefined && deckCount > 0 && (
           <div className="absolute bottom-1 right-1 z-20 px-1.5 py-0.5 bg-[#A85E32] border border-[#F2B45B]/80 text-[10px] font-bold tabular-nums text-[#0D0E11]">
             ×{deckCount}
@@ -420,12 +482,14 @@ export const GameCard: React.FC<GameCardProps> = ({
           <div className="flex items-center gap-0.5 min-w-0">
             <CardTypeIcon subType={card.subType} size={9} color={card.accentColor} />
             <span className="text-[7.5px] text-[#A8A092] truncate">
-              {card.category === 'monster'
-                ? card.cardClass
+              {monsterClass
+                ? monsterClass
                 : card.subType === 'permanent_spell'
                 ? 'Perm.'
                 : card.subType === 'equipment'
                 ? 'Equip.'
+                : card.subType === 'response'
+                ? 'Resp.'
                 : 'Magia'}
             </span>
           </div>
@@ -473,7 +537,7 @@ export const GameCard: React.FC<GameCardProps> = ({
                 color={card.accentColor}
               />
               <span className="truncate">
-                {getCardTypeLabel(card)} · {card.cardClass}
+                {monsterClass ? `${getCardTypeLabel(card)} · ${monsterClass}` : getCardTypeLabel(card)}
               </span>
             </span>
             <RaritySealIcon
@@ -503,6 +567,11 @@ export const GameCard: React.FC<GameCardProps> = ({
                 <p>{card.effectText}</p>
                 {card.downsideText && (
                   <p className="text-[#D99B8C]">{card.downsideText}</p>
+                )}
+                {card.flavorText && (
+                  <p className="border-t border-white/10 pt-1 mt-1 text-[9.5px] italic text-[#9C9384] leading-[1.28] font-serif">
+                    “{card.flavorText}”
+                  </p>
                 )}
               </>
             ) : (
@@ -562,8 +631,12 @@ export const GameCard: React.FC<GameCardProps> = ({
     return (
       <button
         type="button"
-        onClick={onClick}
-        onDoubleClick={onDoubleClick}
+        disabled={disabled}
+        draggable={false}
+        aria-disabled={disabled ? 'true' : undefined}
+        onClick={disabled ? undefined : onClick}
+        onDoubleClick={disabled ? undefined : onDoubleClick}
+        onPointerDown={disabled ? undefined : onPointerDown}
         onPointerMove={handlePointerMove}
         onPointerEnter={onPointerEnter}
         onPointerLeave={handlePointerLeaveInternal}
@@ -575,7 +648,9 @@ export const GameCard: React.FC<GameCardProps> = ({
             displayAtk !== null ? `ATK ${displayAtk}` : rMeta.label
           }`
         }
-        className={`block w-full h-full min-w-0 min-h-0 p-0 border-0 bg-transparent cursor-pointer focus-visible:z-40 ${className}`}
+        className={`block w-full h-full min-w-0 min-h-0 p-0 border-0 bg-transparent focus-visible:z-40 ${
+          disabled ? 'cursor-not-allowed' : 'cursor-pointer'
+        } ${className}`}
       >
         {content}
       </button>

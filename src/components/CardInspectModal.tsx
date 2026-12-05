@@ -5,6 +5,7 @@ import {
   CardDefinition,
   getCard,
   getCardTypeLabel,
+  getMonsterClass,
   RARITY_META,
 } from '../data/cards';
 import { BUILTIN_CARD_ART } from '../data/assets';
@@ -47,11 +48,12 @@ export const CardInspectModal: React.FC<CardInspectModalProps> = ({
   const arch = ARCHETYPE_META[card.archetype];
   const rMeta = RARITY_META[card.rarity];
   const currentAtk = fieldMonster ? getCurrentAtk(fieldMonster) : card.baseAtk;
+  const monsterClass = getMonsterClass(card);
   const artSourceLabel = customArtUrl
     ? 'Arte personalizada (cache local)'
     : BUILTIN_CARD_ART[card.id]
     ? 'Arte pintada integrada'
-    : 'Ilustração vetorial dedicada';
+    : 'Pendente de ilustração (vetorial provisória)';
 
   return (
     <div
@@ -110,8 +112,12 @@ export const CardInspectModal: React.FC<CardInspectModalProps> = ({
               </h2>
               <div className="flex flex-wrap items-center gap-2 text-xs text-[#C8C0B0] mt-1">
                 <span>{getCardTypeLabel(card)}</span>
-                <span>·</span>
-                <span>Classe: {card.cardClass}</span>
+                {monsterClass && (
+                  <>
+                    <span>·</span>
+                    <span>Classe: {monsterClass}</span>
+                  </>
+                )}
                 <span>·</span>
                 <span className="inline-flex items-center gap-1" style={{ color: rMeta.color }}>
                   <RaritySealIcon rarity={card.rarity} size={12} />
@@ -142,6 +148,11 @@ export const CardInspectModal: React.FC<CardInspectModalProps> = ({
                 <p className="text-[#D99B8C] text-xs leading-relaxed">
                   <strong>Restrição:</strong> {card.downsideText}
                 </p>
+              )}
+              {card.flavorText && (
+                <blockquote className="border-t border-white/8 pt-2.5 mt-2.5 text-xs italic text-[#A9A090] leading-relaxed font-serif">
+                  “{card.flavorText}”
+                </blockquote>
               )}
             </div>
 

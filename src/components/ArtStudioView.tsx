@@ -8,7 +8,7 @@ import {
   getCardTypeLabel,
   RARITY_META,
 } from '../data/cards';
-import { BUILTIN_CARD_ART } from '../data/assets';
+import { BUILTIN_CARD_ART, CARD_ART_MANIFEST, getCardArtStatus } from '../data/assets';
 import { CARD_ART_PROMPTS } from '../data/cardArtPrompts';
 import { GameCard } from './GameCard';
 import { CardInspectModal } from './CardInspectModal';
@@ -111,25 +111,25 @@ export const ArtStudioView: React.FC<ArtStudioViewProps> = ({
           </button>
           <div>
             <h1 className="font-display text-xl font-bold text-[#F4EFE4]">
-              Ateliê de Arte · Nano Banana
+              Ateliê de Arte · Manifesto das 63 Cartas
             </h1>
             <p className="text-xs text-[#9C9588]">
-              Direção visual unificada e prompts individuais para todas as 63 cartas (gemini-3.1-flash-lite-image)
+              Registro oficial de ilustrações pintadas integradas, cartas pendentes (vetorial provisória) e prompts de direção visual
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-4 text-xs tabular-nums text-[#C8C0B0]">
           <span>
-            Artes pintadas: <strong className="text-[#F2B45B]">{paintedCount}/63</strong>
+            Concluídas (pintadas): <strong className="text-[#F2B45B]">{paintedCount}/{CARD_ART_MANIFEST.length}</strong>
           </span>
           <span>·</span>
           <span>
-            Importadas no cache: <strong className="text-[#81A7A0]">{customCount}</strong>
+            Pendentes: <strong className="text-[#D99B8C]">{CARD_ART_MANIFEST.length - paintedCount}</strong>
           </span>
           <span>·</span>
           <span>
-            Prompts prontos: <strong className="text-[#F4EFE4]">63/63</strong>
+            Importadas localmente: <strong className="text-[#81A7A0]">{customCount}</strong>
           </span>
         </div>
       </div>
@@ -167,9 +167,9 @@ export const ArtStudioView: React.FC<ArtStudioViewProps> = ({
         <div className="flex items-center gap-1.5 text-xs ml-auto">
           {(
             [
-              { id: 'all', label: 'Todas (63)' },
+              { id: 'all', label: `Todas (${CARD_ART_MANIFEST.length})` },
               { id: 'painted', label: `Pintadas (${paintedCount})` },
-              { id: 'vector', label: `Vetoriais (${63 - paintedCount})` },
+              { id: 'vector', label: `Pendentes (${CARD_ART_MANIFEST.length - paintedCount})` },
             ] as const
           ).map((s) => (
             <button
@@ -232,12 +232,18 @@ export const ArtStudioView: React.FC<ArtStudioViewProps> = ({
                   </div>
                   <p className="text-[11px] text-[#9C9588]">
                     {ARCHETYPE_META[card.archetype].label} · {getCardTypeLabel(card)} ·{' '}
-                    <span className={isCustom || isBuiltin ? 'text-[#F2B45B]' : 'text-[#81A7A0]'}>
+                    <span
+                      className={
+                        getCardArtStatus(card.id, customArtMap) === 'painted'
+                          ? 'text-[#F2B45B]'
+                          : 'text-[#D99B8C]'
+                      }
+                    >
                       {isCustom
                         ? 'Arte importada (local)'
                         : isBuiltin
-                        ? 'Arte pintada integrada'
-                        : 'Ilustração vetorial dedicada'}
+                        ? 'Concluída · Arte pintada'
+                        : 'Pendente · Vetorial provisória'}
                     </span>
                   </p>
                   <div className="p-2 bg-[#0D0F14] border border-white/8 text-[11px] text-[#BEB6A7] leading-relaxed max-h-24 overflow-y-auto select-text">

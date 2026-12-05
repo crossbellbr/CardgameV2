@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   Check,
   CopyPlus,
+  Eye,
   Plus,
   Save,
   Search,
@@ -18,11 +19,13 @@ import {
   CARDS,
   DeckDefinition,
   getCard,
+  getMonsterClass,
   Rarity,
   RARITY_META,
   STARTER_DECKS,
 } from '../data/cards';
 import { validateDeck } from '../engine/economy';
+import { canAddCardToDraft } from '../engine/deckBuilderRules';
 import { GameCard } from './GameCard';
 import { ArchetypeCrest, HeroCrownIcon, RaritySealIcon } from './GameIcons';
 import { CardInspectModal } from './CardInspectModal';
@@ -157,7 +160,7 @@ export const CollectionAndDecksView: React.FC<CollectionAndDecksViewProps> = ({
     return CARDS.filter((c) => {
       if (archFilter !== 'all' && c.archetype !== archFilter) return false;
       if (catFilter !== 'all' && c.category !== catFilter) return false;
-      if (classFilter !== 'all' && c.cardClass !== classFilter) return false;
+      if (classFilter !== 'all' && getMonsterClass(c) !== classFilter) return false;
       if (rarityFilter !== 'all' && c.rarity !== rarityFilter) return false;
       const owned = collection[c.id] ?? 0;
       if (ownFilter === 'owned' && owned <= 0) return false;
@@ -175,27 +178,9 @@ export const CollectionAndDecksView: React.FC<CollectionAndDecksViewProps> = ({
   }, [archFilter, catFilter, classFilter, rarityFilter, ownFilter, query, collection]);
 
   const handleAddCardToDraft = (card: CardDefinition) => {
-    if (isStarterSelected) {
-      setBuilderNotice('Decks iniciais são somente leitura. Clique em Duplicar para editar.');
-      return;
-    }
-    const owned = collection[card.id] ?? 0;
-    const current = draftCounts[card.id] ?? 0;
-    const cap = card.isHero ? 1 : 2;
-    if (draftCards.length >= 30) {
-      setBuilderNotice('O deck já atingiu 30 cartas.');
-      return;
-    }
-    if (card.isHero && validation.heroCount >= 1) {
-      setBuilderNotice('Limite máximo de 1 Herói por deck atingido.');
-      return;
-    }
-    if (current >= cap) {
-      setBuilderNotice(`${card.name} já atingiu o limite de ${cap} cópia(s).`);
-      return;
-    }
-    if (current >= owned) {
-      setBuilderNotice(`Você possui apenas ${owned} cópia(s) de ${card.name} na coleção.`);
+    const eligibility = canAddCardToDraft(card, draftCards, collection, isStarterSelected);
+    if (!eligibility.allowed) {
+      // Blocked cards are already disabled in the UI; ignore silently without mutating draft.
       return;
     }
     setBuilderNotice(null);
@@ -417,17 +402,24 @@ export const CollectionAndDecksView: React.FC<CollectionAndDecksViewProps> = ({
           <main className="p-5 overflow-y-auto">
             <p className="text-[11px] text-[#9C9588] mb-3">
               {isStarterSelected
-                ? 'Deck Pronto · Gratuito para jogar (somente leitura). Você pode duelar sem possuir todas as cartas individualmente; ao duplicar, o construtor exige as cartas da sua coleção.'
-                : 'Clique para adicionar ao deck (respeitando sua coleção) · Clique com botão direito (ou duplo) para inspecionar detalhes.'}
+                ? 'Deck Pronto · Gratuito para jogar (somente leitura). Você pode inspecionar as cartas ou clicar em Duplicar para montar sua versão.'
+                : 'Clique em cartas disponíveis para adicionar ao deck. Cartas não possuídas ou esgotadas ficam bloqueadas — use o ícone de lupa ou clique direito para inspecionar.'}
             </p>
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-3">
               {filteredCards.map((card) => {
-                const owned = collection[card.id] ?? 0;
-                const inDeck = draftCounts[card.id] ?? 0;
+                const eligibility = canAddCardToDraft(
+                  card,
+                  draftCards,
+                  collection,
+                  isStarterSelected
+                );
+                const isAddDisabled = !isStarterSelected && !eligibility.allowed;
                 return (
                   <div
                     key={card.id}
-                    className="aspect-[5/7.1] w-full"
+                    className="relative aspect-[5/7.1] w-full group"
+                    data-builder-card-id={card.id}
+                    data-builder-disabled={isAddDisabled ? 'true' : 'false'}
                     onContextMenu={(e) => {
                       e.preventDefault();
                       setInspectCard(card);
@@ -437,17 +429,43 @@ export const CollectionAndDecksView: React.FC<CollectionAndDecksViewProps> = ({
                       card={card}
                       size="grid"
                       customArtUrl={customArtMap[card.id]}
-                      ownedCount={owned}
-                      deckCount={inDeck}
-                      locked={owned === 0}
+                      ownedCount={eligibility.owned}
+                      deckCount={eligibility.inDeck}
+                      locked={eligibility.owned === 0}
+                      disabled={isAddDisabled}
+                      dimmed={isAddDisabled && eligibility.owned > 0}
+                      statusTag={
+                        !isStarterSelected && eligibility.badgeLabel && eligibility.owned > 0
+                          ? eligibility.badgeLabel
+                          : undefined
+                      }
                       reducedMotion={reducedMotion}
+                      ariaLabel={
+                        isStarterSelected
+                          ? `Inspecionar ${card.name}`
+                          : eligibility.allowed
+                          ? `Adicionar ${card.name} ao deck (${eligibility.inDeck}/${eligibility.maxAllowed})`
+                          : `${card.name} indisponível: ${eligibility.tooltip}`
+                      }
                       onClick={() =>
                         isStarterSelected
                           ? setInspectCard(card)
                           : handleAddCardToDraft(card)
                       }
-                      onDoubleClick={() => setInspectCard(card)}
                     />
+                    {/* Dedicated unobtrusive inspect button — lets players view blocked cards without triggering add */}
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setInspectCard(card);
+                      }}
+                      title={`Inspecionar ${card.name}`}
+                      aria-label={`Inspecionar ${card.name}`}
+                      className="absolute top-1 left-1 z-30 p-1 bg-[#0C0E12]/88 hover:bg-[#1E242E] border border-white/20 text-[#C8C0B0] hover:text-[#F2B45B] opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity cursor-pointer"
+                    >
+                      <Eye size={11} />
+                    </button>
                   </div>
                 );
               })}

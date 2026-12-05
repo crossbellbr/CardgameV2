@@ -1,4 +1,4 @@
-import { getCard } from '../data/cards';
+import { getCard, getMonsterClass } from '../data/cards';
 import {
   canControllerMoveAllies,
   canRecycleSpell,
@@ -372,7 +372,11 @@ function decideAiActionPhase(state: GameState, aiId: PlayerId): GameAction {
           if (def.id === 2 && ps.deck.length > 0) score += 2.5;
           if (def.id === 41 && ps.deck.length >= 2) score += 3;
           if (def.id === 6) {
-            const hasGG = ps.monsters.some((m) => m && ['Guerreiro', 'Guardião'].includes(getCard(m.cardId).cardClass));
+            const hasGG = ps.monsters.some((m) => {
+              if (!m) return false;
+              const cls = getMonsterClass(getCard(m.cardId));
+              return cls === 'Guerreiro' || cls === 'Guardião';
+            });
             if (hasGG) score += 4;
           }
           if (def.id === 29) {
@@ -534,7 +538,7 @@ function decideAiActionPhase(state: GameState, aiId: PlayerId): GameAction {
           (c) =>
             ps.monsters[c] &&
             ps.monsters[c]!.isReady &&
-            getCard(ps.monsters[c]!.cardId).cardClass === 'Monstro' &&
+            getMonsterClass(getCard(ps.monsters[c]!.cardId)) === 'Monstro' &&
             ps.monsters[c]!.persistentModifier === null
         );
         if (col !== undefined) {

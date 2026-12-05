@@ -130,7 +130,7 @@ Na coleção-base atual, as cartas 37–54, 61–63 são classificadas como inde
 
 ### 1.7 Classes de cartas
 
-As classes existentes são **Guerreiro, Mago, Guardião, Ladino e Monstro**. Classe é um atributo mecânico utilizado em condições e sinergias; não equivale a arquétipo, origem ou papel narrativo. Cartas independentes podem utilizar a classe Monstro sem que isso as transforme em uma facção.
+As classes existentes são **Guerreiro, Mago, Guardião, Ladino e Monstro**. **Regra normativa de Classe (atualizada):** apenas cartas da categoria **Monstro** possuem Classe. **Magias** (Instantâneas, Permanentes e Equipamentos) e **Cartas Resposta** **não possuem Classe** e nunca satisfazem filtros ou sinergias baseadas em Classe. Classe é um atributo mecânico utilizado em condições e sinergias de monstros; não equivale a arquétipo, origem ou papel narrativo. Monstros independentes podem utilizar a classe Monstro sem que isso os transforme em uma facção.
 
 ---
 
@@ -437,30 +437,30 @@ O catálogo contém 63 cartas. As cartas 01–12 pertencem aos Ferrúneos; 13–
 - **Efeito de entrada:** ao entrar em campo, se seu controlador controlar **outro** monstro aliado de classe Guerreiro ou Guardião, recebe +2 ATK como modificador único.
 
 #### 07. Lâmina Rubra
-- **Arquétipo:** Ferrúneos | **Classe:** Guerreiro | **Tipo:** Magia Permanente / equipamento vinculado comum
+- **Arquétipo:** Ferrúneos | **Tipo:** Magia Permanente / equipamento vinculado comum
 - **Ativação:** durante a Fase de Ação, pode ser ativada da mão e anexada a um monstro aliado na mesma coluna. Por ser equipamento comum, não precisa de zona de magia vazia.
 - **Efeito:** o monstro equipado deve estar sem modificador persistente de ATK ativo; recebe +2 ATK como modificador único. Não pode ser anexada a um monstro que já tenha modificador persistente ativo. É destruída quando o monstro equipado sofre Mover. Como equipamento comum vinculado, fica abaixo do monstro e não ocupa a zona de magia.
 
 #### 08. Placa de Têmpera
-- **Arquétipo:** Ferrúneos | **Classe:** Guardião | **Tipo:** Magia Permanente / equipamento vinculado comum
+- **Arquétipo:** Ferrúneos | **Tipo:** Magia Permanente / equipamento vinculado comum
 - **Ativação:** durante a Fase de Ação, pode ser ativada da mão e anexada a um monstro aliado na mesma coluna. Por ser equipamento comum, não precisa de zona de magia vazia.
 - **Efeito:** quando o monstro equipado perde um combate por ter ATK menor que o oponente, reduz em 1 (mínimo 0) a perda total de PV que seu controlador sofreria naquele combate, incluindo dano adicional explicitamente ligado ao mesmo ataque. O monstro derrotado continua sendo destruído normalmente. Em empate, o efeito não se aplica porque nenhum monstro tem ATK menor. A redução acumula com outras fontes de prevenção de dano. É destruída quando o monstro equipado sofre Mover.
 
 #### 09. Fornalha da Linha
-- **Arquétipo:** Ferrúneos | **Classe:** Mago | **Tipo:** Magia Permanente que ocupa zona de magia
+- **Arquétipo:** Ferrúneos | **Tipo:** Magia Permanente que ocupa zona de magia
 - **Efeito:** ocupa a zona de magia de uma coluna. Monstros aliados invocados naquela coluna recebem +1 ATK até o fim do turno em que forem invocados. O bônus respeita o modificador único.
 
 #### 10. Desmontar Peça
-- **Arquétipo:** Ferrúneos | **Classe:** Ladino | **Tipo:** Magia Instantânea
+- **Arquétipo:** Ferrúneos | **Tipo:** Magia Instantânea
 - **Efeito:** destrói uma Magia Permanente no campo do oponente, incluindo equipamento vinculado. Se o oponente não controlar nenhuma Magia Permanente em campo, incluindo equipamentos vinculados, seu controlador compra uma carta.
 
 #### 11. Reparo de Campo
-- **Arquétipo:** Ferrúneos | **Classe:** Mago | **Tipo:** Magia Instantânea
+- **Arquétipo:** Ferrúneos | **Tipo:** Magia Instantânea
 - **Condição:** seu controlador deve controlar pelo menos um monstro aliado com equipamento anexado.
 - **Efeito:** restaura 2 PV de seu controlador. Se ele controlar dois ou mais monstros equipados, restaura 3 PV em vez de 2. O total nunca ultrapassa 20 PV.
 
 #### 12. Falha de Têmpera
-- **Arquétipo:** Ferrúneos | **Classe:** Ladino | **Tipo:** Magia Instantânea
+- **Arquétipo:** Ferrúneos | **Tipo:** Magia Instantânea
 - **Alvo:** um monstro do oponente com modificador persistente de ATK ativo.
 - **Efeito:** remove o modificador persistente de ATK atual daquele monstro e suspende a fonte específica que o gerou para esse alvo até o fim do turno. A fonte não pode reaplicar o mesmo modificador ao mesmo alvo durante esse período. Não destrói equipamento, não remove modificadores exclusivos de combate e não remove outros efeitos da carta-fonte.
 
@@ -491,28 +491,28 @@ O catálogo contém 63 cartas. As cartas 01–12 pertencem aos Ferrúneos; 13–
 - **Efeito contínuo:** enquanto seu controlador não controlar nenhuma Magia Permanente em campo, esta carta recebe +1 ATK. Contam tanto as Magias Permanentes que ocupam zonas de magia quanto as Magias Permanentes anexadas como equipamentos comuns ou selados.
 
 #### 19. Rajada Repulsora
-- **Arquétipo:** Vigília de Véspera | **Classe:** Mago | **Tipo:** Magia Instantânea
+- **Arquétipo:** Vigília de Véspera | **Tipo:** Magia Instantânea
 - **Efeito:** escolha um monstro do oponente e realize Mover com ele para um espaço de monstro vazio do próprio lado dele. O movimento destrói equipamentos vinculados e remove modificadores de ATK.
 
 #### 20. Fagulha de Ruptura
-- **Arquétipo:** Vigília de Véspera | **Classe:** Mago | **Tipo:** Magia Instantânea
+- **Arquétipo:** Vigília de Véspera | **Tipo:** Magia Instantânea
 - **Efeito:** se seu controlador controlar um monstro de classe Mago ou Ladino, o oponente perde 2 PV.
 
 #### 21. Fumaça Cegante
-- **Arquétipo:** Vigília de Véspera | **Classe:** Ladino | **Tipo:** Magia Instantânea
+- **Arquétipo:** Vigília de Véspera | **Tipo:** Magia Instantânea
 - **Alvo:** um monstro do oponente sem modificador persistente de ATK ativo.
 - **Efeito:** aplica -2 ATK até o fim do turno como modificador persistente único. Se todos os monstros adversários tiverem um modificador persistente ativo, esta carta não pode ser ativada.
 
 #### 22. Pira de Cinzas
-- **Arquétipo:** Vigília de Véspera | **Classe:** Mago | **Tipo:** Magia Permanente que ocupa zona de magia
+- **Arquétipo:** Vigília de Véspera | **Tipo:** Magia Permanente que ocupa zona de magia
 - **Efeito:** toda vez que um monstro for destruído em qualquer coluna, coloque um marcador de Cinza nesta carta, até o máximo de três. Cada monstro destruído conta separadamente, inclusive destruição por efeito; se dois monstros forem destruídos no mesmo combate, são dois marcadores. Todas as destruições do mesmo lote simultâneo são contadas antes de verificar o limite. Quando o total alcançar ou ultrapassar três marcadores, envie esta carta ao descarte e o oponente perde 2 PV uma única vez. Marcadores excedentes do mesmo lote não geram uma segunda ativação.
 
 #### 23. Vento de Brasa
-- **Arquétipo:** Vigília de Véspera | **Classe:** Guerreiro | **Tipo:** Magia Instantânea
+- **Arquétipo:** Vigília de Véspera | **Tipo:** Magia Instantânea
 - **Efeito:** permite Trocar de Posição entre dois monstros aliados ocupados. Equipamentos e modificadores são preservados. Não consome a ação bônus.
 
 #### 24. Extinção de Chamas
-- **Arquétipo:** Vigília de Véspera | **Classe:** Guardião | **Tipo:** Magia Instantânea
+- **Arquétipo:** Vigília de Véspera | **Tipo:** Magia Instantânea
 - **Condição de ativação:** deve existir pelo menos uma Magia Permanente em zona de magia ou um equipamento vinculado em alguma coluna de qualquer campo.
 - **Efeito:** escolha uma coluna que contenha pelo menos uma dessas cartas. Destrua todas as Magias Permanentes que ocupem a zona de magia dessa coluna nos dois campos e todos os equipamentos vinculados a monstros nessa mesma coluna, dos dois lados. Monstros não são afetados. Esta carta funciona como limpeza bilateral de uma coluna e pode destruir cartas do próprio controlador.
 
@@ -552,21 +552,21 @@ O catálogo contém 63 cartas. As cartas 01–12 pertencem aos Ferrúneos; 13–
 - **Efeito de entrada:** ao ser invocado, seu controlador pode Trocar de Posição entre dois monstros aliados ocupados. A escolha é opcional, não consome ação bônus e preserva equipamentos e modificadores. Se não houver dois monstros aliados ocupados, nada acontece.
 
 #### 33. Tremor de Terra
-- **Arquétipo:** Despertos de Orun | **Classe:** Mago | **Tipo:** Magia Instantânea
+- **Arquétipo:** Despertos de Orun | **Tipo:** Magia Instantânea
 - **Efeito:** todos os monstros em campo com ATK atual igual ou inferior a 3 recebem -1 ATK até o fim do turno, respeitando a regra do modificador único.
 
 #### 34. Muralha de Pedra
-- **Arquétipo:** Despertos de Orun | **Classe:** Guardião | **Tipo:** Magia Permanente / equipamento vinculado comum
+- **Arquétipo:** Despertos de Orun | **Tipo:** Magia Permanente / equipamento vinculado comum
 - **Ativação:** durante a Fase de Ação, pode ser ativada da mão e anexada a um monstro aliado em qualquer coluna. Por ser equipamento comum, não precisa de zona de magia vazia.
 - **Efeito:** uma única vez enquanto estiver anexada, quando o monstro equipado seria destruído pelo resultado de um combate, destrua Muralha de Pedra em vez dele; o monstro permanece em campo. Nenhuma perda de PV causada pela diferença de ATK ou por dano adicional explicitamente ligado àquele ataque é aplicada ao seu controlador. Efeitos independentes disparados pela destruição de outras cartas continuam a resolver. A Muralha é enviada ao descarte. Trocar de Posição preserva o vínculo.
 
 #### 35. Oferenda de Rocha
-- **Arquétipo:** Despertos de Orun | **Classe:** Guerreiro | **Tipo:** Magia Instantânea
+- **Arquétipo:** Despertos de Orun | **Tipo:** Magia Instantânea
 - **Condição:** deve haver na mão do controlador um **Titã de Obsidiana** e uma zona de monstro vazia legal para invocá-lo.
 - **Efeito:** ativada na Fase de Ação imediatamente antes da invocação do Titã de Obsidiana, cancela somente a perda de 2 PV que seria aplicada ao invocador pela contrapartida de entrada do Herói. O oponente do invocador ainda compra uma carta e, depois disso, pode invocar especialmente um monstro de sua própria mão com ATK base até 4 em um espaço vazio do próprio lado. Essa invocação especial não consome a invocação normal. Se não houver monstro elegível ou espaço vazio, somente a invocação especial deixa de ocorrer; a compra do oponente ainda é resolvida. Oferenda de Rocha não cancela a compra nem a oportunidade de invocação especial concedida ao oponente. Afeta somente uma invocação do Titã de Obsidiana.
 
 #### 36. Fratura Tectônica
-- **Arquétipo:** Despertos de Orun | **Classe:** Ladino | **Tipo:** Magia Instantânea
+- **Arquétipo:** Despertos de Orun | **Tipo:** Magia Instantânea
 - **Alvo:** um monstro do oponente com modificador positivo de ATK ativo.
 - **Efeito:** escolha o monstro e suspenda todos os seus modificadores positivos de ATK somente durante seu próximo combate neste turno. Os modificadores continuam anexados/registrados e voltam a valer após esse combate. Modificadores negativos permanecem ativos. Se o monstro não participar de combate neste turno, nenhum modificador é removido; a suspensão expira no fim do turno.
 
@@ -621,28 +621,28 @@ O catálogo contém 63 cartas. As cartas 01–12 pertencem aos Ferrúneos; 13–
 - **Efeito:** se o oponente não controlar nenhum monstro em campo no momento em que esta carta declarar seu ataque, ela recebe +1 ATK como modificador exclusivo daquele combate. O bônus não ocupa o modificador persistente e termina ao fim do combate.
 
 #### 49. Terreno Instável
-- **Categoria:** Independente | **Classe:** Monstro | **Tipo:** Magia Permanente que ocupa zona de magia
+- **Categoria:** Independente | **Tipo:** Magia Permanente que ocupa zona de magia
 - **Efeito de entrada:** ao ser ativada, escolha uma coluna. Qualquer monstro que entrar nessa coluna ou usar Mover para ela recebe -1 ATK até o fim do turno, respeitando o modificador único. Trocar de Posição não aciona Mover.
 
 #### 50. Fosso de Espinhos
-- **Categoria:** Independente | **Classe:** Monstro | **Tipo:** Magia Permanente que ocupa zona de magia
+- **Categoria:** Independente | **Tipo:** Magia Permanente que ocupa zona de magia
 - **Efeito:** quando um monstro do oponente declarar um ataque na coluna desta carta e tiver ATK atual igual ou inferior a 4, o controlador do atacante perde 1 PV adicional. O efeito pode ocorrer mesmo se a coluna estiver vazia e o ataque causar apenas dano de coluna vazia por ainda existirem outros monstros em outra coluna. O dano é adicional ao resultado normal do ataque.
 
 #### 51. Instinto de Matilha
-- **Categoria:** Independente | **Classe:** Monstro | **Tipo:** Magia Instantânea
+- **Categoria:** Independente | **Tipo:** Magia Instantânea
 - **Alvo:** um monstro aliado de classe Monstro sem modificador persistente de ATK ativo.
 - **Efeito:** o alvo recebe +1 ATK até o fim do turno como modificador persistente único. Se não houver alvo válido, esta carta não pode ser ativada.
 
 #### 52. Troca de Trilha
-- **Categoria:** Independente | **Classe:** Monstro | **Tipo:** Magia Instantânea
+- **Categoria:** Independente | **Tipo:** Magia Instantânea
 - **Efeito:** escolha um monstro aliado e realize Mover com ele para um espaço de monstro vazio do próprio lado. O Mover por efeito não consome a ação bônus, mas destrói equipamentos vinculados e remove modificadores de ATK.
 
 #### 53. Dissipar Encanto
-- **Categoria:** Independente | **Classe:** Monstro | **Tipo:** Magia Instantânea
+- **Categoria:** Independente | **Tipo:** Magia Instantânea
 - **Efeito:** escolha um monstro em campo, aliado ou inimigo, com modificador persistente de ATK ativo e remova esse modificador. A fonte contínua não é silenciada e pode reaplicar o modificador na próxima atualização de estado causada por uma mudança no campo ou por uma nova janela de evento. Ela não pode reaplicá-lo dentro da mesma resolução que Dissipar Encanto. Isso a diferencia de Falha de Têmpera, que silencia a fonte até o fim do turno.
 
 #### 54. Fôlego do Caçador
-- **Categoria:** Independente | **Classe:** Monstro | **Tipo:** Magia Instantânea
+- **Categoria:** Independente | **Tipo:** Magia Instantânea
 - **Efeito:** se seu controlador não controlar nenhum monstro que seja um Herói, ganha 2 PV, até o máximo de 20.
 
 ### 11.5 Cartas Resposta — cartas 55 a 62
@@ -652,49 +652,49 @@ Todas as cartas desta seção são **Magias Instantâneas — Cartas Resposta**,
 Uma cópia de cada nome pode responder ao mesmo evento. Cartas Resposta de nomes diferentes podem responder ao mesmo evento se suas condições continuarem válidas. O jogador decide manualmente quais ativa; o motor revalida a condição antes de cada ativação.
 
 #### 55. Rebitagem de Emergência
-- **Arquétipo:** Ferrúneos | **Classe:** Guardião | **Tipo:** Magia Instantânea — Carta Resposta
+- **Arquétipo:** Ferrúneos | **Tipo:** Magia Instantânea — Carta Resposta
 - **Gatilho:** quando um efeito controlado pelo adversário for realizar Mover sobre qualquer monstro aliado seu, tenha ele equipamento vinculado ou não.
 - **Efeito:** cancele somente o Mover aplicado ao monstro escolhido. Ele permanece no espaço atual e conserva seus equipamentos e modificadores. Em seguida, esse monstro recebe +2 ATK de combate em seu próximo combate ainda durante o turno atual. O bônus é aplicado somente naquele combate, não ocupa o espaço de modificador persistente e expira após o combate ou no fim do turno, o que ocorrer primeiro. Outros alvos ou efeitos independentes da mesma carta continuam a resolver.
 - **Limite:** uma cópia deste nome por evento.
 
 #### 56. Contrapeso da Forja
-- **Arquétipo:** Ferrúneos | **Classe:** Guerreiro | **Tipo:** Magia Instantânea — Carta Resposta
+- **Arquétipo:** Ferrúneos | **Tipo:** Magia Instantânea — Carta Resposta
 - **Gatilho:** quando um monstro adversário declarar ataque contra um monstro aliado seu que tenha pelo menos um equipamento vinculado.
 - **Efeito:** para aquele combate, o ATK de combate do monstro defensor recebe +2 apenas no cálculo do confronto e do dano aos PV. O bônus não se torna modificador persistente e termina imediatamente após o combate.
 - **Limite:** uma cópia deste nome por ataque.
 
 #### 57. Passo de Fuligem
-- **Arquétipo:** Vigília de Véspera | **Classe:** Ladino | **Tipo:** Magia Instantânea — Carta Resposta
+- **Arquétipo:** Vigília de Véspera | **Tipo:** Magia Instantânea — Carta Resposta
 - **Gatilho:** quando o adversário iniciar a invocação de um monstro que seja um Herói, desde que exista um espaço de monstro vazio e adjacente no mesmo lado que receberá a carta.
 - **Efeito:** depois que o monstro entrar em campo, realize Mover com ele para um espaço adjacente vazio do mesmo lado. A movimentação destrói equipamentos vinculados e remove modificadores positivos e negativos. A invocação não é anulada; efeitos de entrada ainda válidos resolvem depois da janela de Carta Resposta, considerando a posição final.
 - **Limite:** uma cópia deste nome por invocação.
 
 #### 58. Véu de Cinzas
-- **Arquétipo:** Vigília de Véspera | **Classe:** Mago | **Tipo:** Magia Instantânea — Carta Resposta
+- **Arquétipo:** Vigília de Véspera | **Tipo:** Magia Instantânea — Carta Resposta
 - **Gatilho:** quando um monstro adversário com ATK atual igual ou superior a 6 declarar ataque contra um monstro seu naquela coluna.
 - **Efeito:** reduza em 3 o ATK de combate do atacante somente para aquele combate. Não cria nem substitui modificador persistente.
 - **Limite:** uma cópia deste nome por ataque.
 
 #### 59. Lastro de Basalto
-- **Arquétipo:** Despertos de Orun | **Classe:** Guardião | **Tipo:** Magia Instantânea — Carta Resposta
+- **Arquétipo:** Despertos de Orun | **Tipo:** Magia Instantânea — Carta Resposta
 - **Gatilho:** quando um efeito adversário for aplicar um modificador negativo de ATK a um monstro aliado dos Despertos de Orun com ATK base 6 ou mais.
 - **Efeito:** cancele somente a aplicação desse modificador negativo ao monstro escolhido. Os demais efeitos da carta continuam a resolver. Como contrapartida, o adversário ganha 2 PV, sem ultrapassar 20.
 - **Limite:** uma cópia deste nome por evento.
 
 #### 60. Juramento do Monólito
-- **Arquétipo:** Despertos de Orun | **Classe:** Guardião | **Tipo:** Magia Instantânea — Carta Resposta
+- **Arquétipo:** Despertos de Orun | **Tipo:** Magia Instantânea — Carta Resposta
 - **Gatilho:** quando um efeito adversário for realizar Mover sobre um monstro aliado dos Despertos de Orun com ATK base 6 ou mais, desde que exista outro monstro aliado ocupado em uma coluna adjacente.
 - **Efeito:** em vez do Mover indicado, realize Trocar de Posição entre o monstro escolhido pelo efeito adversário e o monstro aliado adjacente escolhido por você. A troca preserva equipamentos e modificadores de ambos. Outros efeitos independentes da carta original continuam a resolver.
 - **Limite:** uma cópia deste nome por evento.
 
 #### 61. Instinto de Sobrevivência
-- **Categoria:** Independente | **Classe:** Monstro | **Tipo:** Magia Instantânea — Carta Resposta
+- **Categoria:** Independente | **Tipo:** Magia Instantânea — Carta Resposta
 - **Gatilho:** quando um monstro adversário declarar ataque contra uma coluna vazia do seu lado, enquanto você não controlar nenhum monstro.
 - **Efeito:** reduza em 3 o dano aos seus PV causado por aquele ataque a coluna vazia, até o mínimo de 0. Não altera o ATK do atacante nem impede ataques posteriores contra colunas vazias.
 - **Limite:** uma cópia deste nome por ataque a coluna vazia.
 
 #### 62. Esquiva Instintiva
-- **Categoria:** Independente | **Classe:** Monstro | **Tipo:** Magia Instantânea — Carta Resposta
+- **Categoria:** Independente | **Tipo:** Magia Instantânea — Carta Resposta
 - **Gatilho:** quando o adversário declarar ataque contra um monstro seu e você controlar outro monstro aliado em uma coluna adjacente.
 - **Efeito:** realize Trocar de Posição entre o monstro atacado e o monstro aliado adjacente escolhido. Equipamentos e modificadores de ambos são preservados. O ataque continua contra o monstro que passar a ocupar a coluna atacada.
 - **Limite:** uma cópia deste nome por ataque.
@@ -702,7 +702,7 @@ Uma cópia de cada nome pode responder ao mesmo evento. Cartas Resposta de nomes
 ### 11.6 Carta independente adicionada ao catálogo-base
 
 #### 63. Quebra-Rocha
-- **Categoria:** Independente | **Classe:** Monstro | **Tipo:** Magia Instantânea
+- **Categoria:** Independente | **Tipo:** Magia Instantânea
 - **Efeito:** destrua um monstro do oponente com ATK atual igual ou superior a 6. Se não houver alvo legal, esta carta não pode ser ativada (pode ser descartada pela Reciclagem, Seção 7.1). Destruição por efeito não conta como destruição em combate.
 
 ## 12. Regras de interpretação e casos de borda

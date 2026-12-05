@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { ARCHETYPE_META, CardDefinition } from '../data/cards';
-import { BUILTIN_CARD_ART } from '../data/assets';
+import { BUILTIN_CARD_ART, CARD_ART_CROP_CLASS } from '../data/assets';
 
 interface CardArtworkProps {
   card: CardDefinition;
@@ -10,8 +10,8 @@ interface CardArtworkProps {
 
 /**
  * Renders the static flat artwork plane for any card (01..63).
- * Priority: user/Nano-Banana cached image -> built-in generated raster image -> bespoke dark-fantasy SVG illustration.
- * Zero broken images guaranteed via onError fallback.
+ * Priority: user imported image -> built-in painted raster image -> temporary procedural vector fallback.
+ * Never animates internal artwork layers; the entire card moves as a single physical unit.
  */
 export const CardArtwork: React.FC<CardArtworkProps> = ({
   card,
@@ -20,6 +20,7 @@ export const CardArtwork: React.FC<CardArtworkProps> = ({
 }) => {
   const src = customArtUrl ?? BUILTIN_CARD_ART[card.id];
   const [imgFailed, setImgFailed] = useState(false);
+  const cropClass = !customArtUrl ? CARD_ART_CROP_CLASS[card.id] ?? 'object-top' : 'object-top';
 
   if (src && !imgFailed) {
     return (
@@ -30,7 +31,7 @@ export const CardArtwork: React.FC<CardArtworkProps> = ({
           referrerPolicy="no-referrer"
           loading="lazy"
           onError={() => setImgFailed(true)}
-          className="w-full h-full object-cover object-top select-none pointer-events-none"
+          className={`w-full h-full object-cover select-none pointer-events-none ${cropClass}`}
         />
         <div
           className="absolute inset-0 pointer-events-none"

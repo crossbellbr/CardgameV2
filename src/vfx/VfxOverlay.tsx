@@ -1731,51 +1731,63 @@ function renderSvgEffect(fx: ActiveSvgEffect): React.ReactNode {
 
     case 'impact': {
       const t = easeOutCubic(p);
-      const hitstop = p < 0.22 ? 1 : clamp01(1 - (p - 0.22) / 0.78);
+      const tSlow = easeOutCubic(clamp01(p * 1.15));
+      const coreFade = p < 0.2 ? 1 : clamp01(1 - (p - 0.2) / 0.65);
       const deg = (Math.atan2(ty - sy, tx - sx) * 180) / Math.PI;
+      const gradId = `shock-grad-${fx.id.replace(/[^a-zA-Z0-9_-]/g, '')}`;
       return (
-        <g key={fx.id} transform={`translate(${tx}, ${ty})`} opacity={1 - t * 0.96}>
-          {/* Directional impact shock-cone (localized — never full-screen flash) */}
+        <g key={fx.id} transform={`translate(${tx}, ${ty})`} opacity={clamp01(1 - t * 0.96)}>
+          <defs>
+            <radialGradient id={gradId} cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stopColor="#F4E6CE" stopOpacity={coreFade * 0.42} />
+              <stop offset="52%" stopColor={pal.primary} stopOpacity={(1 - t) * 0.22} />
+              <stop offset="82%" stopColor={pal.secondary} stopOpacity={(1 - t) * 0.34} />
+              <stop offset="100%" stopColor={pal.secondary} stopOpacity="0" />
+            </radialGradient>
+          </defs>
+
+          {/* Soft atmospheric air-displacement wave */}
+          <circle r={16 + t * 56} fill={`url(#${gradId})`} />
+
+          {/* Directional compressed pressure crescent */}
           <g transform={`rotate(${deg})`}>
-            <polygon
-              points={`-8,0 ${22 + t * 44},${-14 - t * 18} ${16 + t * 34},0 ${22 + t * 44},${14 + t * 18}`}
-              fill={pal.primary}
-              opacity={(1 - t) * 0.42}
-            />
-            <line
-              x1={-16}
-              y1={-28 * (0.5 + t * 0.5)}
-              x2={16}
-              y2={28 * (0.5 + t * 0.5)}
-              stroke="#FCEAD0"
-              strokeWidth={3.4 * (1 - t)}
-              strokeLinecap="round"
+            <ellipse
+              cx={8 + t * 18}
+              cy={0}
+              rx={Math.max(4, 12 + t * 18)}
+              ry={18 + t * 38}
+              fill="none"
+              stroke="#ECE0CC"
+              strokeWidth={2.2 * (1 - t)}
+              opacity={(1 - t) * 0.48}
             />
           </g>
 
-          {/* Expanding dual shock-ring */}
+          {/* Concentric translucent shockwave ripples (zero cartoon stars/speed lines) */}
           <circle
-            r={10 + t * 46}
+            r={12 + t * 54}
             fill="none"
             stroke={pal.primary}
-            strokeWidth={3.4 * (1 - t)}
-            opacity={0.9 * (1 - t)}
+            strokeWidth={3.2 * (1 - t)}
+            opacity={0.78 * (1 - t)}
           />
           <circle
-            r={6 + t * 28}
+            r={8 + tSlow * 38}
+            fill="none"
+            stroke="#F5E6CA"
+            strokeWidth={1.6 * (1 - tSlow)}
+            opacity={0.62 * (1 - tSlow)}
+          />
+          <circle
+            r={5 + t * 24}
             fill="none"
             stroke={pal.secondary}
-            strokeWidth={1.6 * (1 - t)}
-            strokeDasharray="10 6"
+            strokeWidth={1.2 * (1 - t)}
+            opacity={0.5 * (1 - t)}
           />
 
-          {/* Tight hitstop fracture core */}
-          <polygon
-            points="0,-16 4,-4 16,0 4,4 0,16 -4,4 -16,0 -4,-4"
-            fill="#FCEAD0"
-            opacity={hitstop * 0.82}
-            transform={`rotate(${deg + 18}) scale(${0.55 + (1 - hitstop) * 0.7})`}
-          />
+          {/* Compact circular impact core */}
+          <circle r={11 * coreFade + 2} fill="#F7EAD4" opacity={coreFade * 0.65} />
         </g>
       );
     }

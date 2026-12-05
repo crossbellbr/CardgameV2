@@ -18,7 +18,8 @@ export interface CardDefinition {
   code: string;
   name: string;
   archetype: Archetype;
-  cardClass: CardClass;
+  /** Present strictly on monster cards (category === 'monster'). Spells and responses never have a class. */
+  cardClass?: CardClass;
   category: CardCategory;
   subType: CardSubType;
   baseAtk: number | null;
@@ -32,9 +33,11 @@ export interface CardDefinition {
   countsAsPermanent: boolean;
   /** True for equipment with the permanent seal (occupies Spell Zone too). */
   hasPermanentSeal: boolean;
-  /** Literal rules text from GDD 1.0.3 */
+  /** Clean, game-ready rules text faithful to GDD 1.0.3 mechanics */
   effectText: string;
-  /** Literal downside text if explicit */
+  /** Unique dark-fantasy atmospheric quote (purely narrative, no rules) */
+  flavorText: string;
+  /** Explicit downside / counterbalance text if present */
   downsideText?: string;
   /** Trigger description for Response cards */
   triggerText?: string;
@@ -177,7 +180,9 @@ export const CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Quando esta carta entrar em campo, seu invocador pode procurar no próprio deck uma Magia Permanente de Ferrúneos que seja equipamento comum (Lâmina Rubra ou Placa de Têmpera) e anexá-la diretamente a esta carta. Revele a carta escolhida e embaralhe o deck. Se não houver equipamento válido no deck, nada acontece. Esta busca/equipagem não ocupa a zona de magia.',
+      'Ao entrar em campo, você pode procurar no seu deck um equipamento comum de Ferrúneos (Lâmina Rubra ou Placa de Têmpera), revelá-lo, anexá-lo a esta carta e embaralhar o deck. Não ocupa a zona de magia.',
+    flavorText:
+      'Quando a bigorna cala nas profundezas, é porque o Colosso se ergueu para caminhar.',
     downsideText:
       'Contrapartida: enquanto esta carta permanecer em campo, seu controlador não pode realizar Mover voluntário nem controlar efeitos que realizem Mover em qualquer monstro aliado, inclusive nesta própria carta. Trocar de Posição continua permitido. A restrição termina quando esta carta sai do campo.',
     roleSummary: 'Herói · Busca e equipa do deck; trava Mover aliado',
@@ -203,7 +208,9 @@ export const CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Ao ser invocado, adiciona à mão uma Magia Permanente de Ferrúneos do próprio deck, se houver, e embaralha o deck.',
+      'Ao ser invocado, adicione à sua mão uma Magia Permanente de Ferrúneos do seu deck, se houver, e embaralhe o deck.',
+    flavorText:
+      'Cada cicatriz em suas mãos guarda a têmpera de uma lâmina que jamais partiu.',
     roleSummary: 'Busca Magia Permanente de Ferrúneos do deck',
     visualProfile: 'forge-master',
     materialProfile: 'metal',
@@ -227,7 +234,9 @@ export const CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Efeito obrigatório: no início da Fase de Ação de seu controlador, se esta carta não tiver modificador persistente de ATK ativo, recebe +2 ATK até o fim do turno. O bônus ocupa o modificador persistente único.',
+      'No início da sua Fase de Ação, se não possuir modificador de ATK ativo, recebe +2 ATK até o fim do turno.',
+    flavorText:
+      'O ferro impuro se curva ao primeiro choque; a escória ardente prefere quebrar o alvo.',
     roleSummary: '+2 ATK no início da sua Fase de Ação',
     visualProfile: 'slag-hammer',
     materialProfile: 'metal',
@@ -251,7 +260,9 @@ export const CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Efeito contínuo: enquanto houver uma Magia Permanente aliada na mesma coluna, incluindo equipamento vinculado que seja Magia Permanente, esta carta não pode ser alvo de efeitos Mover controlados pelo oponente. A proteção não impede Trocar de Posição.',
+      'Enquanto houver uma Magia Permanente aliada na mesma coluna (incluindo equipamento vinculado), não pode ser alvo de efeitos Mover controlados pelo oponente. Trocar de Posição continua permitido.',
+    flavorText:
+      'Portões caem e muralhas cedem; o Sentinela apenas afunda as botas na pedra.',
     roleSummary: 'Imune a Mover inimigo com Permanente na coluna',
     visualProfile: 'steel-sentinel',
     materialProfile: 'iron',
@@ -275,7 +286,9 @@ export const CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Quando esta carta for sacrificada para a compra voluntária, seu controlador pode causar 1 PV de dano direto ao oponente.',
+      'Quando for sacrificado para a compra voluntária, você pode causar 1 PV de dano direto ao oponente.',
+    flavorText:
+      'Mesmo o golpe mais breve acende a faísca que consome o ferro frio.',
     roleSummary: 'Ao sacrificar voluntariamente: 1 dano direto',
     visualProfile: 'forge-apprentice',
     materialProfile: 'metal',
@@ -299,7 +312,9 @@ export const CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Efeito de entrada: ao entrar em campo, se seu controlador controlar outro monstro aliado de classe Guerreiro ou Guardião, recebe +2 ATK como modificador único.',
+      'Ao entrar em campo, se você controlar outro monstro aliado Guerreiro ou Guardião, recebe +2 ATK.',
+    flavorText:
+      'Nenhuma forja sobrevive a um único martelo; o aço nasce do ritmo compartilhado.',
     roleSummary: 'Entrada: +2 ATK com outro Guerreiro/Guardião',
     visualProfile: 'foundry-worker',
     materialProfile: 'metal',
@@ -312,7 +327,6 @@ export const CARDS: CardDefinition[] = [
     code: '07',
     name: 'Lâmina Rubra',
     archetype: 'ferruneos',
-    cardClass: 'Guerreiro',
     category: 'spell',
     subType: 'equipment',
     baseAtk: null,
@@ -323,7 +337,9 @@ export const CARDS: CardDefinition[] = [
     countsAsPermanent: true,
     hasPermanentSeal: false,
     effectText:
-      'Equipamento vinculado comum. Ativada da mão durante a Fase de Ação e anexada a um monstro aliado sem modificador persistente de ATK ativo; recebe +2 ATK como modificador único. Não ocupa a zona de magia. É destruída quando o monstro equipado sofre Mover.',
+      'Equipamento comum. Anexe a um monstro aliado sem modificador de ATK ativo; ele recebe +2 ATK. Não ocupa a zona de magia e é destruído se o portador sofrer Mover.',
+    flavorText:
+      'Retirada do braseiro antes do resfriamento, ela ainda lembra a sede da fornalha.',
     roleSummary: 'Equipamento: +2 ATK (exige alvo sem modificador)',
     visualProfile: 'crimson-blade',
     materialProfile: 'metal',
@@ -336,7 +352,6 @@ export const CARDS: CardDefinition[] = [
     code: '08',
     name: 'Placa de Têmpera',
     archetype: 'ferruneos',
-    cardClass: 'Guardião',
     category: 'spell',
     subType: 'equipment',
     baseAtk: null,
@@ -347,7 +362,9 @@ export const CARDS: CardDefinition[] = [
     countsAsPermanent: true,
     hasPermanentSeal: false,
     effectText:
-      'Equipamento vinculado comum. Quando o monstro equipado perde um combate por ter ATK menor que o oponente, reduz em 1 (mínimo 0) a perda total de PV que seu controlador sofreria naquele combate, incluindo dano adicional ligado ao mesmo ataque. O monstro continua sendo destruído. Acumula com outras reduções. Não ocupa a zona de magia. É destruída quando o monstro sofre Mover.',
+      'Equipamento comum. Quando o monstro equipado perder um combate por ter ATK menor, reduza em 1 (mín. 0) a perda total de PV que você sofreria nesse combate, incluindo dano adicional. O monstro ainda é destruído. Acumula com outras reduções; não ocupa a zona de magia e é destruído ao sofrer Mover.',
+    flavorText:
+      'Três lâminas de aço rebitado não salvam o soldado, mas guardam quem luta atrás dele.',
     roleSummary: 'Equipamento: -1 dano de PV ao perder combate',
     visualProfile: 'temper-plate',
     materialProfile: 'iron',
@@ -360,7 +377,6 @@ export const CARDS: CardDefinition[] = [
     code: '09',
     name: 'Fornalha da Linha',
     archetype: 'ferruneos',
-    cardClass: 'Mago',
     category: 'spell',
     subType: 'permanent_spell',
     baseAtk: null,
@@ -371,7 +387,9 @@ export const CARDS: CardDefinition[] = [
     countsAsPermanent: true,
     hasPermanentSeal: false,
     effectText:
-      'Ocupa a zona de magia de uma coluna. Monstros aliados invocados naquela coluna recebem +1 ATK até o fim do turno em que forem invocados. O bônus respeita o modificador único.',
+      'Ocupa a zona de magia desta coluna. Monstros aliados invocados aqui recebem +1 ATK até o fim do turno em que entrarem.',
+    flavorText:
+      'Quem marcha diante das bocas de fogo já entra em batalha com o sangue aquecido.',
     roleSummary: 'Permanente: +1 ATK ao invocar nesta coluna',
     visualProfile: 'line-furnace',
     materialProfile: 'metal',
@@ -384,7 +402,6 @@ export const CARDS: CardDefinition[] = [
     code: '10',
     name: 'Desmontar Peça',
     archetype: 'ferruneos',
-    cardClass: 'Ladino',
     category: 'spell',
     subType: 'instant_spell',
     baseAtk: null,
@@ -395,7 +412,9 @@ export const CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Destrói uma Magia Permanente no campo do oponente, incluindo equipamento vinculado. Se o oponente não controlar nenhuma Magia Permanente em campo, incluindo equipamentos vinculados, seu controlador compra uma carta.',
+      'Destrua uma Magia Permanente controlada pelo oponente (incluindo equipamento vinculado). Se o oponente não controlar nenhuma, compre 1 carta.',
+    flavorText:
+      'Um único pino frouxo desfaz o trabalho de uma semana de forja.',
     roleSummary: 'Destrói Permanente inimiga ou compra 1 carta',
     visualProfile: 'dismantle-gear',
     materialProfile: 'metal',
@@ -408,7 +427,6 @@ export const CARDS: CardDefinition[] = [
     code: '11',
     name: 'Reparo de Campo',
     archetype: 'ferruneos',
-    cardClass: 'Mago',
     category: 'spell',
     subType: 'instant_spell',
     baseAtk: null,
@@ -419,7 +437,9 @@ export const CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Condição: seu controlador deve controlar pelo menos um monstro aliado com equipamento anexado. Restaura 2 PV de seu controlador. Se ele controlar dois ou mais monstros equipados, restaura 3 PV em vez de 2. O total nunca ultrapassa 20 PV.',
+      'Requer controlar pelo menos 1 monstro aliado equipado. Restaure 2 PV (ou 3 PV se controlar dois ou mais monstros equipados), até o máximo de 20 PV.',
+    flavorText:
+      'Entre um estrondo e outro, aperta-se a correia e volta-se à linha.',
     roleSummary: 'Restaura 2 PV (3 PV com 2+ equipados)',
     visualProfile: 'field-repair',
     materialProfile: 'metal',
@@ -432,7 +452,6 @@ export const CARDS: CardDefinition[] = [
     code: '12',
     name: 'Falha de Têmpera',
     archetype: 'ferruneos',
-    cardClass: 'Ladino',
     category: 'spell',
     subType: 'instant_spell',
     baseAtk: null,
@@ -443,7 +462,9 @@ export const CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Alvo: um monstro do oponente com modificador persistente de ATK ativo. Remove o modificador persistente de ATK atual daquele monstro e suspende a fonte específica que o gerou para esse alvo até o fim do turno. Não destrói equipamento nem remove modificadores exclusivos de combate.',
+      'Escolha um monstro inimigo com modificador de ATK ativo. Remova esse modificador e suspenda a fonte que o gerou para esse alvo até o fim do turno. Não destrói equipamentos nem remove bônus exclusivos de combate.',
+    flavorText:
+      'Frio demais na água, frágil demais no impacto.',
     roleSummary: 'Remove modificador inimigo e silencia fonte',
     visualProfile: 'temper-flaw',
     materialProfile: 'metal',
@@ -471,7 +492,9 @@ export const CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Efeito contínuo: recebe +1 ATK por cada espaço de monstro vazio nos dois campos, até o máximo de +3 ATK. O cálculo é atualizado automaticamente quando os espaços ocupados mudam e utiliza um único modificador de ATK.',
+      'Recebe +1 ATK para cada zona de monstro vazia nos dois campos, até o máximo de +3 ATK (atualizado automaticamente).',
+    flavorText:
+      'Onde o campo silencia e os corpos desaparecem, a brasa encontra ar para respirar.',
     roleSummary: 'Contínuo: +1 ATK por zona de monstro vazia (máx. +3)',
     visualProfile: 'ember-wraith',
     materialProfile: 'ash',
@@ -495,7 +518,9 @@ export const CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Herói da Vigília de Véspera. Líder que unificou comunidades sobreviventes sob um só estandarte de brasas.',
+      'Herói da Vigília de Véspera. Imponente comandante das linhas de cinza.',
+    flavorText:
+      'Não prometeu reconstruir o passado — apenas manter a última chama acesa até o amanhecer.',
     downsideText:
       'Contrapartida: enquanto permanecer na zona de monstro, no início da Fase Final de seu controlador, destrói uma Magia Permanente que ele controla, se houver. A contrapartida termina quando esta carta sai do campo.',
     roleSummary: 'Herói · 7 ATK; destrói 1 Permanente sua na Fase Final',
@@ -521,7 +546,9 @@ export const CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Efeito de entrada: ao entrar em campo, seu controlador pode realizar Mover com um monstro do oponente para uma coluna adjacente vazia do lado do oponente. A movimentação destrói equipamentos vinculados e remove modificadores de ATK do monstro movido.',
+      'Ao entrar em campo, você pode Mover um monstro inimigo para uma coluna adjacente vazia do lado dele. Mover destrói equipamentos vinculados e remove modificadores de ATK.',
+    flavorText:
+      'Antes que o uivo termine, a formação já se abriu em pânico.',
     roleSummary: 'Entrada: move inimigo para coluna adjacente vazia',
     visualProfile: 'soot-hound',
     materialProfile: 'ash',
@@ -545,7 +572,9 @@ export const CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'No início da Fase de Ação de seu controlador, se o oponente tiver três ou mais cartas na mão, o oponente perde 1 PV.',
+      'No início da sua Fase de Ação, se o oponente tiver 3 ou mais cartas na mão, ele perde 1 PV.',
+    flavorText:
+      'Hesitar demais diante da fenda dá ao fogo tempo de sobra para escolher o que queimar.',
     roleSummary: 'Fase de Ação: -1 PV se inimigo tiver 3+ cartas',
     visualProfile: 'rift-pyromancer',
     materialProfile: 'ash',
@@ -569,7 +598,9 @@ export const CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Depois que esta carta destruir um monstro adversário em combate, seu controlador pode realizar Mover com ela para um espaço de monstro aliado vazio. O Mover destrói equipamentos vinculados e remove modificadores de ATK.',
+      'Após destruir um monstro inimigo em combate, você pode Mover esta carta para uma zona de monstro aliada vazia. Mover destrói equipamentos vinculados e remove modificadores de ATK.',
+    flavorText:
+      'Ele nunca pisa duas vezes na mesma cinza ainda morna.',
     roleSummary: 'Após abater em combate: pode Mover-se',
     visualProfile: 'ember-tracker',
     materialProfile: 'ash',
@@ -593,7 +624,9 @@ export const CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Efeito contínuo: enquanto seu controlador não controlar nenhuma Magia Permanente em campo, esta carta recebe +1 ATK. Contam tanto as Magias Permanentes que ocupam zonas de magia quanto as Magias Permanentes anexadas como equipamentos comuns ou selados.',
+      'Enquanto você não controlar nenhuma Magia Permanente em campo (incluindo equipamentos vinculados), recebe +1 ATK.',
+    flavorText:
+      'Quem nada carrega reage primeiro quando o vento muda.',
     roleSummary: 'Contínuo: +1 ATK sem Permanentes aliadas',
     visualProfile: 'ash-watcher',
     materialProfile: 'ash',
@@ -606,7 +639,6 @@ export const CARDS: CardDefinition[] = [
     code: '19',
     name: 'Rajada Repulsora',
     archetype: 'vigilia',
-    cardClass: 'Mago',
     category: 'spell',
     subType: 'instant_spell',
     baseAtk: null,
@@ -617,7 +649,9 @@ export const CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Escolha um monstro do oponente e realize Mover com ele para um espaço de monstro vazio do próprio lado dele. O movimento destrói equipamentos vinculados e remove modificadores de ATK.',
+      'Escolha um monstro inimigo e Mova-o para uma zona de monstro vazia do lado dele. Mover destrói equipamentos vinculados e remove modificadores de ATK.',
+    flavorText:
+      'O sopro quente das ruínas não derruba a armadura — arrasta quem está dentro dela.',
     roleSummary: 'Move monstro inimigo para qualquer coluna vazia',
     visualProfile: 'repulsor-gust',
     materialProfile: 'wind',
@@ -630,7 +664,6 @@ export const CARDS: CardDefinition[] = [
     code: '20',
     name: 'Fagulha de Ruptura',
     archetype: 'vigilia',
-    cardClass: 'Mago',
     category: 'spell',
     subType: 'instant_spell',
     baseAtk: null,
@@ -641,7 +674,9 @@ export const CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Se seu controlador controlar um monstro de classe Mago ou Ladino, o oponente perde 2 PV.',
+      'Se você controlar um monstro aliado Mago ou Ladino, o oponente perde 2 PV.',
+    flavorText:
+      'Basta uma rachadura no escuro para a faísca alcançar a pólvora.',
     roleSummary: 'Causa 2 dano (requer Mago ou Ladino aliado)',
     visualProfile: 'rupture-spark',
     materialProfile: 'ash',
@@ -654,7 +689,6 @@ export const CARDS: CardDefinition[] = [
     code: '21',
     name: 'Fumaça Cegante',
     archetype: 'vigilia',
-    cardClass: 'Ladino',
     category: 'spell',
     subType: 'instant_spell',
     baseAtk: null,
@@ -665,7 +699,9 @@ export const CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Alvo: um monstro do oponente sem modificador persistente de ATK ativo. Aplica -2 ATK até o fim do turno como modificador persistente único. Se todos os monstros adversários tiverem um modificador persistente ativo, esta carta não pode ser ativada.',
+      'Escolha um monstro inimigo sem modificador de ATK ativo. Ele recebe -2 ATK até o fim do turno.',
+    flavorText:
+      'Na neblina de fuligem, golpear com força serve apenas para ferir o vazio.',
     roleSummary: '-2 ATK até o fim do turno (alvo sem modificador)',
     visualProfile: 'blinding-smoke',
     materialProfile: 'ash',
@@ -678,7 +714,6 @@ export const CARDS: CardDefinition[] = [
     code: '22',
     name: 'Pira de Cinzas',
     archetype: 'vigilia',
-    cardClass: 'Mago',
     category: 'spell',
     subType: 'permanent_spell',
     baseAtk: null,
@@ -689,7 +724,9 @@ export const CARDS: CardDefinition[] = [
     countsAsPermanent: true,
     hasPermanentSeal: false,
     effectText:
-      'Toda vez que um monstro for destruído em qualquer coluna, coloque um marcador de Cinza nesta carta, até o máximo de três. Todas as destruições do mesmo lote simultâneo são contadas antes de verificar o limite. Quando alcançar ou ultrapassar três marcadores, envie esta carta ao descarte e o oponente perde 2 PV uma única vez.',
+      'Sempre que um monstro for destruído em qualquer coluna, coloque 1 marcador de Cinza nesta carta (máx. 3; destruições simultâneas são somadas). Ao atingir 3 marcadores, envie-a ao descarte e o oponente perde 2 PV.',
+    flavorText:
+      'Cada queda alimenta o mesmo altar silencioso de carvão.',
     roleSummary: 'Permanente: 3 destruições → 2 dano ao oponente',
     visualProfile: 'ash-pyre',
     materialProfile: 'ash',
@@ -702,7 +739,6 @@ export const CARDS: CardDefinition[] = [
     code: '23',
     name: 'Vento de Brasa',
     archetype: 'vigilia',
-    cardClass: 'Guerreiro',
     category: 'spell',
     subType: 'instant_spell',
     baseAtk: null,
@@ -713,7 +749,9 @@ export const CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Permite Trocar de Posição entre dois monstros aliados ocupados. Equipamentos e modificadores são preservados. Não consome a ação bônus.',
+      'Troque de Posição dois monstros aliados em campo. Não consome a ação bônus e preserva equipamentos e modificadores.',
+    flavorText:
+      'Como fagulhas no redemoinho, onde havia um escudo agora há uma lâmina.',
     roleSummary: 'Troca 2 monstros aliados (preserva equipamentos)',
     visualProfile: 'ember-wind',
     materialProfile: 'wind',
@@ -726,7 +764,6 @@ export const CARDS: CardDefinition[] = [
     code: '24',
     name: 'Extinção de Chamas',
     archetype: 'vigilia',
-    cardClass: 'Guardião',
     category: 'spell',
     subType: 'instant_spell',
     baseAtk: null,
@@ -737,7 +774,9 @@ export const CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Condição: deve existir pelo menos uma Magia Permanente ou equipamento vinculado em alguma coluna de qualquer campo. Escolha uma coluna que contenha pelo menos uma dessas cartas e destrua todas as Magias Permanentes e equipamentos vinculados dessa coluna nos dois campos. Monstros não são afetados.',
+      'Escolha uma coluna que contenha ao menos uma Magia Permanente ou equipamento vinculado e destrua todas as Magias Permanentes e equipamentos dessa coluna nos dois campos. Monstros não são afetados.',
+    flavorText:
+      'Para deter um incêndio, a Vigília sufoca tudo o que poderia queimar.',
     roleSummary: 'Limpa todas as Permanentes/Equip. de 1 coluna',
     visualProfile: 'flame-extinction',
     materialProfile: 'ash',
@@ -765,7 +804,9 @@ export const CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Herói dos Despertos de Orun. O primeiro dos antigos a despertar plenamente após a Queda da Estrela Oca.',
+      'Herói dos Despertos de Orun. Colosso ancestral talhado em obsidiana viva.',
+    flavorText:
+      'A Estrela Oca caiu e partiu o céu; sob a montanha, ele apenas abriu os olhos.',
     downsideText:
       'Contrapartida de entrada: seu invocador perde 2 PV. O oponente do invocador compra uma carta e, depois disso, pode invocar especialmente um monstro de sua própria mão com ATK base até 4 em um espaço vazio do próprio lado. Essa invocação especial não consome a invocação normal.',
     roleSummary: 'Herói · 8 ATK; -2 PV, inimigo compra e pode invocar ATK ≤ 4',
@@ -790,7 +831,10 @@ export const CARDS: CardDefinition[] = [
     isEquipment: false,
     countsAsPermanent: false,
     hasPermanentSeal: false,
-    effectText: 'Unidade pesada ancestral gravada com selos territoriais de Orun.',
+    effectText:
+      'Unidade pesada ancestral gravada com selos territoriais de Orun.',
+    flavorText:
+      'Seu passo não conquista terreno — exige que o solo inteiro se curve ao seu peso.',
     downsideText:
       'Contrapartida: enquanto permanecer na zona de monstro, a Coluna 4 do lado de seu controlador não pode receber invocações normais ou especiais. A restrição termina quando esta carta sai do campo.',
     roleSummary: '6 ATK; bloqueia invocações na sua Coluna 4',
@@ -816,7 +860,9 @@ export const CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Mandíbula de Ruína: quando esta carta destruir um monstro adversário em combate e permanecer em campo após a resolução daquele combate, seu controlador pode destruir uma Magia Permanente controlada pelo adversário na mesma coluna do combate (zona de magia ou equipamento vinculado).',
+      'Quando destruir um monstro inimigo em combate e permanecer em campo, você pode destruir uma Magia Permanente inimiga na mesma coluna (zona de magia ou equipamento vinculado).',
+    flavorText:
+      'Para suas mandíbulas, pedra rúnica e aço forjado têm o mesmo sabor seco.',
     roleSummary: 'Elite 6 ATK; ao abater, pode destruir Permanente na coluna',
     visualProfile: 'stone-devourer',
     materialProfile: 'stone',
@@ -840,7 +886,9 @@ export const CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Efeito contínuo: monstros aliados dos Despertos de Orun em colunas imediatamente adjacentes recebem proteção de posição: o oponente não pode realizar Mover por efeito sobre eles. Colunas 1 e 4 não são adjacentes. Trocar de Posição continua permitido.',
+      'Monstros aliados dos Despertos de Orun em colunas adjacentes não podem sofrer Mover por efeitos inimigos (Colunas 1 e 4 não são adjacentes). Trocar de Posição continua permitido.',
+    flavorText:
+      'Onde o monólito projeta sombra, a terra se recusa a ceder um palmo.',
     downsideText:
       'Contrapartida: o controlador não pode ativar uma Magia Permanente que ocupe a zona de magia da mesma coluna do Guardião. Equipamentos comuns continuam permitidos.',
     roleSummary: 'Protege Orun adjacentes de Mover; sela própria zona de magia',
@@ -866,7 +914,9 @@ export const CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Efeito de entrada: ao entrar em campo, se seu controlador controlar outro monstro aliado dos Despertos de Orun com ATK base 5 ou mais, compra uma carta.',
+      'Ao entrar em campo, se você controlar outro monstro aliado dos Despertos de Orun com ATK base 5 ou mais, compre 1 carta.',
+    flavorText:
+      'Seguindo os gigantes, ele recolhe relíquias que dormiam há séculos sob o cascalho.',
     roleSummary: 'Entrada: compra 1 com outro Orun ATK base 5+',
     visualProfile: 'rock-excavator',
     materialProfile: 'stone',
@@ -890,7 +940,9 @@ export const CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Efeito contínuo: enquanto permanecer em campo, efeitos do oponente não podem reduzir o ATK atual de monstros aliados dos Despertos de Orun com ATK base 6 ou mais (nem aplicar modificador negativo ou remover positivo). Não impede limpeza causada por Mover.',
+      'Enquanto permanecer em campo, efeitos do oponente não podem reduzir o ATK de monstros aliados dos Despertos de Orun com ATK base 6 ou mais (nem aplicar penalidade ou remover bônus). Não impede a limpeza causada por Mover.',
+    flavorText:
+      'O vento desgasta a montanha em milênios; nenhuma maldição apressa o basalto.',
     roleSummary: 'Orun ATK base 6+ imunes a redução de ATK inimiga',
     visualProfile: 'basalt-bulwark',
     materialProfile: 'stone',
@@ -914,7 +966,9 @@ export const CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Quando esta carta atacar um monstro adversário com ATK atual igual ou superior a 5, recebe +2 ATK de combate somente naquele confronto. O bônus não ocupa o modificador persistente e termina após o combate.',
+      'Ao atacar um monstro inimigo com ATK atual 5 ou mais, recebe +2 ATK apenas durante esse combate.',
+    flavorText:
+      'Ignora os pequenos; nasceu apenas para partir aquilo que se julga inabalável.',
     roleSummary: '+2 ATK de combate ao atacar monstro 5+ ATK',
     visualProfile: 'column-breaker',
     materialProfile: 'stone',
@@ -938,7 +992,9 @@ export const CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Efeito de entrada: ao ser invocado, seu controlador pode Trocar de Posição entre dois monstros aliados ocupados. A escolha é opcional, não consome ação bônus e preserva equipamentos e modificadores.',
+      'Ao ser invocado, você pode Trocar de Posição dois monstros aliados em campo. Não consome a ação bônus e preserva equipamentos e modificadores.',
+    flavorText:
+      'Com um toque de cajado, as placas do chão deslizam como peças de um relógio antigo.',
     roleSummary: 'Entrada: pode Trocar de Posição entre 2 aliados',
     visualProfile: 'seismic-herald',
     materialProfile: 'stone',
@@ -951,7 +1007,6 @@ export const CARDS: CardDefinition[] = [
     code: '33',
     name: 'Tremor de Terra',
     archetype: 'orun',
-    cardClass: 'Mago',
     category: 'spell',
     subType: 'instant_spell',
     baseAtk: null,
@@ -962,7 +1017,9 @@ export const CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Todos os monstros em campo com ATK atual igual ou inferior a 3 recebem -1 ATK até o fim do turno, respeitando a regra do modificador único.',
+      'Todos os monstros em campo com ATK atual 3 ou menos recebem -1 ATK até o fim do turno.',
+    flavorText:
+      'Quando a crosta estremece, só permanece de pé quem aprendeu a criar raízes.',
     roleSummary: '-1 ATK em todos os monstros com ATK ≤ 3',
     visualProfile: 'earth-tremor',
     materialProfile: 'stone',
@@ -975,7 +1032,6 @@ export const CARDS: CardDefinition[] = [
     code: '34',
     name: 'Muralha de Pedra',
     archetype: 'orun',
-    cardClass: 'Guardião',
     category: 'spell',
     subType: 'equipment',
     baseAtk: null,
@@ -986,7 +1042,9 @@ export const CARDS: CardDefinition[] = [
     countsAsPermanent: true,
     hasPermanentSeal: false,
     effectText:
-      'Equipamento vinculado comum. Uma única vez enquanto estiver anexada, quando o monstro equipado seria destruído pelo resultado de um combate, destrua Muralha de Pedra em vez dele; o monstro permanece em campo e nenhuma perda de PV causada pela diferença de ATK ou dano ligado àquele ataque é aplicada ao seu controlador. Não ocupa a zona de magia.',
+      'Equipamento comum. Uma única vez, quando o monstro equipado seria destruído em combate, destrua Muralha de Pedra em vez dele; o monstro permanece em campo e você não perde PV por aquele ataque. Não ocupa a zona de magia.',
+    flavorText:
+      'Ergue-se num instante, suporta o impossível e volta a ser poeira em silêncio.',
     roleSummary: 'Equipamento: evita 1 destruição em combate e seu dano',
     visualProfile: 'stone-wall',
     materialProfile: 'stone',
@@ -999,7 +1057,6 @@ export const CARDS: CardDefinition[] = [
     code: '35',
     name: 'Oferenda de Rocha',
     archetype: 'orun',
-    cardClass: 'Guerreiro',
     category: 'spell',
     subType: 'instant_spell',
     baseAtk: null,
@@ -1010,7 +1067,9 @@ export const CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Condição: deve haver na mão do controlador um Titã de Obsidiana e uma zona de monstro vazia legal para invocá-lo. Ativada imediatamente antes da invocação do Titã de Obsidiana, cancela somente a perda de 2 PV que seria aplicada ao invocador. O oponente ainda compra uma carta e pode invocar especialmente um monstro ATK base ≤ 4.',
+      'Requer ter Titã de Obsidiana na mão e uma zona de monstro vazia legal para invocá-lo. Ativada antes da invocação, cancela apenas a perda de 2 PV do invocador. O oponente ainda compra 1 carta e pode invocar um monstro com ATK base até 4.',
+    flavorText:
+      'Paga-se em pedra o tributo que, de outro modo, seria cobrado em sangue.',
     roleSummary: 'Cancela a perda de 2 PV do próximo Titã de Obsidiana',
     visualProfile: 'rock-offering',
     materialProfile: 'stone',
@@ -1023,7 +1082,6 @@ export const CARDS: CardDefinition[] = [
     code: '36',
     name: 'Fratura Tectônica',
     archetype: 'orun',
-    cardClass: 'Ladino',
     category: 'spell',
     subType: 'instant_spell',
     baseAtk: null,
@@ -1034,7 +1092,9 @@ export const CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Alvo: um monstro do oponente com modificador positivo de ATK ativo. Suspende todos os seus modificadores positivos de ATK somente durante seu próximo combate neste turno. Os modificadores voltam a valer após esse combate; expira no fim do turno.',
+      'Escolha um monstro inimigo com modificador positivo de ATK ativo. Suspenda todos os seus modificadores positivos apenas durante o próximo combate dele neste turno (expira ao fim do turno).',
+    flavorText:
+      'Quando o chão se parte sob a base, nenhuma bênção sustenta o golpe.',
     roleSummary: 'Suspende bônus de ATK inimigo no próximo combate',
     visualProfile: 'tectonic-fracture',
     materialProfile: 'stone',
@@ -1062,7 +1122,9 @@ export const CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Sempre que esta carta for sacrificada por qualquer método, o jogador que a controlava imediatamente antes do sacrifício compra uma carta adicional. Se for o sacrifício voluntário, compra a carta normal e depois esta carta adicional.',
+      'Sempre que for sacrificado por qualquer método, quem o controlava compra 1 carta adicional (no sacrifício voluntário, soma-se à compra normal).',
+    flavorText:
+      'Nenhum duelo acaba sem que o corvo recolha sua parte do segredo.',
     roleSummary: 'Ao ser sacrificado: compra +1 carta extra',
     visualProfile: 'carrion-crow',
     materialProfile: 'bone',
@@ -1086,7 +1148,9 @@ export const CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Efeito de entrada: se for invocado na Coluna 1 ou na Coluna 4, recebe +1 ATK até o fim do turno.',
+      'Ao ser invocado na Coluna 1 ou na Coluna 4, recebe +1 ATK até o fim do turno.',
+    flavorText:
+      'Os lobos das ruínas nunca atacam o centro da fila; caçam sempre pelas bordas.',
     roleSummary: 'Entrada na Col. 1 ou 4: +1 ATK no turno',
     visualProfile: 'column-wolf',
     materialProfile: 'bone',
@@ -1110,7 +1174,9 @@ export const CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Quando esta carta for destruída em combate, o controlador do monstro adversário que participou daquele mesmo combate perde 1 PV adicional (inclusive em empate). Não ocorre se for removido por efeito fora de combate.',
+      'Quando for destruído em combate (inclusive em empate), o controlador do monstro inimigo envolvido perde 1 PV adicional. Não ativa se for removido fora de combate.',
+    flavorText:
+      'Abater a fera é apenas metade do preço; escapar de sua queda é a outra.',
     roleSummary: 'Destruído em combate: inimigo perde 1 PV extra',
     visualProfile: 'stone-bear',
     materialProfile: 'stone',
@@ -1134,7 +1200,9 @@ export const CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Efeito de entrada: ao entrar em campo, seu controlador pode escolher um monstro adversário na mesma coluna sem modificador persistente de ATK ativo. O alvo recebe -1 ATK até o fim do turno como modificador persistente único.',
+      'Ao entrar em campo, você pode escolher um monstro inimigo na mesma coluna sem modificador de ATK ativo; ele recebe -1 ATK até o fim do turno.',
+    flavorText:
+      'O bote quase não dói, até o instante em que o braço deixa de erguer a espada.',
     roleSummary: 'Entrada: -1 ATK no inimigo da mesma coluna',
     visualProfile: 'rift-viper',
     materialProfile: 'venom',
@@ -1158,7 +1226,9 @@ export const CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Efeito de entrada: ao ser invocada, olhe até duas cartas disponíveis do topo do próprio deck, devolva-as na ordem que escolher e compre uma carta. Se tentar comprar com o deck vazio, perde a partida.',
+      'Ao ser invocada, olhe até 2 cartas do topo do seu deck, devolva-as na ordem que escolher e compre 1 carta.',
+    flavorText:
+      'No crepúsculo da Estrela Oca, enxergar um passo adiante vale mais que aço.',
     roleSummary: 'Entrada: ordena 2 do topo e compra 1 carta',
     visualProfile: 'watch-owl',
     materialProfile: 'arcane',
@@ -1182,7 +1252,9 @@ export const CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Se seu controlador não realizou nenhuma operação Mover durante o turno atual, esta carta recebe +1 ATK como modificador exclusivo de combate durante sua Fase de Combate. Trocar de Posição não conta como Mover.',
+      'Durante a sua Fase de Combate, se você não realizou nenhuma ação Mover neste turno, recebe +1 ATK de combate. Trocar de Posição não conta como Mover.',
+    flavorText:
+      'Em linha reta, a teimosia se torna uma arma formidável.',
     roleSummary: '+1 ATK de combate se você não usou Mover no turno',
     visualProfile: 'charge-boar',
     materialProfile: 'bone',
@@ -1206,7 +1278,9 @@ export const CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Efeito de entrada opcional: ao entrar em campo, escolha uma das quatro colunas. Se o oponente controlar nessa coluna uma Magia Permanente na zona de magia ou equipamento vinculado a um monstro, compre uma carta.',
+      'Ao entrar em campo, você pode escolher uma coluna. Se o oponente controlar ali uma Magia Permanente ou equipamento vinculado, compre 1 carta.',
+    flavorText:
+      'Do alto das nuvens cinzentas, nenhuma armadilha passa despercebida.',
     roleSummary: 'Entrada: compra 1 se inimigo tiver Permanente na coluna',
     visualProfile: 'scout-hawk',
     materialProfile: 'wind',
@@ -1230,7 +1304,9 @@ export const CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Se, ao final da Fase de Ação de seu controlador, ele tiver duas ou menos cartas na mão, compra uma carta.',
+      'No fim da sua Fase de Ação, se você tiver 2 ou menos cartas na mão, compre 1 carta.',
+    flavorText:
+      'Onde outros veem apenas terra revirada, ele sempre fareja algo aproveitável.',
     roleSummary: 'Fim da Fase de Ação: compra 1 se tiver ≤ 2 cartas',
     visualProfile: 'burrow-boar',
     materialProfile: 'stone',
@@ -1254,7 +1330,9 @@ export const CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Quando esta carta é derrotada em combate por ter ATK menor que o monstro adversário, reduz em 1 (mínimo 0) a perda total de PV que seu controlador sofreria naquele combate, incluindo dano adicional ligado ao mesmo ataque. Acumula com outras reduções.',
+      'Quando for derrotada em combate por ter ATK menor, reduza em 1 (mín. 0) a perda total de PV que você sofreria nesse combate, incluindo dano adicional. Acumula com outras reduções.',
+    flavorText:
+      'Seu casco carrega marcas de lanças mais antigas que as três facções.',
     roleSummary: 'Derrotada em combate: -1 dano de PV (acumula)',
     visualProfile: 'armored-tortoise',
     materialProfile: 'stone',
@@ -1278,7 +1356,9 @@ export const CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Uma vez por turno, durante a Fase de Ação, seu controlador pode Trocar de Posição entre esta carta e um monstro aliado ocupado em coluna adjacente. Não consome ação bônus e preserva equipamentos/modificadores.',
+      'Uma vez por turno, na sua Fase de Ação, você pode Trocar de Posição esta carta com um monstro aliado em coluna adjacente. Não consome ação bônus e preserva equipamentos e modificadores.',
+    flavorText:
+      'Quando a lâmina desce sobre a névoa, ela já observa o combate do outro lado.',
     roleSummary: '1×/turno: troca de posição com aliado adjacente',
     visualProfile: 'cunning-fox',
     materialProfile: 'wind',
@@ -1302,7 +1382,9 @@ export const CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Quando esta carta destruir em combate um monstro adversário cujo ATK atual seja igual ou inferior a 3, o oponente perde 1 PV adicional, além do dano normal de diferença.',
+      'Quando destruir em combate um monstro inimigo com ATK atual 3 ou menos, o oponente perde 1 PV adicional além do dano normal.',
+    flavorText:
+      'Os fracos não detêm sua investida — apenas abrem caminho para o impacto.',
     roleSummary: 'Ao abater monstro ATK ≤ 3: +1 dano direto',
     visualProfile: 'field-bull',
     materialProfile: 'bone',
@@ -1326,7 +1408,9 @@ export const CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Se o oponente não controlar nenhum monstro em campo no momento em que esta carta declarar seu ataque, ela recebe +1 ATK como modificador exclusivo daquele combate.',
+      'Se o oponente não controlar nenhum monstro em campo ao declarar este ataque, recebe +1 ATK apenas durante esse combate.',
+    flavorText:
+      'O silêncio de um campo vazio é o sinal que a serpente espera para avançar.',
     roleSummary: '+1 ATK de combate contra campo inimigo vazio',
     visualProfile: 'ash-serpent',
     materialProfile: 'ash',
@@ -1339,7 +1423,6 @@ export const CARDS: CardDefinition[] = [
     code: '49',
     name: 'Terreno Instável',
     archetype: 'independent',
-    cardClass: 'Monstro',
     category: 'spell',
     subType: 'permanent_spell',
     baseAtk: null,
@@ -1350,7 +1433,9 @@ export const CARDS: CardDefinition[] = [
     countsAsPermanent: true,
     hasPermanentSeal: false,
     effectText:
-      'Ao ser ativada, escolha uma coluna. Qualquer monstro que entrar nessa coluna ou usar Mover para ela recebe -1 ATK até o fim do turno, respeitando o modificador único. Trocar de Posição não aciona Mover.',
+      'Ocupa a zona de magia da coluna escolhida. Qualquer monstro que entrar ou usar Mover para essa coluna recebe -1 ATK até o fim do turno. Trocar de Posição não ativa este efeito.',
+    flavorText:
+      'Cada passo em falso afunda o guerreiro na lama rachada da fronteira.',
     roleSummary: 'Permanente: -1 ATK a quem entrar/Mover na coluna',
     visualProfile: 'unstable-terrain',
     materialProfile: 'stone',
@@ -1363,7 +1448,6 @@ export const CARDS: CardDefinition[] = [
     code: '50',
     name: 'Fosso de Espinhos',
     archetype: 'independent',
-    cardClass: 'Monstro',
     category: 'spell',
     subType: 'permanent_spell',
     baseAtk: null,
@@ -1374,7 +1458,9 @@ export const CARDS: CardDefinition[] = [
     countsAsPermanent: true,
     hasPermanentSeal: false,
     effectText:
-      'Quando um monstro do oponente declarar um ataque na coluna desta carta e tiver ATK atual igual ou inferior a 4, o controlador do atacante perde 1 PV adicional.',
+      'Ocupa a zona de magia desta coluna. Quando um monstro inimigo com ATK atual 4 ou menos declarar ataque nesta coluna, o controlador dele perde 1 PV adicional.',
+    flavorText:
+      'Não foram feitos para deter gigantes, mas para cobrar pedágio dos apressados.',
     roleSummary: 'Permanente: atacante inimigo ATK ≤ 4 perde 1 PV',
     visualProfile: 'spike-pit',
     materialProfile: 'bone',
@@ -1387,7 +1473,6 @@ export const CARDS: CardDefinition[] = [
     code: '51',
     name: 'Instinto de Matilha',
     archetype: 'independent',
-    cardClass: 'Monstro',
     category: 'spell',
     subType: 'instant_spell',
     baseAtk: null,
@@ -1398,7 +1483,9 @@ export const CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Alvo: um monstro aliado de classe Monstro sem modificador persistente de ATK ativo. O alvo recebe +1 ATK até o fim do turno como modificador persistente único.',
+      'Escolha um monstro aliado de classe Monstro sem modificador de ATK ativo. Ele recebe +1 ATK até o fim do turno.',
+    flavorText:
+      'Um único uivo transforma presas dispersas em caçadores famintos.',
     roleSummary: '+1 ATK em aliado classe Monstro no turno',
     visualProfile: 'pack-instinct',
     materialProfile: 'bone',
@@ -1411,7 +1498,6 @@ export const CARDS: CardDefinition[] = [
     code: '52',
     name: 'Troca de Trilha',
     archetype: 'independent',
-    cardClass: 'Monstro',
     category: 'spell',
     subType: 'instant_spell',
     baseAtk: null,
@@ -1422,7 +1508,9 @@ export const CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Escolha um monstro aliado e realize Mover com ele para um espaço de monstro vazio do próprio lado. O Mover por efeito não consome a ação bônus, mas destrói equipamentos vinculados e remove modificadores de ATK.',
+      'Escolha um monstro aliado e Mova-o para uma zona de monstro aliada vazia. Não consome a ação bônus, mas destrói equipamentos vinculados e remove modificadores de ATK.',
+    flavorText:
+      'Abandonar o peso na trilha às vezes é o único modo de chegar inteiro.',
     roleSummary: 'Move aliado para qualquer coluna vazia',
     visualProfile: 'trail-shift',
     materialProfile: 'wind',
@@ -1435,7 +1523,6 @@ export const CARDS: CardDefinition[] = [
     code: '53',
     name: 'Dissipar Encanto',
     archetype: 'independent',
-    cardClass: 'Monstro',
     category: 'spell',
     subType: 'instant_spell',
     baseAtk: null,
@@ -1446,7 +1533,9 @@ export const CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Escolha um monstro em campo, aliado ou inimigo, com modificador persistente de ATK ativo e remova esse modificador. A fonte contínua não é silenciada e pode reaplicar o modificador na próxima atualização de estado.',
+      'Escolha um monstro em campo (aliado ou inimigo) com modificador de ATK ativo e remova esse modificador. Fontes contínuas podem reaplicá-lo na próxima atualização.',
+    flavorText:
+      'Um gesto seco desfaz encantos tecidos com horas de murmúrio.',
     roleSummary: 'Remove modificador persistente de qualquer monstro',
     visualProfile: 'dispel-charm',
     materialProfile: 'arcane',
@@ -1459,7 +1548,6 @@ export const CARDS: CardDefinition[] = [
     code: '54',
     name: 'Fôlego do Caçador',
     archetype: 'independent',
-    cardClass: 'Monstro',
     category: 'spell',
     subType: 'instant_spell',
     baseAtk: null,
@@ -1470,7 +1558,9 @@ export const CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Se seu controlador não controlar nenhum monstro que seja um Herói, ganha 2 PV, até o máximo de 20.',
+      'Se você não controlar nenhum Herói, ganhe 2 PV (até o máximo de 20 PV).',
+    flavorText:
+      'Longe da sombra dos colossos, os caçadores ainda encontram um instante de paz.',
     roleSummary: '+2 PV se não controlar Herói em campo',
     visualProfile: 'hunter-breath',
     materialProfile: 'venom',
@@ -1487,7 +1577,6 @@ export const CARDS: CardDefinition[] = [
     code: '55',
     name: 'Rebitagem de Emergência',
     archetype: 'ferruneos',
-    cardClass: 'Guardião',
     category: 'response',
     subType: 'response',
     baseAtk: null,
@@ -1500,7 +1589,9 @@ export const CARDS: CardDefinition[] = [
     triggerText:
       'Quando um efeito controlado pelo adversário for realizar Mover sobre qualquer monstro aliado seu.',
     effectText:
-      'Cancele somente o Mover aplicado ao monstro escolhido; ele conserva equipamentos e modificadores e recebe +2 ATK de combate em seu próximo combate ainda neste turno. Limite: uma cópia por evento.',
+      'Cancele apenas o Mover aplicado ao monstro aliado escolhido; ele mantém equipamentos e modificadores e recebe +2 ATK no próximo combate neste turno. Limite: 1 cópia por evento.',
+    flavorText:
+      'Dois pinos cravados às pressas prendem a armadura ao chão como uma âncora.',
     roleSummary: 'Resposta: cancela Mover inimigo e dá +2 ATK de combate',
     visualProfile: 'emergency-rivet',
     materialProfile: 'metal',
@@ -1514,7 +1605,6 @@ export const CARDS: CardDefinition[] = [
     code: '56',
     name: 'Contrapeso da Forja',
     archetype: 'ferruneos',
-    cardClass: 'Guerreiro',
     category: 'response',
     subType: 'response',
     baseAtk: null,
@@ -1527,7 +1617,9 @@ export const CARDS: CardDefinition[] = [
     triggerText:
       'Quando um monstro adversário declarar ataque contra um monstro aliado seu que tenha pelo menos um equipamento vinculado.',
     effectText:
-      'Para aquele combate, o ATK de combate do monstro defensor recebe +2 apenas no cálculo do confronto e do dano aos PV. Termina imediatamente após o combate. Limite: uma cópia por ataque.',
+      'O monstro aliado defensor recebe +2 ATK apenas durante esse combate e no cálculo de dano aos PV. Limite: 1 cópia por ataque.',
+    flavorText:
+      'O peso bem distribuído transforma a força do inimigo em sua própria ruína.',
     roleSummary: 'Resposta: defensor equipado ganha +2 ATK de combate',
     visualProfile: 'forge-counterweight',
     materialProfile: 'metal',
@@ -1541,7 +1633,6 @@ export const CARDS: CardDefinition[] = [
     code: '57',
     name: 'Passo de Fuligem',
     archetype: 'vigilia',
-    cardClass: 'Ladino',
     category: 'response',
     subType: 'response',
     baseAtk: null,
@@ -1554,7 +1645,9 @@ export const CARDS: CardDefinition[] = [
     triggerText:
       'Quando o adversário iniciar a invocação de um monstro que seja um Herói, havendo espaço vazio adjacente no lado dele.',
     effectText:
-      'Depois que o monstro entrar em campo, realize Mover com ele para um espaço adjacente vazio do mesmo lado (destrói equipamentos e remove modificadores). A invocação não é anulada. Limite: uma cópia por invocação.',
+      'Após o Herói inimigo entrar em campo, Mova-o para uma coluna adjacente vazia do lado dele (destrói equipamentos e remove modificadores). A invocação não é anulada. Limite: 1 cópia por invocação.',
+    flavorText:
+      'Ninguém impede a chegada de uma lenda — mas sempre se pode escolher onde ela pisa.',
     roleSummary: 'Resposta: desloca Herói inimigo recém-invocado',
     visualProfile: 'soot-step',
     materialProfile: 'ash',
@@ -1568,7 +1661,6 @@ export const CARDS: CardDefinition[] = [
     code: '58',
     name: 'Véu de Cinzas',
     archetype: 'vigilia',
-    cardClass: 'Mago',
     category: 'response',
     subType: 'response',
     baseAtk: null,
@@ -1581,7 +1673,9 @@ export const CARDS: CardDefinition[] = [
     triggerText:
       'Quando um monstro adversário com ATK atual igual ou superior a 6 declarar ataque contra um monstro seu naquela coluna.',
     effectText:
-      'Reduza em 3 o ATK de combate do atacante somente para aquele combate. Não cria nem substitui modificador persistente. Limite: uma cópia por ataque.',
+      'Reduza em 3 o ATK de combate do atacante apenas durante esse confronto. Limite: 1 cópia por ataque.',
+    flavorText:
+      'Uma cortina de cinzas frias rouba o ímpeto até do golpe mais feroz.',
     roleSummary: 'Resposta: -3 ATK de combate no atacante 6+',
     visualProfile: 'ash-veil',
     materialProfile: 'ash',
@@ -1595,7 +1689,6 @@ export const CARDS: CardDefinition[] = [
     code: '59',
     name: 'Lastro de Basalto',
     archetype: 'orun',
-    cardClass: 'Guardião',
     category: 'response',
     subType: 'response',
     baseAtk: null,
@@ -1608,7 +1701,9 @@ export const CARDS: CardDefinition[] = [
     triggerText:
       'Quando um efeito adversário for aplicar um modificador negativo de ATK a um monstro aliado dos Despertos de Orun com ATK base 6 ou mais.',
     effectText:
-      'Cancele somente a aplicação desse modificador negativo ao monstro escolhido. Como contrapartida, o adversário ganha 2 PV (máx. 20). Limite: uma cópia por evento.',
+      'Cancele a aplicação do modificador negativo ao monstro aliado escolhido. Em contrapartida, o oponente ganha 2 PV (máx. 20). Limite: 1 cópia por evento.',
+    flavorText:
+      'A pedra aceita a dívida, desde que sua forma permaneça intacta.',
     roleSummary: 'Resposta: anula penalidade em Orun 6+; inimigo +2 PV',
     visualProfile: 'basalt-ballast',
     materialProfile: 'stone',
@@ -1622,7 +1717,6 @@ export const CARDS: CardDefinition[] = [
     code: '60',
     name: 'Juramento do Monólito',
     archetype: 'orun',
-    cardClass: 'Guardião',
     category: 'response',
     subType: 'response',
     baseAtk: null,
@@ -1635,7 +1729,9 @@ export const CARDS: CardDefinition[] = [
     triggerText:
       'Quando um efeito adversário for realizar Mover sobre um monstro aliado dos Despertos de Orun com ATK base 6+, havendo outro aliado adjacente.',
     effectText:
-      'Em vez do Mover indicado, realize Trocar de Posição entre o monstro escolhido e o monstro aliado adjacente escolhido por você (preserva equipamentos e modificadores). Limite: uma cópia por evento.',
+      'Em vez do Mover, Troque de Posição o monstro aliado escolhido com um aliado adjacente (preserva equipamentos e modificadores). Limite: 1 cópia por evento.',
+    flavorText:
+      'Unidos pelo juramento antigo, os guardiões não recuam — revezam-se.',
     roleSummary: 'Resposta: converte Mover em Troca de Posição',
     visualProfile: 'monolith-oath',
     materialProfile: 'stone',
@@ -1649,7 +1745,6 @@ export const CARDS: CardDefinition[] = [
     code: '61',
     name: 'Instinto de Sobrevivência',
     archetype: 'independent',
-    cardClass: 'Monstro',
     category: 'response',
     subType: 'response',
     baseAtk: null,
@@ -1662,7 +1757,9 @@ export const CARDS: CardDefinition[] = [
     triggerText:
       'Quando um monstro adversário declarar ataque contra uma coluna vazia do seu lado, enquanto você não controlar nenhum monstro.',
     effectText:
-      'Reduza em 3 o dano aos seus PV causado por aquele ataque a coluna vazia, até o mínimo de 0. Limite: uma cópia por ataque a coluna vazia.',
+      'Reduza em 3 o dano aos seus PV causado por esse ataque a coluna vazia (mín. 0). Limite: 1 cópia por ataque.',
+    flavorText:
+      'Quando não há ninguém à frente, o corpo lembra como sobreviver antes da mente.',
     roleSummary: 'Resposta: -3 dano de ataque a coluna vazia',
     visualProfile: 'survival-instinct',
     materialProfile: 'bone',
@@ -1676,7 +1773,6 @@ export const CARDS: CardDefinition[] = [
     code: '62',
     name: 'Esquiva Instintiva',
     archetype: 'independent',
-    cardClass: 'Monstro',
     category: 'response',
     subType: 'response',
     baseAtk: null,
@@ -1689,7 +1785,9 @@ export const CARDS: CardDefinition[] = [
     triggerText:
       'Quando o adversário declarar ataque contra um monstro seu e você controlar outro monstro aliado em uma coluna adjacente.',
     effectText:
-      'Realize Trocar de Posição entre o monstro atacado e o monstro aliado adjacente escolhido (preserva equipamentos e modificadores). O ataque continua contra o novo ocupante. Limite: uma cópia por ataque.',
+      'Troque de Posição o monstro aliado atacado com um aliado adjacente (preserva equipamentos e modificadores). O ataque prossegue contra o novo ocupante. Limite: 1 cópia por ataque.',
+    flavorText:
+      'Um passo para o lado, um novo rosto diante da lâmina.',
     roleSummary: 'Resposta: troca defensor com aliado adjacente',
     visualProfile: 'instinctive-dodge',
     materialProfile: 'wind',
@@ -1707,7 +1805,6 @@ export const CARDS: CardDefinition[] = [
     code: '63',
     name: 'Quebra-Rocha',
     archetype: 'independent',
-    cardClass: 'Monstro',
     category: 'spell',
     subType: 'instant_spell',
     baseAtk: null,
@@ -1718,7 +1815,9 @@ export const CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Destrua um monstro do oponente com ATK atual igual ou superior a 6. Se não houver alvo legal, esta carta não pode ser ativada (pode ser descartada pela Reciclagem). Destruição por efeito não conta como destruição em combate.',
+      'Destrua um monstro inimigo com ATK atual 6 ou mais. Sem alvo legal, não pode ser ativada (pode ser reciclada). Não conta como destruição em combate.',
+    flavorText:
+      'Mesmo as muralhas que desafiam os céus escondem uma linha exata onde se partem.',
     roleSummary: 'Destrói monstro inimigo com ATK atual 6+',
     visualProfile: 'rock-breaker',
     materialProfile: 'stone',
@@ -1898,6 +1997,11 @@ export function buildInitialCollection(
   starterDeckId: string = STARTER_DECKS[0].id
 ): Record<number, number> {
   return buildStarterCollection(starterDeckId);
+}
+
+/** Returns a card's Class strictly when it is a Monster; spells and responses never carry a Class. */
+export function getMonsterClass(card: CardDefinition): CardClass | undefined {
+  return card.category === 'monster' ? card.cardClass : undefined;
 }
 
 export function getCardTypeLabel(card: CardDefinition): string {
