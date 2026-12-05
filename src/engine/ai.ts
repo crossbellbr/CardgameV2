@@ -108,22 +108,35 @@ function decideAiResponse(
         return { type: 'ACTIVATE_RESPONSE', player: aiId, handInstanceId: item.instance.instanceId };
       }
     }
-    // #62 Esquiva Instintiva: swap if an adjacent ally beats or ties the attacker while current loses
+    // #62 Esquiva Instintiva: use combat ATK; swap if adjacent ally wins/ties or saves high-value Hero/equipped defender
     if (id === 62 && rw.event.attackColumn !== undefined && item.swapCols?.length) {
       const col = rw.event.attackColumn;
       const def = ps.monsters[col];
       const atk = opp.monsters[col];
-      if (def && atk && getCurrentAtk(atk) > getCurrentAtk(def)) {
-        const bestSwap = item.swapCols
-          .slice()
-          .sort((a, b) => getCurrentAtk(ps.monsters[b]!) - getCurrentAtk(ps.monsters[a]!))[0];
-        if (getCurrentAtk(ps.monsters[bestSwap]!) >= getCurrentAtk(atk)) {
-          return {
-            type: 'ACTIVATE_RESPONSE',
-            player: aiId,
-            handInstanceId: item.instance.instanceId,
-            chosenSwapCol: bestSwap,
-          };
+      if (def && atk) {
+        const aAtk = getCombatAtk(state, oppId, atk, { isAttacker: true, defender: def, activeCombat: true });
+        const dAtk = getCombatAtk(state, aiId, def, { isAttacker: false, activeCombat: true });
+        if (aAtk > dAtk) {
+          const defValue = (getCard(def.cardId).isHero ? 5 : 0) + def.attachedEquipment.length * 3 + dAtk;
+          const ranked = item.swapCols
+            .map((sc) => {
+              const cand = ps.monsters[sc]!;
+              const cAtk = getCombatAtk(state, aiId, cand, { isAttacker: false, activeCombat: true });
+              const cVal = (getCard(cand.cardId).isHero ? 5 : 0) + cand.attachedEquipment.length * 3 + cAtk;
+              const beatsOrTies = cAtk >= aAtk;
+              const chumpSave = defValue >= cVal + 4 && cAtk >= dAtk - 1;
+              const score = (beatsOrTies ? 20 + (cAtk - aAtk) : chumpSave ? 6 + (defValue - cVal) : -10);
+              return { sc, score };
+            })
+            .sort((a, b) => b.score - a.score);
+          if (ranked[0] && ranked[0].score > 0) {
+            return {
+              type: 'ACTIVATE_RESPONSE',
+              player: aiId,
+              handInstanceId: item.instance.instanceId,
+              chosenSwapCol: ranked[0].sc,
+            };
+          }
         }
       }
     }
@@ -134,9 +147,22 @@ function decideAiResponse(
         return { type: 'ACTIVATE_RESPONSE', player: aiId, handInstanceId: item.instance.instanceId };
       }
     }
-    // #57 Passo de Fuligem: displace enemy Hero to a column facing AI's strongest monster or empty
+    // #57 Passo de Fuligem: displace enemy Hero to column facing AI's strongest monster (or away from low-ATK ally / into Terreno Instável)
     if (id === 57 && item.destCols?.length) {
-      const bestDest = item.destCols[0];
+      const heroAtk = rw.event.summonedCardId ? (getCard(rw.event.summonedCardId).baseAtk ?? 6) : 6;
+      const bestDest = item.destCols
+        .slice()
+        .sort((a, b) => {
+          const scoreCol = (c: ColumnIndex) => {
+            const ally = ps.monsters[c];
+            const trap = ps.spells[c]?.cardId === 49 ? 3.5 : 0;
+            if (!ally) return 2 + trap;
+            const atk = getCurrentAtk(ally);
+            if (atk >= heroAtk) return 10 + (atk - heroAtk) + trap;
+            return -2 + atk * 0.25 + trap;
+          };
+          return scoreCol(b) - scoreCol(a);
+        })[0];
       return {
         type: 'ACTIVATE_RESPONSE',
         player: aiId,
@@ -144,17 +170,29 @@ function decideAiResponse(
         chosenDestCol: bestDest,
       };
     }
-    // #59 Lastro de Basalto: cancel -2 or worse on Orun 6+
+    // #59 Lastro de Basalto: cancel -2 or worse on Orun 6+ (or -1 if opponent PV isn't decisive and monster is ready)
     if (id === 59 && (rw.event.modValue ?? 0) <= -2) {
       return { type: 'ACTIVATE_RESPONSE', player: aiId, handInstanceId: item.instance.instanceId };
     }
-    // #60 Juramento do Monólito: preserve equipment/mods on Orun 6+
+    // #60 Juramento do Monólito: preserve equipment/mods on Orun 6+, choosing the best adjacent swap matchup
     if (id === 60 && item.swapCols?.length) {
+      const fromCol = rw.event.moveFromCol;
+      const bestSwap =
+        fromCol !== undefined
+          ? item.swapCols
+              .slice()
+              .sort((a, b) => {
+                const scoreSwap = (sc: ColumnIndex) =>
+                  matchupScore(ps.monsters[sc], opp.monsters[fromCol]) +
+                  matchupScore(ps.monsters[fromCol], opp.monsters[sc]);
+                return scoreSwap(b) - scoreSwap(a);
+              })[0]
+          : item.swapCols[0];
       return {
         type: 'ACTIVATE_RESPONSE',
         player: aiId,
         handInstanceId: item.instance.instanceId,
-        chosenSwapCol: item.swapCols[0],
+        chosenSwapCol: bestSwap,
       };
     }
   }
@@ -569,6 +607,54 @@ function decideAiActionPhase(state: GameState, aiId: PlayerId): GameAction {
     }
   }
 
+  // D2. #46 Raposa Astuta: 1/turn adjacent Swap Position when it clearly improves combat matchups or unlocks lethal
+  for (const col of COLUMNS) {
+    const fox = ps.monsters[col];
+    if (!fox || fox.cardId !== 46 || fox.usedOncePerTurn) continue;
+    let bestAdj: { targetCol: ColumnIndex; gain: number } | null = null;
+    for (const adj of COLUMNS) {
+      if (!isAdjacent(col, adj)) continue;
+      const partner = ps.monsters[adj];
+      if (!partner) continue;
+
+      const laneValue = (ally: typeof fox, enemy: (typeof opp.monsters)[number], laneCol: ColumnIndex) => {
+        const atk = ally.isReady
+          ? getCombatAtk(state, aiId, ally, { isAttacker: true, defender: enemy, activeCombat: false })
+          : getCurrentAtk(ally);
+        if (!enemy) {
+          const direct = ally.isReady ? Math.floor(atk / 3) : 0;
+          const lethal = direct > 0 && direct >= opp.pv ? 25 : 0;
+          const spikesPenalty =
+            ally.isReady && opp.spells[laneCol]?.cardId === 50 && getCurrentAtk(ally) <= 4 ? -1.5 : 0;
+          return 1.2 + direct * 1.4 + lethal + spikesPenalty;
+        }
+        const eAtk = getCurrentAtk(enemy);
+        const readyWeight = ally.isReady ? 1.2 : 0.7;
+        const heroBonus = getCard(enemy.cardId).isHero ? 1.5 : 0;
+        const touroBonus = ally.cardId === 47 && eAtk <= 3 ? 1.2 : 0;
+        const wallBonus = ally.attachedEquipment.some((eq) => eq.cardId === 34) ? 2.0 : 0;
+        if (atk > eAtk) return (4.5 + (atk - eAtk) * 0.6 + heroBonus + touroBonus) * readyWeight;
+        if (atk === eAtk) return (0.4 + wallBonus + (getCard(enemy.cardId).isHero ? 2.5 : 0)) * readyWeight;
+        return -3.2 - (eAtk - atk) * 0.75 - ally.attachedEquipment.length * 1.2 + wallBonus * 0.5;
+      };
+
+      const cur = laneValue(fox, opp.monsters[col], col) + laneValue(partner, opp.monsters[adj], adj);
+      const nxt = laneValue(partner, opp.monsters[col], col) + laneValue(fox, opp.monsters[adj], adj);
+      const gain = nxt - cur;
+      if (gain > 1.2 && (!bestAdj || gain > bestAdj.gain)) {
+        bestAdj = { targetCol: adj, gain };
+      }
+    }
+    if (bestAdj) {
+      return {
+        type: 'USE_MONSTER_ABILITY',
+        player: aiId,
+        col,
+        targetCol: bestAdj.targetCol,
+      };
+    }
+  }
+
   // E. Voluntary bonus action: sacrifice Corvo Carniceiro (#37) or Aprendiz da Bigorna (#05) when ready & safe
   if (!ps.bonusActionUsed && ps.deck.length >= 4) {
     const sacCol = COLUMNS.find((c) => {
@@ -580,8 +666,20 @@ function decideAiActionPhase(state: GameState, aiId: PlayerId): GameAction {
     }
   }
 
-  // F. Voluntary Move to dodge a lethal counter-matchup (only if unequipped)
+  // F. Voluntary Move: first check lethal empty-lane shift, then dodge unfavourable matchup (only if unequipped)
   if (!ps.bonusActionUsed && canControllerMoveAllies(state, aiId)) {
+    for (const c of COLUMNS) {
+      const m = ps.monsters[c];
+      if (!m || !m.isReady || m.attachedEquipment.length > 0 || (m.persistentModifier?.value ?? 0) > 0) continue;
+      if (!opp.monsters[c]) continue;
+      const baseDirect = Math.floor((getCard(m.cardId).baseAtk ?? 0) / 3);
+      if (baseDirect >= opp.pv && baseDirect >= 1) {
+        const openLane = COLUMNS.find((d) => isAdjacent(c, d) && ps.monsters[d] === null && !opp.monsters[d]);
+        if (openLane !== undefined) {
+          return { type: 'VOLUNTARY_MOVE', player: aiId, fromCol: c, toCol: openLane };
+        }
+      }
+    }
     for (const c of COLUMNS) {
       const m = ps.monsters[c];
       const e = opp.monsters[c];

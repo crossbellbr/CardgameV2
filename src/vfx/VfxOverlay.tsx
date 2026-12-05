@@ -80,7 +80,7 @@ interface PooledParticle {
   rot: number;
   vrot: number;
   color: string;
-  shape: 'spark' | 'ember' | 'polygon' | 'diamond' | 'shard' | 'ash';
+  shape: 'spark' | 'ember' | 'polygon' | 'diamond' | 'shard' | 'ash' | 'smoke';
 }
 
 interface VfxOverlayProps {
@@ -318,6 +318,14 @@ export const VfxOverlay = React.forwardRef<VfxOverlayHandle, VfxOverlayProps>(
             ctx.closePath();
             ctx.fill();
             break;
+          case 'smoke': {
+            const grow = 1 + (p.life / p.maxLife) * 1.45;
+            ctx.globalAlpha = alpha * 0.36;
+            ctx.beginPath();
+            ctx.arc(0, 0, p.size * grow, 0, Math.PI * 2);
+            ctx.fill();
+            break;
+          }
         }
         ctx.restore();
       }
@@ -615,6 +623,58 @@ export const VfxOverlay = React.forwardRef<VfxOverlayHandle, VfxOverlayProps>(
               elapsed: 0,
               duration: FEEDBACK_DURATIONS_MS.attack,
             });
+            const angle = Math.atan2(target.y - source.y, target.x - source.x);
+            const midX = (source.x + target.x) * 0.5;
+            const midY = (source.y + target.y) * 0.5;
+            if (event.archetype === 'ferruneos') {
+              spawnParticles(midX, midY, 8, '#F2B45B', '#A85E32', 'spark', {
+                speedMin: 70,
+                speedMax: 165,
+                gravity: 60,
+                lifeMin: 0.18,
+                lifeMax: 0.36,
+                sizeMin: 2.2,
+                sizeMax: 4,
+                angleMin: angle - 0.55,
+                angleMax: angle + 0.55,
+              });
+            } else if (event.archetype === 'vigilia') {
+              spawnParticles(midX, midY, 8, '#E58A43', '#494047', 'ember', {
+                speedMin: 45,
+                speedMax: 125,
+                gravity: -40,
+                lifeMin: 0.24,
+                lifeMax: 0.45,
+                sizeMin: 2.4,
+                sizeMax: 4.5,
+                angleMin: angle - 0.7,
+                angleMax: angle + 0.7,
+              });
+            } else if (event.archetype === 'orun') {
+              spawnParticles(midX, midY, 7, '#81A7A0', '#38434A', 'polygon', {
+                speedMin: 55,
+                speedMax: 135,
+                gravity: 85,
+                lifeMin: 0.22,
+                lifeMax: 0.42,
+                sizeMin: 2.8,
+                sizeMax: 5.2,
+                angleMin: angle - 0.6,
+                angleMax: angle + 0.6,
+              });
+            } else {
+              spawnParticles(midX, midY, 6, '#D6C9A7', '#8F969A', 'shard', {
+                speedMin: 60,
+                speedMax: 145,
+                gravity: 40,
+                lifeMin: 0.18,
+                lifeMax: 0.36,
+                sizeMin: 2.4,
+                sizeMax: 4.2,
+                angleMin: angle - 0.5,
+                angleMax: angle + 0.5,
+              });
+            }
             break;
           }
 
@@ -630,14 +690,26 @@ export const VfxOverlay = React.forwardRef<VfxOverlayHandle, VfxOverlayProps>(
               elapsed: 0,
               duration: FEEDBACK_DURATIONS_MS.impact,
             });
-            spawnParticles(target.x, target.y, 12, '#F2B45B', '#E58A43', 'spark', {
-              speedMin: 80,
-              speedMax: 210,
-              gravity: 90,
-              lifeMin: 0.2,
-              lifeMax: 0.42,
+            const hitAngle = Math.atan2(target.y - source.y, target.x - source.x);
+            spawnParticles(target.x, target.y, 12, pal.primary, pal.secondary, 'spark', {
+              speedMin: 95,
+              speedMax: 230,
+              gravity: 110,
+              lifeMin: 0.18,
+              lifeMax: 0.38,
               sizeMin: 2.5,
-              sizeMax: 4.5,
+              sizeMax: 4.8,
+              angleMin: hitAngle - 1.05,
+              angleMax: hitAngle + 1.05,
+            });
+            spawnParticles(target.x, target.y, 4, '#2A2D33', pal.secondary, 'smoke', {
+              speedMin: 20,
+              speedMax: 65,
+              gravity: -25,
+              lifeMin: 0.28,
+              lifeMax: 0.5,
+              sizeMin: 6,
+              sizeMax: 11,
             });
             break;
           }
@@ -655,18 +727,89 @@ export const VfxOverlay = React.forwardRef<VfxOverlayHandle, VfxOverlayProps>(
               elapsed: 0,
               duration: FEEDBACK_DURATIONS_MS.destroy,
             });
-            // Direção Visual §8.3: 8–14 geometric shards with micro-rotation
-            spawnParticles(target.x, target.y, 12, pal.secondary, '#565D66', 'shard', {
-              speedMin: 60,
-              speedMax: 185,
-              gravity: 165,
-              lifeMin: 0.35,
-              lifeMax: 0.56,
-              sizeMin: 4,
-              sizeMax: 8,
-              spreadX: 22,
-              spreadY: 28,
-            });
+            // Material-authentic breakup per archetype (bounded within MAX_SIMULTANEOUS_PARTICLES = 90)
+            if (event.archetype === 'ferruneos') {
+              spawnParticles(target.x, target.y, 9, '#5A626A', '#A85E32', 'polygon', {
+                speedMin: 70,
+                speedMax: 190,
+                gravity: 210,
+                lifeMin: 0.34,
+                lifeMax: 0.58,
+                sizeMin: 4.2,
+                sizeMax: 7.8,
+                spreadX: 22,
+                spreadY: 28,
+              });
+              spawnParticles(target.x, target.y, 8, '#F2B45B', '#E58A43', 'spark', {
+                speedMin: 90,
+                speedMax: 225,
+                gravity: 130,
+                lifeMin: 0.24,
+                lifeMax: 0.46,
+                sizeMin: 2.2,
+                sizeMax: 4.4,
+                spreadX: 16,
+                spreadY: 20,
+              });
+            } else if (event.archetype === 'vigilia') {
+              spawnParticles(target.x, target.y, 9, '#E58A43', '#9E3D2E', 'ember', {
+                speedMin: 35,
+                speedMax: 135,
+                gravity: -95,
+                lifeMin: 0.38,
+                lifeMax: 0.68,
+                sizeMin: 2.5,
+                sizeMax: 5,
+                spreadX: 24,
+                spreadY: 28,
+              });
+              spawnParticles(target.x, target.y, 6, '#3C363B', '#6A6267', 'smoke', {
+                speedMin: 22,
+                speedMax: 72,
+                gravity: -45,
+                lifeMin: 0.42,
+                lifeMax: 0.72,
+                sizeMin: 8,
+                sizeMax: 15,
+                spreadX: 20,
+                spreadY: 22,
+              });
+            } else if (event.archetype === 'orun') {
+              spawnParticles(target.x, target.y, 10, '#28333B', '#4F5960', 'polygon', {
+                speedMin: 55,
+                speedMax: 170,
+                gravity: 240,
+                lifeMin: 0.36,
+                lifeMax: 0.62,
+                sizeMin: 5,
+                sizeMax: 8.5,
+                spreadX: 24,
+                spreadY: 30,
+              });
+              spawnParticles(target.x, target.y, 6, '#81A7A0', '#B8D4CE', 'diamond', {
+                speedMin: 50,
+                speedMax: 145,
+                gravity: 40,
+                lifeMin: 0.3,
+                lifeMax: 0.52,
+                sizeMin: 2.8,
+                sizeMax: 5.2,
+                spreadX: 18,
+                spreadY: 22,
+              });
+            } else {
+              spawnParticles(target.x, target.y, 12, '#A8B0B2', '#4D5258', 'shard', {
+                speedMin: 60,
+                speedMax: 185,
+                gravity: 175,
+                lifeMin: 0.34,
+                lifeMax: 0.56,
+                sizeMin: 4,
+                sizeMax: 7.5,
+                spreadX: 22,
+                spreadY: 28,
+              });
+            }
             break;
           }
 
@@ -682,12 +825,12 @@ export const VfxOverlay = React.forwardRef<VfxOverlayHandle, VfxOverlayProps>(
               elapsed: 0,
               duration: FEEDBACK_DURATIONS_MS.tie,
             });
-            spawnParticles(source.x, source.y, 10, '#C98A7A', '#6E747D', 'shard', {
-              speedMin: 55,
-              speedMax: 170,
-              gravity: 150,
-              lifeMin: 0.35,
-              lifeMax: 0.6,
+            spawnParticles(source.x, source.y, 9, '#C98A7A', '#565D66', 'polygon', {
+              speedMin: 60,
+              speedMax: 175,
+              gravity: 165,
+              lifeMin: 0.34,
+              lifeMax: 0.58,
               sizeMin: 4,
               sizeMax: 7.5,
             });
@@ -1450,66 +1593,379 @@ function renderSvgEffect(fx: ActiveSvgEffect): React.ReactNode {
       );
     }
 
-    // 5. SHARED FUNCTIONAL FEEDBACKS (Direção Visual §8)
+    // 5. SHARED FUNCTIONAL FEEDBACKS — Archetype-authentic 2D combat craft (Direção Visual §8)
     case 'attack': {
       const t = easeOutCubic(p);
+      const dx = tx - sx;
+      const dy = ty - sy;
+      const dist = Math.max(1, Math.hypot(dx, dy));
+      const deg = (Math.atan2(dy, dx) * 180) / Math.PI;
+      const fade = p > 0.72 ? clamp01(1 - (p - 0.72) / 0.28) : 1;
+      const headDist = dist * t;
+
       return (
-        <g key={fx.id} opacity={alpha}>
-          <line x1={sx} y1={sy} x2={tx} y2={ty} stroke="rgba(242,180,91,0.32)" strokeWidth={8} strokeLinecap="round" />
-          <line
-            x1={sx}
-            y1={sy}
-            x2={tx}
-            y2={ty}
-            stroke="#F2B45B"
-            strokeWidth={2.8}
-            strokeLinecap="round"
-            pathLength={100}
-            strokeDasharray={`${t * 100} 110`}
+        <g
+          key={fx.id}
+          transform={`translate(${sx}, ${sy}) rotate(${deg})`}
+          opacity={fade}
+        >
+          {/* Tapered dark-fantasy kinetic slipstream corridor */}
+          <polygon
+            points={`0,-3 ${headDist},${-11 * (1 - t * 0.25)} ${headDist + 14},0 ${headDist},${11 * (1 - t * 0.25)} 0,3`}
+            fill={pal.secondary}
+            opacity={0.22 * fade}
           />
-          <circle cx={sx + (tx - sx) * t} cy={sy + (ty - sy) * t} r={6} fill="#FCE0A8" />
+
+          {fx.archetype === 'ferruneos' && (
+            <>
+              {/* Double-beveled forged cleave arc */}
+              <path
+                d={`M 0 -4 Q ${dist * 0.48} -24 ${dist} 0`}
+                fill="none"
+                stroke="#A85E32"
+                strokeWidth={5.5 * (1 - p * 0.35)}
+                strokeLinecap="round"
+                pathLength={100}
+                strokeDasharray={`${Math.min(100, t * 115)} 120`}
+                opacity={0.75}
+              />
+              <path
+                d={`M 0 -2 Q ${dist * 0.5} -16 ${dist} 0`}
+                fill="none"
+                stroke="#FCE0A8"
+                strokeWidth={2.6 * (1 - p * 0.25)}
+                strokeLinecap="round"
+                pathLength={100}
+                strokeDasharray={`${Math.min(100, t * 110)} 120`}
+              />
+              <polygon
+                points={`${headDist - 22},-8 ${headDist + 10},0 ${headDist - 22},8 ${headDist - 12},0`}
+                fill="#F2B45B"
+                stroke="#FCE0A8"
+                strokeWidth={1}
+              />
+            </>
+          )}
+
+          {fx.archetype === 'vigilia' && (
+            <>
+              {/* Scorched curving ash-and-ember lash */}
+              <path
+                d={`M 0 0 C ${dist * 0.3} -28, ${dist * 0.7} 26, ${dist} 0`}
+                fill="none"
+                stroke="#494047"
+                strokeWidth={7 * (1 - p * 0.3)}
+                strokeLinecap="round"
+                pathLength={100}
+                strokeDasharray={`${t * 105} 120`}
+                opacity={0.62}
+              />
+              <path
+                d={`M 0 0 C ${dist * 0.32} -22, ${dist * 0.68} 20, ${dist} 0`}
+                fill="none"
+                stroke="#E58A43"
+                strokeWidth={3.1}
+                strokeLinecap="round"
+                pathLength={100}
+                strokeDasharray={`${t * 108} 120`}
+              />
+              <path
+                d={`M ${Math.max(0, headDist - 38)} -7 Q ${headDist - 8} 0 ${headDist + 8} 0 Q ${headDist - 8} 0 ${Math.max(0, headDist - 38)} 7`}
+                fill="none"
+                stroke="#FCE0A8"
+                strokeWidth={1.6}
+              />
+            </>
+          )}
+
+          {fx.archetype === 'orun' && (
+            <>
+              {/* Heavy monolithic basalt seismic wedge */}
+              <path
+                d={`M 0 0 L ${dist * 0.34} -6 L ${dist * 0.68} 5 L ${dist} 0`}
+                fill="none"
+                stroke="#3A474F"
+                strokeWidth={8 * (1 - p * 0.3)}
+                pathLength={100}
+                strokeDasharray={`${t * 105} 120`}
+                opacity={0.68}
+              />
+              <path
+                d={`M 0 0 L ${dist * 0.34} -6 L ${dist * 0.68} 5 L ${dist} 0`}
+                fill="none"
+                stroke="#81A7A0"
+                strokeWidth={2.6}
+                pathLength={100}
+                strokeDasharray={`${t * 105} 120`}
+              />
+              <polygon
+                points={`${headDist - 26},-13 ${headDist + 10},0 ${headDist - 26},13 ${headDist - 18},0`}
+                fill="#1D272E"
+                stroke="#81A7A0"
+                strokeWidth={1.8}
+              />
+            </>
+          )}
+
+          {fx.archetype === 'independent' && (
+            <>
+              {/* Crisp steel-parchment crescent strike */}
+              <path
+                d={`M 0 2 Q ${dist * 0.5} -18 ${dist} 0`}
+                fill="none"
+                stroke="#AEB6B7"
+                strokeWidth={4.2 * (1 - p * 0.3)}
+                strokeLinecap="round"
+                pathLength={100}
+                strokeDasharray={`${t * 108} 120`}
+              />
+              <polygon
+                points={`${headDist - 20},-7 ${headDist + 9},0 ${headDist - 20},7 ${headDist - 10},0`}
+                fill="#EFE6D2"
+              />
+            </>
+          )}
         </g>
       );
     }
 
     case 'impact': {
       const t = easeOutCubic(p);
+      const hitstop = p < 0.22 ? 1 : clamp01(1 - (p - 0.22) / 0.78);
+      const deg = (Math.atan2(ty - sy, tx - sx) * 180) / Math.PI;
       return (
-        <g key={fx.id} transform={`translate(${tx}, ${ty})`} opacity={1 - t}>
-          <circle r={12 + t * 44} fill="none" stroke="#F2B45B" strokeWidth={3.5 * (1 - t)} />
-          <polygon points="0,-24 6,-6 24,0 6,6 0,24 -6,6 -24,0 -6,-6" fill="#FCE0A8" opacity={(1 - t) * 0.7} transform={`scale(${0.6 + t * 0.8})`} />
+        <g key={fx.id} transform={`translate(${tx}, ${ty})`} opacity={1 - t * 0.96}>
+          {/* Directional impact shock-cone (localized — never full-screen flash) */}
+          <g transform={`rotate(${deg})`}>
+            <polygon
+              points={`-8,0 ${22 + t * 44},${-14 - t * 18} ${16 + t * 34},0 ${22 + t * 44},${14 + t * 18}`}
+              fill={pal.primary}
+              opacity={(1 - t) * 0.42}
+            />
+            <line
+              x1={-16}
+              y1={-28 * (0.5 + t * 0.5)}
+              x2={16}
+              y2={28 * (0.5 + t * 0.5)}
+              stroke="#FCEAD0"
+              strokeWidth={3.4 * (1 - t)}
+              strokeLinecap="round"
+            />
+          </g>
+
+          {/* Expanding dual shock-ring */}
+          <circle
+            r={10 + t * 46}
+            fill="none"
+            stroke={pal.primary}
+            strokeWidth={3.4 * (1 - t)}
+            opacity={0.9 * (1 - t)}
+          />
+          <circle
+            r={6 + t * 28}
+            fill="none"
+            stroke={pal.secondary}
+            strokeWidth={1.6 * (1 - t)}
+            strokeDasharray="10 6"
+          />
+
+          {/* Tight hitstop fracture core */}
+          <polygon
+            points="0,-16 4,-4 16,0 4,4 0,16 -4,4 -16,0 -4,-4"
+            fill="#FCEAD0"
+            opacity={hitstop * 0.82}
+            transform={`rotate(${deg + 18}) scale(${0.55 + (1 - hitstop) * 0.7})`}
+          />
         </g>
       );
     }
 
     case 'destroy': {
       const t = easeOutCubic(p);
-      const shrink = 1 - t * 0.08;
+      const fade = clamp01(1 - t);
+      const spread = t * 28;
       return (
-        <g key={fx.id} transform={`translate(${tx}, ${ty}) scale(${shrink})`} opacity={1 - t}>
-          <rect x={-36} y={-48} width={72} height={96} fill="none" stroke="#C98A7A" strokeWidth={2.4} strokeDasharray="16 10" />
-          <path d="M -30 -40 L 12 2 L 32 42 M 26 -38 L -10 8 L -28 38" stroke="#E06D58" strokeWidth={2.2} fill="none" />
+        <g key={fx.id} transform={`translate(${tx}, ${ty})`} opacity={fade}>
+          {fx.archetype === 'ferruneos' && (
+            <>
+              {/* Heated riveted steel plates shearing apart */}
+              <polygon
+                points="-34,-46 -2,-46 -8,-4 -34,6"
+                transform={`translate(${-spread * 0.8}, ${-spread * 0.5}) rotate(${-t * 18})`}
+                fill="#262E34"
+                stroke="#F2B45B"
+                strokeWidth={1.8}
+              />
+              <polygon
+                points="4,-46 34,-46 34,-2 8,8"
+                transform={`translate(${spread * 0.9}, ${-spread * 0.4}) rotate(${t * 22})`}
+                fill="#262E34"
+                stroke="#A85E32"
+                strokeWidth={1.8}
+              />
+              <polygon
+                points="-34,12 2,2 -6,46 -34,46"
+                transform={`translate(${-spread * 0.65}, ${spread * 0.85}) rotate(${t * 14})`}
+                fill="#1D2328"
+                stroke="#A85E32"
+                strokeWidth={1.6}
+              />
+              <polygon
+                points="6,10 34,4 34,46 0,46"
+                transform={`translate(${spread * 0.75}, ${spread * 0.8}) rotate(${-t * 16})`}
+                fill="#1D2328"
+                stroke="#F2B45B"
+                strokeWidth={1.6}
+              />
+              <path
+                d="M -32 8 L 32 -6 M -2 -46 L 4 46"
+                stroke="#FCE0A8"
+                strokeWidth={2.4 * fade}
+              />
+            </>
+          )}
+
+          {fx.archetype === 'vigilia' && (
+            <>
+              {/* Billowing ash ribbons and scorched card contour */}
+              <rect
+                x={-34}
+                y={-46}
+                width={68}
+                height={92}
+                fill="#1A1517"
+                fillOpacity={0.35 * fade}
+                stroke="#E58A43"
+                strokeWidth={2}
+                strokeDasharray="12 8"
+                transform={`scale(${1 - t * 0.14})`}
+              />
+              <path
+                d={`M -28 ${32 - t * 52} C -8 ${8 - t * 56}, 12 ${18 - t * 48}, 28 ${-12 - t * 58}`}
+                fill="none"
+                stroke="#C98A7A"
+                strokeWidth={4 * fade}
+                strokeLinecap="round"
+              />
+              <path
+                d={`M -18 ${42 - t * 62} C 10 ${14 - t * 60}, -14 ${-10 - t * 68}, 18 ${-38 - t * 64}`}
+                fill="none"
+                stroke="#E58A43"
+                strokeWidth={2.5 * fade}
+                strokeLinecap="round"
+              />
+              <circle r={18 + t * 34} fill="none" stroke="#9E3D2E" strokeWidth={2.2 * fade} strokeDasharray="18 10" />
+            </>
+          )}
+
+          {fx.archetype === 'orun' && (
+            <>
+              {/* Cleaved angular obsidian slabs & mineral-teal fault lines */}
+              <polygon
+                points="-36,-48 6,-48 -14,-6 -36,-14"
+                transform={`translate(${-spread * 0.75}, ${-spread * 0.35}) rotate(${-t * 14})`}
+                fill="#182026"
+                stroke="#81A7A0"
+                strokeWidth={1.8}
+              />
+              <polygon
+                points="10,-48 36,-48 36,12 0,2"
+                transform={`translate(${spread * 0.85}, ${-spread * 0.2}) rotate(${t * 17})`}
+                fill="#182026"
+                stroke="#81A7A0"
+                strokeWidth={1.8}
+              />
+              <polygon
+                points="-36,-6 4,10 -12,48 -36,48"
+                transform={`translate(${-spread * 0.6}, ${spread * 0.95}) rotate(${t * 11})`}
+                fill="#12181D"
+                stroke="#5A7270"
+                strokeWidth={1.6}
+              />
+              <polygon
+                points="8,14 36,18 36,48 -6,48"
+                transform={`translate(${spread * 0.65}, ${spread * 1.0}) rotate(${-t * 12})`}
+                fill="#12181D"
+                stroke="#81A7A0"
+                strokeWidth={1.6}
+              />
+              <path
+                d="M -30 -36 L -4 -2 L 32 34 M 24 -40 L -10 12 L -28 42"
+                stroke="#B8D8D2"
+                strokeWidth={2.2 * fade}
+                fill="none"
+              />
+            </>
+          )}
+
+          {fx.archetype === 'independent' && (
+            <>
+              {/* Sharp slate fracture shards */}
+              <polygon
+                points="-32,-44 4,-44 -10,0 -32,8"
+                transform={`translate(${-spread * 0.8}, ${-spread * 0.45}) rotate(${-t * 20})`}
+                fill="#24282E"
+                stroke="#D6C9A7"
+                strokeWidth={1.6}
+              />
+              <polygon
+                points="8,-44 32,-44 32,4 -4,-2"
+                transform={`translate(${spread * 0.8}, ${-spread * 0.35}) rotate(${t * 19})`}
+                fill="#24282E"
+                stroke="#AEB6B7"
+                strokeWidth={1.6}
+              />
+              <polygon
+                points="-30,14 30,10 18,46 -24,46"
+                transform={`translate(0, ${spread * 0.9}) rotate(${t * 8})`}
+                fill="#1A1D22"
+                stroke="#D6C9A7"
+                strokeWidth={1.5}
+              />
+            </>
+          )}
         </g>
       );
     }
 
     case 'tie': {
       const t = easeOutCubic(p);
+      const fade = clamp01(1 - t);
       const mx = (sx + tx) * 0.5;
       const my = (sy + ty) * 0.5;
+      const spread = t * 20;
       return (
-        <g key={fx.id} opacity={1 - t}>
+        <g key={fx.id} opacity={fade}>
           {[
             { x: sx, y: sy },
             { x: tx, y: ty },
           ].map((pt, i) => (
             <g key={i} transform={`translate(${pt.x}, ${pt.y})`}>
-              <rect x={-34} y={-44} width={68} height={88} fill="none" stroke="#C98A7A" strokeWidth={2.4} strokeDasharray="12 8" />
-              <line x1={-26} y1={-26} x2={26} y2={26} stroke="#E06D58" strokeWidth={2.5} />
-              <line x1={26} y1={-26} x2={-26} y2={26} stroke="#E06D58" strokeWidth={2.5} />
+              <polygon
+                points="-32,-42 2,-42 -8,2 -32,10"
+                transform={`translate(${-spread}, ${-spread * 0.4}) rotate(${-t * 16})`}
+                fill="#231D1E"
+                stroke="#C98A7A"
+                strokeWidth={1.7}
+              />
+              <polygon
+                points="6,-42 32,-42 32,8 -2,-2"
+                transform={`translate(${spread}, ${-spread * 0.3}) rotate(${t * 16})`}
+                fill="#231D1E"
+                stroke="#E06D58"
+                strokeWidth={1.7}
+              />
+              <polygon
+                points="-28,14 28,12 20,42 -22,42"
+                transform={`translate(0, ${spread * 0.75})`}
+                fill="#1B1718"
+                stroke="#C98A7A"
+                strokeWidth={1.5}
+              />
             </g>
           ))}
-          <circle cx={mx} cy={my} r={14 + t * 40} fill="none" stroke="#F2B45B" strokeWidth={2.5 * (1 - t)} />
+          <circle cx={mx} cy={my} r={12 + t * 44} fill="none" stroke="#F2B45B" strokeWidth={2.8 * fade} />
+          <line x1={mx - 36 * t} y1={my} x2={mx + 36 * t} y2={my} stroke="#FCE0A8" strokeWidth={2.2 * fade} />
         </g>
       );
     }

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import {
   ARCHETYPE_META,
   CardDefinition,
@@ -19,6 +19,9 @@ import {
   ResponseReturnArrowIcon,
 } from './GameIcons';
 
+/** Canonical physical ratio enforced across every card instance in the application. */
+export const CARD_ASPECT_CLASS = 'aspect-[5/7.1]';
+
 export type CardSize = 'board' | 'hand' | 'grid' | 'inspect';
 
 interface GameCardProps {
@@ -37,12 +40,19 @@ interface GameCardProps {
   selected?: boolean;
   playable?: boolean;
   dimmed?: boolean;
+  /** Marks cards not yet owned in player's collection with a non-hue-only lock badge and dimmed frame. */
+  locked?: boolean;
   ownedCount?: number;
   deckCount?: number;
+  reducedMotion?: boolean;
   animClass?: string;
   onClick?: () => void;
   onDoubleClick?: () => void;
   onInspect?: () => void;
+  onPointerEnter?: () => void;
+  onPointerLeave?: () => void;
+  onFocus?: () => void;
+  onBlur?: () => void;
   ariaLabel?: string;
   className?: string;
 }
@@ -55,24 +65,24 @@ function getRarityFrameStyle(rarity: Rarity, isHero: boolean): React.CSSProperti
     return {
       borderColor: '#C58732',
       boxShadow:
-        'inset 0 0 0 1px rgba(242,180,91,0.55), 0 6px 18px rgba(0,0,0,0.65), 0 0 14px rgba(242,180,91,0.16)',
+        'inset 0 0 0 1px rgba(242,180,91,0.58), 0 6px 18px rgba(0,0,0,0.68), 0 0 14px rgba(242,180,91,0.16)',
     };
   }
   switch (rarity) {
     case 'epic':
       return {
         borderColor: '#965143',
-        boxShadow: 'inset 0 0 0 1px rgba(201,138,122,0.42), 0 5px 14px rgba(0,0,0,0.6)',
+        boxShadow: 'inset 0 0 0 1px rgba(201,138,122,0.44), 0 5px 14px rgba(0,0,0,0.62)',
       };
     case 'rare':
       return {
         borderColor: '#4D7F90',
-        boxShadow: 'inset 0 0 0 1px rgba(127,178,194,0.38), 0 4px 12px rgba(0,0,0,0.55)',
+        boxShadow: 'inset 0 0 0 1px rgba(127,178,194,0.4), 0 4px 12px rgba(0,0,0,0.56)',
       };
     case 'uncommon':
       return {
         borderColor: '#8B6540',
-        boxShadow: 'inset 0 0 0 1px rgba(199,155,110,0.28), 0 3px 10px rgba(0,0,0,0.5)',
+        boxShadow: 'inset 0 0 0 1px rgba(199,155,110,0.3), 0 3px 10px rgba(0,0,0,0.52)',
       };
     default:
       return {
@@ -81,6 +91,33 @@ function getRarityFrameStyle(rarity: Rarity, isHero: boolean): React.CSSProperti
       };
   }
 }
+
+function getSheenClass(card: CardDefinition): string {
+  if (card.id === 1) return 'card-sheen-hero-1';
+  if (card.id === 14) return 'card-sheen-hero-14';
+  if (card.id === 25) return 'card-sheen-hero-25';
+  return `card-sheen-${card.rarity}`;
+}
+
+const LockPadIcon: React.FC<{ size?: number }> = ({ size = 10 }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 16 16"
+    fill="none"
+    aria-hidden="true"
+    className="shrink-0"
+  >
+    <path
+      d="M5 7V5a3 3 0 0 1 6 0v2"
+      stroke="#C9B99B"
+      strokeWidth="1.6"
+      strokeLinecap="square"
+    />
+    <rect x="3" y="7" width="10" height="7" rx="1" fill="#1A1D24" stroke="#C9B99B" strokeWidth="1.4" />
+    <circle cx="8" cy="10.5" r="1" fill="#C9B99B" />
+  </svg>
+);
 
 export const GameCard: React.FC<GameCardProps> = ({
   card,
@@ -98,14 +135,21 @@ export const GameCard: React.FC<GameCardProps> = ({
   selected = false,
   playable = false,
   dimmed = false,
+  locked = false,
   ownedCount,
   deckCount,
+  reducedMotion = false,
   animClass = '',
   onClick,
   onDoubleClick,
+  onPointerEnter,
+  onPointerLeave,
+  onFocus,
+  onBlur,
   ariaLabel,
   className = '',
 }) => {
+  const frameRef = useRef<HTMLDivElement | null>(null);
   const meta = ARCHETYPE_META[card.archetype];
   const rMeta = RARITY_META[card.rarity];
   const displayAtk = currentAtk !== undefined ? currentAtk : card.baseAtk;
@@ -115,12 +159,38 @@ export const GameCard: React.FC<GameCardProps> = ({
     displayAtk !== null && card.baseAtk !== null && displayAtk + combatAtkDelta < card.baseAtk;
 
   const isInteractive = Boolean(onClick || onDoubleClick);
+  const isLocked = locked || ownedCount === 0;
   const frameStyle = getRarityFrameStyle(card.rarity, card.isHero);
+  const enableSheen = !reducedMotion && !isLocked;
+
+  const handlePointerMove = useCallback(
+    (e: React.PointerEvent<HTMLElement>) => {
+      if (!enableSheen || e.pointerType === 'touch') return;
+      const el = frameRef.current;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+      const x = ((e.clientX - rect.left) / rect.width) * 100;
+      const y = ((e.clientY - rect.top) / rect.height) * 100;
+      el.style.setProperty('--mx', `${x.toFixed(1)}%`);
+      el.style.setProperty('--my', `${y.toFixed(1)}%`);
+      el.style.setProperty('--glare', '1');
+    },
+    [enableSheen]
+  );
+
+  const handlePointerLeaveInternal = useCallback(() => {
+    const el = frameRef.current;
+    if (el) {
+      el.style.setProperty('--glare', '0');
+    }
+    onPointerLeave?.();
+  }, [onPointerLeave]);
 
   const cornerDecor =
     card.rarity !== 'common' ? (
       <svg
-        viewBox="0 0 100 140"
+        viewBox="0 0 100 142"
         preserveAspectRatio="none"
         className="absolute inset-0 w-full h-full pointer-events-none z-20"
         aria-hidden="true"
@@ -130,13 +200,19 @@ export const GameCard: React.FC<GameCardProps> = ({
           <>
             <circle cx="5" cy="5" r="1.4" fill={rMeta.color} />
             <circle cx="95" cy="5" r="1.4" fill={rMeta.color} />
-            <circle cx="5" cy="135" r="1.4" fill={rMeta.color} />
-            <circle cx="95" cy="135" r="1.4" fill={rMeta.color} />
+            <circle cx="5" cy="137" r="1.4" fill={rMeta.color} />
+            <circle cx="95" cy="137" r="1.4" fill={rMeta.color} />
+          </>
+        )}
+        {card.archetype === 'orun' && (card.rarity === 'rare' || card.rarity === 'epic' || card.rarity === 'legendary') && (
+          <>
+            <polygon points="50,1 54,4 50,7 46,4" fill={rMeta.color} opacity="0.7" />
+            <polygon points="50,135 54,138 50,141 46,138" fill={rMeta.color} opacity="0.7" />
           </>
         )}
         {card.rarity === 'uncommon' && (
           <path
-            d="M2 12 V2 H12 M88 2 H98 V12 M2 128 V138 H12 M88 138 H98 V128"
+            d="M2 12 V2 H12 M88 2 H98 V12 M2 130 V140 H12 M88 140 H98 V130"
             stroke={rMeta.color}
             strokeWidth="1.2"
             vectorEffect="non-scaling-stroke"
@@ -145,7 +221,7 @@ export const GameCard: React.FC<GameCardProps> = ({
         )}
         {(card.rarity === 'rare' || card.rarity === 'epic' || card.rarity === 'legendary') && (
           <path
-            d="M2 16 V2 H16 M84 2 H98 V16 M2 124 V138 H16 M84 138 H98 V124"
+            d="M2 16 V2 H16 M84 2 H98 V16 M2 126 V140 H16 M84 140 H98 V126"
             stroke={rMeta.color}
             strokeWidth="1.5"
             vectorEffect="non-scaling-stroke"
@@ -154,7 +230,7 @@ export const GameCard: React.FC<GameCardProps> = ({
         )}
         {(card.rarity === 'epic' || card.rarity === 'legendary') && (
           <path
-            d="M28 2 H72 M28 138 H72"
+            d="M28 2 H72 M28 140 H72"
             stroke={rMeta.color}
             strokeWidth="1.6"
             vectorEffect="non-scaling-stroke"
@@ -174,22 +250,28 @@ export const GameCard: React.FC<GameCardProps> = ({
 
   const content = (
     <div
+      ref={frameRef}
       style={frameStyle}
+      data-card-id={card.id}
+      data-card-size={size}
+      data-card-rarity={card.rarity}
+      data-card-locked={isLocked ? 'true' : 'false'}
       className={`relative flex flex-col w-full h-full overflow-hidden rounded-[5px] border-2 bg-[#14171C] text-left transition-transform duration-150 ease-out select-none ${selectionRing} ${
-        dimmed ? 'opacity-55 saturate-50' : ''
+        dimmed || isLocked ? 'opacity-65 saturate-[0.38]' : ''
       } ${animClass}`}
     >
       {cornerDecor}
+      {enableSheen && <div className={`card-sheen-layer ${getSheenClass(card)}`} aria-hidden="true" />}
 
       {/* Top micro header bar — archetype tint + card name + Hero crown */}
       <div
-        className={`relative z-10 flex items-center justify-between gap-1 border-b border-white/10 ${
+        className={`relative z-10 flex items-center justify-between gap-1 border-b border-white/10 shrink-0 ${
           size === 'board'
-            ? 'px-1.5 py-0.5'
+            ? 'px-1 py-0.5'
             : size === 'hand'
-            ? 'px-2 py-1'
+            ? 'px-1.5 py-0.5'
             : size === 'inspect'
-            ? 'px-3 py-2'
+            ? 'px-3 py-1.5'
             : 'px-2 py-1'
         }`}
         style={{
@@ -200,16 +282,20 @@ export const GameCard: React.FC<GameCardProps> = ({
         }}
       >
         <div className="flex items-center gap-1 min-w-0">
-          <ArchetypeCrest archetype={card.archetype} size={size === 'inspect' ? 17 : size === 'board' ? 11 : 13} className="shrink-0" />
+          <ArchetypeCrest
+            archetype={card.archetype}
+            size={size === 'inspect' ? 16 : size === 'board' ? 10 : 12}
+            className="shrink-0"
+          />
           <span
             className={`font-display font-semibold text-[#F1EBE0] truncate leading-tight ${
               size === 'board'
-                ? 'text-[9.5px]'
+                ? 'text-[8.5px]'
                 : size === 'hand'
-                ? 'text-[10.5px]'
+                ? 'text-[9px]'
                 : size === 'inspect'
-                ? 'text-sm'
-                : 'text-[11px]'
+                ? 'text-[13px]'
+                : 'text-[10.5px]'
             }`}
             title={card.name}
           >
@@ -217,11 +303,14 @@ export const GameCard: React.FC<GameCardProps> = ({
           </span>
         </div>
         {card.isHero && (
-          <HeroCrownIcon size={size === 'inspect' ? 15 : size === 'board' ? 10 : 12} className="shrink-0" />
+          <HeroCrownIcon
+            size={size === 'inspect' ? 14 : size === 'board' ? 9 : 11}
+            className="shrink-0"
+          />
         )}
         {card.category === 'response' && !card.isHero && (
           <ResponseReturnArrowIcon
-            size={size === 'inspect' ? 16 : size === 'board' ? 11 : 13}
+            size={size === 'inspect' ? 15 : size === 'board' ? 10 : 12}
             color={card.accentColor}
             className="shrink-0"
           />
@@ -234,53 +323,61 @@ export const GameCard: React.FC<GameCardProps> = ({
           size === 'board'
             ? 'flex-1 min-h-0'
             : size === 'hand'
-            ? 'h-[48%] shrink-0'
+            ? 'h-[45%] shrink-0'
             : size === 'inspect'
-            ? 'h-[52%] shrink-0'
-            : 'flex-1 min-h-0'
+            ? 'h-[47%] shrink-0'
+            : 'h-[47%] shrink-0'
         }`}
       >
         <div className="absolute inset-0 w-full h-full">
           <CardArtwork card={card} customArtUrl={customArtUrl} />
         </div>
 
+        {/* Non-hue-only Locked Plate for unowned cards in collection/catalog */}
+        {isLocked && size !== 'board' && size !== 'hand' && (
+          <div className="absolute inset-x-0 bottom-0 z-10 flex items-center justify-center gap-1 py-0.5 bg-[#0A0C10]/88 border-t border-[#8A744B]/45 text-[9px] font-semibold uppercase tracking-[0.14em] text-[#D2C6B0] pointer-events-none">
+            <LockPadIcon size={9} />
+            <span>Bloqueada</span>
+          </div>
+        )}
+
         {/* Board status cues (non-hue-only: explicit icon + crisp dark plate, never covering name or ATK) */}
         {size === 'board' && (isPreparing || isReady || isProtectedMove || isSuspendedMod || hasAttacked) && (
-          <div className="absolute top-1 left-1 z-10 flex flex-col gap-0.5 pointer-events-none">
+          <div className="absolute top-0.5 left-0.5 z-10 flex flex-col gap-0.5 pointer-events-none">
             {isPreparing && (
               <span
-                className="inline-flex items-center gap-0.5 px-1 py-0.5 bg-[#0D0E11]/90 border border-[#6E6B64]/60 text-[8px] font-medium text-[#D0C8B8] leading-none"
+                className="inline-flex items-center gap-0.5 px-1 py-0.5 bg-[#0D0E11]/92 border border-[#6E6B64]/60 text-[7.5px] font-medium text-[#D0C8B8] leading-none"
                 title="Preparando: precisa sobreviver a 1 turno completo do oponente"
               >
-                <PrepHourglassIcon size={8} color="#D0C8B8" />
+                <PrepHourglassIcon size={7} color="#D0C8B8" />
                 Prep
               </span>
             )}
             {isReady && !hasAttacked && (
               <span
-                className="inline-flex items-center gap-0.5 px-1 py-0.5 bg-[#1B1810]/90 border border-[#F2B45B]/80 text-[8px] font-semibold text-[#F2B45B] leading-none"
+                className="inline-flex items-center gap-0.5 px-1 py-0.5 bg-[#1B1810]/92 border border-[#F2B45B]/80 text-[7.5px] font-semibold text-[#F2B45B] leading-none"
                 title="Pronto para atacar ou sacrificar"
               >
                 Apto
               </span>
             )}
             {hasAttacked && (
-              <span className="inline-flex items-center px-1 py-0.5 bg-[#0D0E11]/90 border border-white/20 text-[8px] text-[#9A948A] leading-none">
+              <span className="inline-flex items-center px-1 py-0.5 bg-[#0D0E11]/92 border border-white/20 text-[7.5px] text-[#9A948A] leading-none">
                 Atacou
               </span>
             )}
             {isProtectedMove && (
               <span
-                className="inline-flex items-center gap-0.5 px-1 py-0.5 bg-[#111C20]/90 border border-[#81A7A0]/70 text-[8px] text-[#81A7A0] leading-none"
+                className="inline-flex items-center gap-0.5 px-1 py-0.5 bg-[#111C20]/92 border border-[#81A7A0]/70 text-[7.5px] text-[#81A7A0] leading-none"
                 title="Protegido contra Mover inimigo"
               >
-                <AnchorShieldIcon size={8} />
+                <AnchorShieldIcon size={7} />
                 Fixo
               </span>
             )}
             {isSuspendedMod && (
               <span
-                className="inline-flex items-center px-1 py-0.5 bg-[#261414]/90 border border-[#E58A43]/70 text-[8px] text-[#E58A43] leading-none"
+                className="inline-flex items-center px-1 py-0.5 bg-[#261414]/92 border border-[#E58A43]/70 text-[7.5px] text-[#E58A43] leading-none"
                 title="Bônus suspensos no próximo combate"
               >
                 Selado
@@ -291,19 +388,27 @@ export const GameCard: React.FC<GameCardProps> = ({
 
         {/* Counters for Pira de Cinzas (#22) */}
         {counters !== undefined && maxCounters !== undefined && (
-          <div className="absolute bottom-1 left-1 z-10 flex items-center gap-1 px-1.5 py-0.5 bg-[#161012]/92 border border-[#E58A43]/70 text-[9px] font-semibold tabular-nums text-[#E58A43]">
-            <span>Cinzas {Math.min(maxCounters, counters)}/{maxCounters}</span>
+          <div className="absolute bottom-0.5 left-0.5 z-10 flex items-center gap-1 px-1 py-0.5 bg-[#161012]/92 border border-[#E58A43]/70 text-[8px] font-semibold tabular-nums text-[#E58A43]">
+            <span>
+              Cinzas {Math.min(maxCounters, counters)}/{maxCounters}
+            </span>
           </div>
         )}
 
         {/* Collection / deck count overlays (unboxed dark corner plate, NOT pill) */}
         {ownedCount !== undefined && (
-          <div className="absolute top-1 right-1 z-10 px-1.5 py-0.5 bg-[#0D0E11]/88 border border-white/15 text-[10px] font-semibold tabular-nums text-[#ECE6D8]">
+          <div
+            className={`absolute top-1 right-1 z-10 px-1.5 py-0.5 border text-[9.5px] font-semibold tabular-nums ${
+              ownedCount === 0
+                ? 'bg-[#0D0E11]/92 border-[#6E6659]/50 text-[#9B9386]'
+                : 'bg-[#0D0E11]/88 border-white/20 text-[#ECE6D8]'
+            }`}
+          >
             {ownedCount}/{card.isHero ? 1 : 2}
           </div>
         )}
         {deckCount !== undefined && deckCount > 0 && (
-          <div className="absolute bottom-1 right-1 z-10 px-1.5 py-0.5 bg-[#A85E32] border border-[#F2B45B]/80 text-[10px] font-bold tabular-nums text-[#0D0E11]">
+          <div className="absolute bottom-1 right-1 z-20 px-1.5 py-0.5 bg-[#A85E32] border border-[#F2B45B]/80 text-[10px] font-bold tabular-nums text-[#0D0E11]">
             ×{deckCount}
           </div>
         )}
@@ -311,16 +416,22 @@ export const GameCard: React.FC<GameCardProps> = ({
 
       {/* Bottom Data & Text Plate */}
       {size === 'board' ? (
-        <div className="relative z-10 flex items-center justify-between px-1.5 py-0.5 bg-[#111419] border-t border-white/12 shrink-0">
-          <div className="flex items-center gap-1 min-w-0">
-            <CardTypeIcon subType={card.subType} size={10} color={card.accentColor} />
-            <span className="text-[8.5px] text-[#A8A092] truncate">
-              {card.category === 'monster' ? card.cardClass : card.subType === 'permanent_spell' ? 'Perm.' : card.subType === 'equipment' ? 'Equip.' : 'Magia'}
+        <div className="relative z-10 flex items-center justify-between px-1 py-0.5 bg-[#111419] border-t border-white/12 shrink-0">
+          <div className="flex items-center gap-0.5 min-w-0">
+            <CardTypeIcon subType={card.subType} size={9} color={card.accentColor} />
+            <span className="text-[7.5px] text-[#A8A092] truncate">
+              {card.category === 'monster'
+                ? card.cardClass
+                : card.subType === 'permanent_spell'
+                ? 'Perm.'
+                : card.subType === 'equipment'
+                ? 'Equip.'
+                : 'Magia'}
             </span>
           </div>
           {displayAtk !== null ? (
             <div
-              className={`flex items-center gap-0.5 font-bold tabular-nums text-xs leading-none hud-num-stroke ${
+              className={`flex items-center gap-0.5 font-bold tabular-nums text-[11px] leading-none hud-num-stroke shrink-0 ${
                 atkBoosted
                   ? 'text-[#F2B45B]'
                   : atkReduced
@@ -330,48 +441,56 @@ export const GameCard: React.FC<GameCardProps> = ({
               aria-label={`ATK ${displayAtk + combatAtkDelta}`}
             >
               <AtkBladeIcon
-                size={11}
+                size={10}
                 color={atkBoosted ? '#F2B45B' : atkReduced ? '#E06D58' : '#D6C9A7'}
               />
               <span>{displayAtk + combatAtkDelta}</span>
             </div>
           ) : (
-            <RaritySealIcon rarity={card.rarity} size={11} />
+            <RaritySealIcon rarity={card.rarity} size={10} />
           )}
         </div>
       ) : (
         <div
-          className={`relative z-10 flex flex-col justify-between bg-[#12151A] border-t border-white/12 min-h-0 overflow-hidden ${
+          className={`relative z-10 flex flex-col justify-between bg-[#12151A] border-t border-white/12 flex-1 min-h-0 overflow-hidden ${
             size === 'inspect'
-              ? 'flex-1 p-3 gap-2'
+              ? 'p-2.5 gap-1.5'
               : size === 'hand'
-              ? 'flex-1 px-1.5 py-1 gap-0.5'
-              : 'shrink-0 h-[40%] px-2 py-1.5 gap-1'
+              ? 'px-1.5 py-0.5 gap-0.5'
+              : 'px-2 py-1 gap-0.5'
           }`}
         >
           {/* Quiet unboxed metadata line */}
           <div
-            className={`flex items-center justify-between gap-1 text-[#A8A092] border-b border-white/8 pb-0.5 ${
-              size === 'inspect' ? 'text-[11px]' : 'text-[9px]'
+            className={`flex items-center justify-between gap-1 text-[#A8A092] border-b border-white/8 pb-0.5 shrink-0 ${
+              size === 'inspect' ? 'text-[10.5px]' : size === 'hand' ? 'text-[7.5px]' : 'text-[8.5px]'
             }`}
           >
-            <span className="inline-flex items-center gap-1 truncate">
-              <CardTypeIcon subType={card.subType} size={size === 'inspect' ? 12 : 10} color={card.accentColor} />
+            <span className="inline-flex items-center gap-1 min-w-0 truncate">
+              <CardTypeIcon
+                subType={card.subType}
+                size={size === 'inspect' ? 11 : size === 'hand' ? 8 : 9}
+                color={card.accentColor}
+              />
               <span className="truncate">
                 {getCardTypeLabel(card)} · {card.cardClass}
               </span>
             </span>
-            <RaritySealIcon rarity={card.rarity} size={size === 'inspect' ? 14 : 11} className="shrink-0" />
+            <RaritySealIcon
+              rarity={card.rarity}
+              size={size === 'inspect' ? 13 : size === 'hand' ? 9 : 10}
+              className="shrink-0"
+            />
           </div>
 
-          {/* Rules summary / literal text */}
+          {/* Official normative text from GDD 1.0.3 (triggerText / effectText / downsideText) */}
           <div
-            className={`text-[#D8D0C0] leading-snug overflow-y-auto ${
+            className={`text-[#DCD4C4] flex-1 min-h-0 ${
               size === 'inspect'
-                ? 'text-[11.5px] space-y-1.5 pr-1'
+                ? 'text-[10.5px] leading-[1.32] space-y-1 overflow-y-auto pr-0.5'
                 : size === 'hand'
-                ? 'text-[9.5px] line-clamp-3'
-                : 'text-[10px] line-clamp-3'
+                ? 'text-[7px] leading-[1.18] overflow-hidden flex items-start'
+                : 'text-[8.3px] leading-[1.22] overflow-hidden flex items-start'
             }`}
           >
             {size === 'inspect' ? (
@@ -387,19 +506,37 @@ export const GameCard: React.FC<GameCardProps> = ({
                 )}
               </>
             ) : (
-              <p>{card.roleSummary}</p>
+              <p className={size === 'hand' ? 'line-clamp-3 break-words' : 'line-clamp-4 break-words'}>
+                {card.triggerText && (
+                  <span className="text-[#F2B45B] font-semibold">
+                    Gatilho: {card.triggerText}{' '}
+                  </span>
+                )}
+                <span>{card.effectText}</span>
+                {card.downsideText && (
+                  <span className="text-[#D99B8C]"> {card.downsideText}</span>
+                )}
+              </p>
             )}
           </div>
 
           {/* Footer: code + rarity text + ATK block */}
-          <div className="flex items-center justify-between gap-1 pt-0.5 shrink-0">
-            <span className={`tabular-nums text-[#847E73] truncate ${size === 'inspect' ? 'text-[11px]' : 'text-[8.5px]'}`}>
+          <div className="flex items-center justify-between gap-1 pt-0.5 border-t border-white/6 shrink-0">
+            <span
+              className={`tabular-nums text-[#8B8579] truncate ${
+                size === 'inspect' ? 'text-[10px]' : size === 'hand' ? 'text-[7.5px]' : 'text-[8px]'
+              }`}
+            >
               {size === 'hand' ? `#${card.code}` : `#${card.code} · ${rMeta.label}`}
             </span>
             {displayAtk !== null && (
               <div
-                className={`flex items-center gap-0.5 px-1 py-0.5 bg-[#0C0E12] border border-white/15 font-bold tabular-nums leading-none whitespace-nowrap shrink-0 ${
-                  size === 'inspect' ? 'text-sm px-1.5 gap-1' : size === 'hand' ? 'text-[10px]' : 'text-[11px] px-1.5'
+                className={`flex items-center gap-0.5 bg-[#0C0E12] border border-white/15 font-bold tabular-nums leading-none whitespace-nowrap shrink-0 ${
+                  size === 'inspect'
+                    ? 'text-[12.5px] px-1.5 py-0.5 gap-1'
+                    : size === 'hand'
+                    ? 'text-[8.5px] px-1 py-0.5'
+                    : 'text-[10px] px-1.5 py-0.5'
                 } ${
                   atkBoosted
                     ? 'text-[#F2B45B] border-[#F2B45B]/55'
@@ -409,7 +546,7 @@ export const GameCard: React.FC<GameCardProps> = ({
                 }`}
               >
                 <AtkBladeIcon
-                  size={size === 'inspect' ? 13 : 9}
+                  size={size === 'inspect' ? 12 : size === 'hand' ? 8 : 9}
                   color={atkBoosted ? '#F2B45B' : atkReduced ? '#E06D58' : '#D6C9A7'}
                 />
                 <span>ATK {displayAtk + combatAtkDelta}</span>
@@ -427,9 +564,16 @@ export const GameCard: React.FC<GameCardProps> = ({
         type="button"
         onClick={onClick}
         onDoubleClick={onDoubleClick}
+        onPointerMove={handlePointerMove}
+        onPointerEnter={onPointerEnter}
+        onPointerLeave={handlePointerLeaveInternal}
+        onFocus={onFocus}
+        onBlur={onBlur}
         aria-label={
           ariaLabel ??
-          `${card.name}, ${getCardTypeLabel(card)}, ${displayAtk !== null ? `ATK ${displayAtk}` : rMeta.label}`
+          `${card.name}${isLocked ? ' (bloqueada)' : ''}, ${getCardTypeLabel(card)}, ${
+            displayAtk !== null ? `ATK ${displayAtk}` : rMeta.label
+          }`
         }
         className={`block w-full h-full min-w-0 min-h-0 p-0 border-0 bg-transparent cursor-pointer focus-visible:z-40 ${className}`}
       >
@@ -438,7 +582,16 @@ export const GameCard: React.FC<GameCardProps> = ({
     );
   }
 
-  return <div className={`w-full h-full min-w-0 min-h-0 ${className}`}>{content}</div>;
+  return (
+    <div
+      onPointerMove={handlePointerMove}
+      onPointerEnter={onPointerEnter}
+      onPointerLeave={handlePointerLeaveInternal}
+      className={`w-full h-full min-w-0 min-h-0 ${className}`}
+    >
+      {content}
+    </div>
+  );
 };
 
 /** Official collectible Card Back rendered using generated obsidian plaque asset with SVG fallback. */
@@ -462,10 +615,15 @@ export const CardBack: React.FC<{ className?: string; count?: number; label?: st
         />
       ) : (
         <div className="w-full h-full flex items-center justify-center bg-[#14181F]">
-          <svg viewBox="0 0 60 84" className="w-4/5 h-4/5" aria-hidden="true">
-            <rect x="4" y="4" width="52" height="76" fill="none" stroke="#A85E32" strokeWidth="1.2" />
-            <circle cx="30" cy="42" r="16" fill="none" stroke="#81A7A0" strokeWidth="1.2" />
-            <polygon points="30,22 36,36 50,42 36,48 30,62 24,48 10,42 24,36" fill="none" stroke="#D6C9A7" strokeWidth="1.3" />
+          <svg viewBox="0 0 60 85" className="w-4/5 h-4/5" aria-hidden="true">
+            <rect x="4" y="4" width="52" height="77" fill="none" stroke="#A85E32" strokeWidth="1.2" />
+            <circle cx="30" cy="42.5" r="16" fill="none" stroke="#81A7A0" strokeWidth="1.2" />
+            <polygon
+              points="30,22.5 36,36.5 50,42.5 36,48.5 30,62.5 24,48.5 10,42.5 24,36.5"
+              fill="none"
+              stroke="#D6C9A7"
+              strokeWidth="1.3"
+            />
           </svg>
         </div>
       )}

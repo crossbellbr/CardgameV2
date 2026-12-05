@@ -3,7 +3,10 @@ import {
   ARCHETYPE_POOLS,
   CardDefinition,
   CARDS,
+  DeckDefinition,
+  findCard,
   getCard,
+  isStarterDeckId,
   Rarity,
   RARITY_META,
 } from '../data/cards';
@@ -316,31 +319,69 @@ export function openPackTransaction(
   };
 }
 
+export interface MissingCardEntry {
+  cardId: number;
+  owned: number;
+  required: number;
+}
+
 export interface DeckValidationResult {
   valid: boolean;
   totalCards: number;
   heroCount: number;
   heroIds: number[];
+  missingCards: MissingCardEntry[];
   errors: string[];
 }
 
-/** Validates deck strictly against GDD 1.0.3 §2.2 & §9.5 (30 cards, max 2 per non-hero, max 1 hero total). */
+/**
+ * Validates deck strictly against GDD 1.0.3 §2.2 & §9.5 (30 cards, max 2 per non-hero, max 1 hero total).
+ * Never throws on non-existent, out-of-range, or non-integer card IDs.
+ */
 export function validateDeck(
-  cardIds: number[],
+  cardIds: ReadonlyArray<unknown>,
   collection?: Record<number, number>
 ): DeckValidationResult {
   const errors: string[] = [];
   const counts: Record<number, number> = {};
+  const invalidIds: string[] = [];
+  const missingCards: MissingCardEntry[] = [];
   let heroCount = 0;
   const heroIds: number[] = [];
 
-  for (const id of cardIds) {
-    const card = getCard(id);
-    counts[id] = (counts[id] ?? 0) + 1;
+  if (!Array.isArray(cardIds)) {
+    return {
+      valid: false,
+      totalCards: 0,
+      heroCount: 0,
+      heroIds: [],
+      missingCards: [],
+      errors: ['Lista de cartas inválida.'],
+    };
+  }
+
+  for (const rawId of cardIds) {
+    if (typeof rawId !== 'number' || !Number.isInteger(rawId) || rawId < 1 || rawId > 63) {
+      invalidIds.push(String(rawId));
+      continue;
+    }
+    const card = findCard(rawId);
+    if (!card) {
+      invalidIds.push(String(rawId));
+      continue;
+    }
+    counts[rawId] = (counts[rawId] ?? 0) + 1;
     if (card.isHero) {
       heroCount++;
-      if (!heroIds.includes(id)) heroIds.push(id);
+      if (!heroIds.includes(rawId)) heroIds.push(rawId);
     }
+  }
+
+  if (invalidIds.length > 0) {
+    const sample = invalidIds.slice(0, 5).join(', ');
+    errors.push(
+      `O deck contém ${invalidIds.length} ID${invalidIds.length > 1 ? 's' : ''} de carta inválido${invalidIds.length > 1 ? 's' : ''} (${sample}${invalidIds.length > 5 ? '…' : ''}).`
+    );
   }
 
   if (cardIds.length !== 30) {
@@ -353,15 +394,18 @@ export function validateDeck(
 
   for (const [idStr, cnt] of Object.entries(counts)) {
     const id = Number(idStr);
-    const card = getCard(id);
+    const card = findCard(id);
+    if (!card) continue;
     const cap = card.isHero ? 1 : 2;
     if (cnt > cap) {
       errors.push(`${card.name}: máximo de ${cap} cópia${cap > 1 ? 's' : ''} por deck (atual: ${cnt}).`);
     }
-    if (collection && cnt > (collection[id] ?? 0)) {
-      errors.push(
-        `${card.name}: você possui ${collection[id] ?? 0} na coleção, mas incluiu ${cnt}.`
-      );
+    if (collection) {
+      const owned = Math.max(0, Math.floor(collection[id] ?? 0));
+      if (cnt > owned) {
+        missingCards.push({ cardId: id, owned, required: cnt });
+        errors.push(`${card.name}: você possui ${owned} na coleção, mas incluiu ${cnt}.`);
+      }
     }
   }
 
@@ -370,6 +414,20 @@ export function validateDeck(
     totalCards: cardIds.length,
     heroCount,
     heroIds,
+    missingCards,
     errors,
   };
+}
+
+/**
+ * Validates whether a deck can enter a match.
+ * Official starter decks are free ready-to-play (no individual ownership required);
+ * custom decks strictly require ownership of every card in `collection`.
+ */
+export function validatePlayableDeck(
+  deck: DeckDefinition,
+  collection: Record<number, number>
+): DeckValidationResult {
+  const isOfficialStarter = Boolean(deck.isStarter) && isStarterDeckId(deck.id);
+  return validateDeck(deck.cards, isOfficialStarter ? undefined : collection);
 }

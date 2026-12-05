@@ -1083,33 +1083,59 @@ function triggerTerrenoInstavel(
   monster: FieldMonster,
   col: ColumnIndex
 ): void {
+  const pendingEnemyTriggers: Array<{ owner: PlayerId; sourceInstanceId: string }> = [];
+
   for (const owner of ['player', 'ai'] as PlayerId[]) {
     const sp = state.players[owner].spells[col];
-    if (sp && sp.cardId === 49) {
-      if (
-        tryApplyPersistentModifier(
-          state,
-          targetPlayer,
-          monster,
-          {
-            sourceInstanceId: sp.instanceId,
-            sourceCardId: 49,
-            sourceOwnerId: owner,
-            value: -1,
-            duration: 'end_of_turn',
-            label: 'Terreno Instável (-1)',
-          },
-          owner
-        )
-      ) {
-        addLog(
-          state,
-          `Terreno Instável (${colLabel(col)}) aplicou -1 ATK em ${getCard(monster.cardId).name}.`,
-          'spell',
-          49
-        );
+    if (!sp || sp.cardId !== 49) continue;
+
+    if (owner !== targetPlayer) {
+      // Opponent's #49 applies a negative ATK modifier -> must open Response window for #59 Lastro de Basalto (GDD §11.5 #59).
+      if (monster.persistentModifier === null) {
+        pendingEnemyTriggers.push({ owner, sourceInstanceId: sp.instanceId });
       }
+      continue;
     }
+
+    if (
+      tryApplyPersistentModifier(
+        state,
+        targetPlayer,
+        monster,
+        {
+          sourceInstanceId: sp.instanceId,
+          sourceCardId: 49,
+          sourceOwnerId: owner,
+          value: -1,
+          duration: 'end_of_turn',
+          label: 'Terreno Instável (-1)',
+        },
+        owner
+      )
+    ) {
+      addLog(
+        state,
+        `Terreno Instável (${colLabel(col)}) aplicou -1 ATK em ${getCard(monster.cardId).name}.`,
+        'spell',
+        49
+      );
+    }
+  }
+
+  for (const trig of pendingEnemyTriggers) {
+    const live = findMonsterById(state, monster.instanceId);
+    if (!live || live.monster.persistentModifier !== null) break;
+    initiateNegativeModifier(
+      state,
+      trig.owner,
+      targetPlayer,
+      live.monster,
+      trig.sourceInstanceId,
+      49,
+      -1,
+      'end_of_turn',
+      'Terreno Instável (-1)'
+    );
   }
 }
 
@@ -1449,25 +1475,23 @@ function resolveResponseStack(state: GameState, rw: ResponseWindowState): void {
         break;
       }
       case 57: {
-        // Passo de Fuligem
+        // Passo de Fuligem: strictly validate the player's chosen destination column (no auto-fallback)
         if (event.type === 'hero_summon_initiated' && event.summonedInstanceId && event.summonedPlayer) {
           const found = findMonsterById(state, event.summonedInstanceId);
-          if (found) {
-            const dest =
-              entry.chosenDestCol !== undefined &&
-              isAdjacent(entry.chosenDestCol, found.col) &&
-              state.players[found.player].monsters[entry.chosenDestCol] === null
-                ? entry.chosenDestCol
-                : COLUMNS.find(
-                    (c) => isAdjacent(c, found.col) && state.players[found.player].monsters[c] === null
-                  );
-            if (dest !== undefined) {
-              executeRawMove(state, found.player, found.col, dest, p, 'Passo de Fuligem');
-              event.summonedCol = dest;
-              resolvedText = `Herói deslocado para ${colLabel(dest)}`;
-              targetPlayer = found.player;
-              targetCol = dest;
-            }
+          if (
+            found &&
+            entry.chosenDestCol !== undefined &&
+            isAdjacent(entry.chosenDestCol, found.col) &&
+            state.players[found.player].monsters[entry.chosenDestCol] === null
+          ) {
+            const dest = entry.chosenDestCol;
+            executeRawMove(state, found.player, found.col, dest, p, 'Passo de Fuligem');
+            event.summonedCol = dest;
+            resolvedText = `Herói deslocado para ${colLabel(dest)}`;
+            targetPlayer = found.player;
+            targetCol = dest;
+          } else {
+            resolvedText = 'sem efeito (coluna escolhida tornou-se inválida)';
           }
         }
         break;
@@ -1495,7 +1519,7 @@ function resolveResponseStack(state: GameState, rw: ResponseWindowState): void {
         // Lastro de Basalto
         if (event.type === 'apply_negative_mod' && !event.modCancelled && event.modTargetInstanceId) {
           const found = findMonsterById(state, event.modTargetInstanceId);
-          if (found && found.player === p) {
+          if (found && found.player === p && found.monster.persistentModifier === null) {
             const def = getCard(found.monster.cardId);
             if (def.archetype === 'orun' && (def.baseAtk ?? 0) >= 6) {
               event.modCancelled = true;
@@ -1509,25 +1533,24 @@ function resolveResponseStack(state: GameState, rw: ResponseWindowState): void {
         break;
       }
       case 60: {
-        // Juramento do Monólito
+        // Juramento do Monólito: strictly validate chosen adjacent swap column (no auto-fallback)
         if (event.type === 'effect_move' && !event.moveCancelled && !event.moveReplacedBySwap && event.moveTargetInstanceId) {
           const found = findMonsterById(state, event.moveTargetInstanceId);
-          if (found && found.player === p) {
-            const swapCol =
-              entry.chosenSwapCol !== undefined &&
-              isAdjacent(entry.chosenSwapCol, found.col) &&
-              state.players[p].monsters[entry.chosenSwapCol] !== null
-                ? entry.chosenSwapCol
-                : COLUMNS.find(
-                    (c) => isAdjacent(c, found.col) && state.players[p].monsters[c] !== null
-                  );
-            if (swapCol !== undefined) {
-              event.moveReplacedBySwap = true;
-              executeSwapPosition(state, p, found.col, swapCol, 'Juramento do Monólito');
-              resolvedText = `Mover substituído por Troca (${colLabel(found.col)} ↔ ${colLabel(swapCol)})`;
-              targetPlayer = p;
-              targetCol = found.col;
-            }
+          if (
+            found &&
+            found.player === p &&
+            entry.chosenSwapCol !== undefined &&
+            isAdjacent(entry.chosenSwapCol, found.col) &&
+            state.players[p].monsters[entry.chosenSwapCol] !== null
+          ) {
+            const swapCol = entry.chosenSwapCol;
+            event.moveReplacedBySwap = true;
+            executeSwapPosition(state, p, found.col, swapCol, 'Juramento do Monólito');
+            resolvedText = `Mover substituído por Troca (${colLabel(found.col)} ↔ ${colLabel(swapCol)})`;
+            targetPlayer = p;
+            targetCol = found.col;
+          } else {
+            resolvedText = 'sem efeito (coluna escolhida tornou-se inválida)';
           }
         }
         break;
@@ -1548,24 +1571,22 @@ function resolveResponseStack(state: GameState, rw: ResponseWindowState): void {
         break;
       }
       case 62: {
-        // Esquiva Instintiva
+        // Esquiva Instintiva: strictly validate chosen adjacent swap column (no auto-fallback)
         if (event.type === 'attack_declared' && event.attackColumn !== undefined) {
           const def = state.players[p].monsters[event.attackColumn];
-          if (def) {
-            const swapCol =
-              entry.chosenSwapCol !== undefined &&
-              isAdjacent(entry.chosenSwapCol, event.attackColumn) &&
-              state.players[p].monsters[entry.chosenSwapCol] !== null
-                ? entry.chosenSwapCol
-                : COLUMNS.find(
-                    (c) => isAdjacent(c, event.attackColumn!) && state.players[p].monsters[c] !== null
-                  );
-            if (swapCol !== undefined) {
-              executeSwapPosition(state, p, event.attackColumn, swapCol, 'Esquiva Instintiva');
-              resolvedText = `Defensor trocado (${colLabel(event.attackColumn)} ↔ ${colLabel(swapCol)})`;
-              targetPlayer = p;
-              targetCol = event.attackColumn;
-            }
+          if (
+            def &&
+            entry.chosenSwapCol !== undefined &&
+            isAdjacent(entry.chosenSwapCol, event.attackColumn) &&
+            state.players[p].monsters[entry.chosenSwapCol] !== null
+          ) {
+            const swapCol = entry.chosenSwapCol;
+            executeSwapPosition(state, p, event.attackColumn, swapCol, 'Esquiva Instintiva');
+            resolvedText = `Defensor trocado (${colLabel(event.attackColumn)} ↔ ${colLabel(swapCol)})`;
+            targetPlayer = p;
+            targetCol = event.attackColumn;
+          } else {
+            resolvedText = 'sem efeito (coluna escolhida tornou-se inválida)';
           }
         }
         break;
@@ -1647,24 +1668,27 @@ function resolvePendingEvent(state: GameState, event: PendingEvent): void {
           }
         }
       }
-      // Continue multi-target negative mod batch (e.g. Tremor de Terra #33)
+      // Continue multi-target negative mod batch (e.g. Tremor de Terra #33), skipping any target that left the field
       if (event.remainingModTargets && event.remainingModTargets.length > 0) {
-        const [next, ...rest] = event.remainingModTargets;
-        const foundNext = findMonsterById(state, next.instanceId);
-        if (foundNext) {
-          initiateNegativeModifier(
-            state,
-            event.initiatorId,
-            foundNext.player,
-            foundNext.monster,
-            event.modSourceInstanceId!,
-            event.modSourceCardId!,
-            event.modValue!,
-            event.modDuration ?? 'end_of_turn',
-            event.modLabel ?? '',
-            rest
-          );
-          return;
+        const queue = [...event.remainingModTargets];
+        while (queue.length > 0) {
+          const next = queue.shift()!;
+          const foundNext = findMonsterById(state, next.instanceId);
+          if (foundNext) {
+            initiateNegativeModifier(
+              state,
+              event.initiatorId,
+              foundNext.player,
+              foundNext.monster,
+              event.modSourceInstanceId!,
+              event.modSourceCardId!,
+              event.modValue!,
+              event.modDuration ?? 'end_of_turn',
+              event.modLabel ?? '',
+              queue
+            );
+            return;
+          }
         }
       }
       recalculateContinuousModifiers(state);
@@ -2344,25 +2368,7 @@ function resolveDeclaredAttack(state: GameState, event: PendingEvent): void {
         canControllerMoveAllies(state, attackerPlayer) &&
         state.players[attackerPlayer].monsters[col]?.instanceId === attacker.instanceId
       ) {
-        const empties = COLUMNS.filter((c) => state.players[attackerPlayer].monsters[c] === null);
-        if (empties.length > 0) {
-          enqueueChoice(state, {
-            kind: 'choice',
-            promptId: allocId(state, 'ch'),
-            player: attackerPlayer,
-            sourceCardId: 17,
-            title: 'Rastreador de Brasas — Mover',
-            subtitle: 'Você pode mover Rastreador de Brasas para uma coluna aliada vazia (remove equipamentos/modificadores).',
-            optional: true,
-            effectKey: 'rastreador_move_dest',
-            options: empties.map((c) => ({
-              id: `${c}`,
-              label: `Mover para ${colLabel(c)}`,
-              col: c,
-            })),
-            context: { fromCol: col, instanceId: attacker.instanceId },
-          });
-        }
+        queueRastreadorPrompt(state, attackerPlayer, attacker, col);
       }
     }
   } else if (defVal > atkVal) {
@@ -2409,25 +2415,7 @@ function resolveDeclaredAttack(state: GameState, event: PendingEvent): void {
         canControllerMoveAllies(state, defenderPlayer) &&
         state.players[defenderPlayer].monsters[col]?.instanceId === defender.instanceId
       ) {
-        const empties = COLUMNS.filter((c) => state.players[defenderPlayer].monsters[c] === null);
-        if (empties.length > 0) {
-          enqueueChoice(state, {
-            kind: 'choice',
-            promptId: allocId(state, 'ch'),
-            player: defenderPlayer,
-            sourceCardId: 17,
-            title: 'Rastreador de Brasas — Mover',
-            subtitle: 'Você pode mover Rastreador de Brasas para uma coluna aliada vazia.',
-            optional: true,
-            effectKey: 'rastreador_move_dest',
-            options: empties.map((c) => ({
-              id: `${c}`,
-              label: `Mover para ${colLabel(c)}`,
-              col: c,
-            })),
-            context: { fromCol: col, instanceId: defender.instanceId },
-          });
-        }
+        queueRastreadorPrompt(state, defenderPlayer, defender, col);
       }
     }
   } else {
@@ -2470,6 +2458,25 @@ function resolveDeclaredAttack(state: GameState, event: PendingEvent): void {
     }
     if (!defDestroyed && atkDestroyed && defender.cardId === 27) {
       queueDevoradorPrompt(state, defenderPlayer, attackerPlayer, col);
+    }
+    // Rastreador de Brasas (#17) also fires on tie if saved by Muralha de Pedra (#34) while opponent was destroyed
+    if (
+      !atkDestroyed &&
+      defDestroyed &&
+      attacker.cardId === 17 &&
+      canControllerMoveAllies(state, attackerPlayer) &&
+      state.players[attackerPlayer].monsters[col]?.instanceId === attacker.instanceId
+    ) {
+      queueRastreadorPrompt(state, attackerPlayer, attacker, col);
+    }
+    if (
+      !defDestroyed &&
+      atkDestroyed &&
+      defender.cardId === 17 &&
+      canControllerMoveAllies(state, defenderPlayer) &&
+      state.players[defenderPlayer].monsters[col]?.instanceId === defender.instanceId
+    ) {
+      queueRastreadorPrompt(state, defenderPlayer, defender, col);
     }
   }
 
@@ -2535,6 +2542,80 @@ function queueDevoradorPrompt(
       zone: pm.zone,
     })),
   });
+}
+
+function queueRastreadorPrompt(
+  state: GameState,
+  controller: PlayerId,
+  monster: FieldMonster,
+  col: ColumnIndex
+): void {
+  const empties = COLUMNS.filter((c) => state.players[controller].monsters[c] === null);
+  if (empties.length === 0) return;
+  enqueueChoice(state, {
+    kind: 'choice',
+    promptId: allocId(state, 'ch'),
+    player: controller,
+    sourceCardId: 17,
+    title: 'Rastreador de Brasas — Mover',
+    subtitle:
+      'Você pode mover Rastreador de Brasas para uma coluna aliada vazia (remove equipamentos/modificadores).',
+    optional: true,
+    effectKey: 'rastreador_move_dest',
+    options: empties.map((c) => ({
+      id: `${c}`,
+      label: `Mover para ${colLabel(c)}`,
+      col: c,
+    })),
+    context: { fromCol: col, instanceId: monster.instanceId },
+  });
+}
+
+/**
+ * Unified sacrifice resolver (GDD §4.4, §11.1 #05, §11.4 #37).
+ * - Voluntary sacrifice draws the normal bonus card FIRST, then #37 Corvo Carniceiro draws its extra card.
+ * - Effect sacrifice triggers #37 Corvo Carniceiro automatically regardless of sacrifice method.
+ * - #05 Aprendiz da Bigorna triggers ONLY on voluntary sacrifice per GDD §11.1 #05 literal text.
+ */
+export function sacrificeMonster(
+  state: GameState,
+  controller: PlayerId,
+  col: ColumnIndex,
+  reason: string,
+  opts: { isVoluntary: boolean }
+): FieldMonster | null {
+  const sacrificed = removeMonsterToDiscard(state, controller, col, 'sacrifice', reason);
+  if (!sacrificed) return null;
+
+  if (opts.isVoluntary) {
+    if (!drawCard(state, controller, 'sacrifício voluntário')) {
+      return sacrificed;
+    }
+  }
+
+  // #37 Corvo Carniceiro: extra draw on ANY sacrifice method (after normal draw when voluntary)
+  if (sacrificed.cardId === 37) {
+    if (!drawCard(state, controller, 'Corvo Carniceiro')) {
+      return sacrificed;
+    }
+  }
+
+  // #05 Aprendiz da Bigorna: optional 1 direct PV damage to opponent on voluntary sacrifice
+  if (opts.isVoluntary && sacrificed.cardId === 5) {
+    enqueueChoice(state, {
+      kind: 'choice',
+      promptId: allocId(state, 'ch'),
+      player: controller,
+      sourceCardId: 5,
+      title: 'Aprendiz da Bigorna',
+      subtitle: 'Você pode causar 1 PV de dano direto ao oponente.',
+      optional: true,
+      effectKey: 'aprendiz_damage',
+      options: [{ id: 'deal-1', label: 'Causar 1 PV de dano ao oponente', cardId: 5 }],
+    });
+  }
+
+  return sacrificed;
 }
 
 // ============================================================================
@@ -2649,13 +2730,8 @@ export function canSpellBeActivated(
         : { valid: false, reason: 'Não há Magias Permanentes nem equipamentos em campo.' };
     }
     case 33: {
-      // Tremor de Terra: always legal if there's at least 1 monster <= 3? Wait: GDD §11.3 #33 has no target clause; allow if >=1 monster in field with ATK <= 3 or always? Wait: allowing only when >=1 monster with ATK <= 3 lets Reciclagem work nicely too! Let's check literal text: "Todos os monstros em campo com ATK atual igual ou inferior a 3 recebem -1 ATK até o fim do turno". Let's allow whenever at least 1 monster has ATK <= 3 so it isn't wasted AND can be recycled if dead.
-      const ok = (['player', 'ai'] as PlayerId[]).some((p) =>
-        state.players[p].monsters.some((m) => m && getCurrentAtk(m) <= 3 && m.persistentModifier === null)
-      );
-      return ok
-        ? { valid: true }
-        : { valid: false, reason: 'Nenhum monstro elegível com ATK ≤ 3 sem modificador.' };
+      // Tremor de Terra (GDD §7.1, §11.3 #33, §12.2): global effect with no target clause — always activatable.
+      return { valid: true };
     }
     case 35: {
       // Oferenda de Rocha: requires Titã de Obsidiana (#25) in hand + legal empty monster zone
@@ -2780,6 +2856,22 @@ export function validateAction(state: GameState, action: GameAction): ActionVali
         );
         const match = legals.find((l) => l.instance.instanceId === action.handInstanceId);
         if (!match) return { valid: false, reason: 'Carta Resposta inválida para este evento.' };
+        if (match.card.id === 57) {
+          if (action.chosenDestCol === undefined || !match.destCols?.includes(action.chosenDestCol)) {
+            return {
+              valid: false,
+              reason: 'Escolha uma coluna adjacente vazia válida para Passo de Fuligem.',
+            };
+          }
+        }
+        if (match.card.id === 60 || match.card.id === 62) {
+          if (action.chosenSwapCol === undefined || !match.swapCols?.includes(action.chosenSwapCol)) {
+            return {
+              valid: false,
+              reason: `Escolha uma coluna adjacente ocupada válida para ${match.card.name}.`,
+            };
+          }
+        }
       }
       return { valid: true };
     }
@@ -2859,7 +2951,12 @@ export function validateAction(state: GameState, action: GameAction): ActionVali
     case 'ACTIVATE_SPELL': {
       const inst = ps.hand.find((c) => c.instanceId === action.handInstanceId);
       if (!inst) return { valid: false, reason: 'Carta não encontrada na mão.' };
-      return canSpellBeActivated(state, action.player, inst.cardId);
+      const baseCheck = canSpellBeActivated(state, action.player, inst.cardId);
+      if (!baseCheck.valid) return baseCheck;
+      if (action.target) {
+        return validateExplicitSpellTarget(state, action.player, inst.cardId, action.target);
+      }
+      return { valid: true };
     }
 
     case 'RECYCLE_SPELL': {
@@ -2906,6 +3003,160 @@ export function validateAction(state: GameState, action: GameAction): ActionVali
     default:
       return { valid: false, reason: 'Ação não reconhecida.' };
   }
+}
+
+function isValidCol(col: unknown): col is ColumnIndex {
+  return typeof col === 'number' && Number.isInteger(col) && col >= 0 && col <= 3;
+}
+
+function validateExplicitSpellTarget(
+  state: GameState,
+  player: PlayerId,
+  cardId: number,
+  target: NonNullable<Extract<GameAction, { type: 'ACTIVATE_SPELL' }>['target']>
+): ActionValidation {
+  if (target.col !== undefined && !isValidCol(target.col)) {
+    return { valid: false, reason: 'Coluna alvo fora do intervalo (1–4).' };
+  }
+  if (target.destCol !== undefined && !isValidCol(target.destCol)) {
+    return { valid: false, reason: 'Coluna de destino fora do intervalo (1–4).' };
+  }
+  if (target.secondCol !== undefined && !isValidCol(target.secondCol)) {
+    return { valid: false, reason: 'Segunda coluna alvo fora do intervalo (1–4).' };
+  }
+
+  const ps = state.players[player];
+  const oppId = getOpponent(player);
+  const opp = state.players[oppId];
+
+  switch (cardId) {
+    case 7:
+      if (target.col !== undefined) {
+        const m = ps.monsters[target.col];
+        if (!m || m.persistentModifier !== null) {
+          return { valid: false, reason: 'Lâmina Rubra exige aliado sem modificador persistente nessa coluna.' };
+        }
+      }
+      break;
+    case 8:
+    case 34:
+      if (target.col !== undefined && !ps.monsters[target.col]) {
+        return { valid: false, reason: 'Escolha uma coluna ocupada por um monstro aliado.' };
+      }
+      break;
+    case 9:
+    case 22:
+    case 49:
+    case 50:
+      if (
+        target.col !== undefined &&
+        (ps.spells[target.col] !== null || isSpellZoneLocked(state, player, target.col))
+      ) {
+        return { valid: false, reason: 'Zona de Magia selecionada está ocupada ou bloqueada.' };
+      }
+      break;
+    case 10: {
+      const perms = getAllPermanentTargets(state, oppId);
+      if (perms.length > 0) {
+        if (target.equipmentInstanceId || target.targetInstanceId) {
+          const id = target.equipmentInstanceId ?? target.targetInstanceId;
+          if (!perms.some((p) => p.instanceId === id)) {
+            return { valid: false, reason: 'Permanente alvo inválida para Desmontar Peça.' };
+          }
+        } else if (target.col !== undefined && !perms.some((p) => p.col === target.col)) {
+          return { valid: false, reason: 'Não há permanente adversária nessa coluna.' };
+        }
+      }
+      break;
+    }
+    case 12:
+      if (target.col !== undefined && !opp.monsters[target.col]?.persistentModifier) {
+        return { valid: false, reason: 'Alvo não possui modificador persistente de ATK.' };
+      }
+      break;
+    case 19:
+      if (target.col !== undefined) {
+        const em = opp.monsters[target.col];
+        if (!em || isProtectedFromEnemyMove(state, oppId, em)) {
+          return { valid: false, reason: 'Monstro inimigo selecionado não pode sofrer Mover.' };
+        }
+      }
+      if (target.destCol !== undefined && opp.monsters[target.destCol] !== null) {
+        return { valid: false, reason: 'Coluna de destino inimiga não está vazia.' };
+      }
+      break;
+    case 21:
+      if (target.col !== undefined) {
+        const em = opp.monsters[target.col];
+        if (!em || em.persistentModifier !== null) {
+          return { valid: false, reason: 'Fumaça Cegante exige inimigo sem modificador persistente.' };
+        }
+      }
+      break;
+    case 23:
+      if (target.col !== undefined && !ps.monsters[target.col]) {
+        return { valid: false, reason: 'Primeira coluna de Vento de Brasa está vazia.' };
+      }
+      if (target.secondCol !== undefined && !ps.monsters[target.secondCol]) {
+        return { valid: false, reason: 'Segunda coluna de Vento de Brasa está vazia.' };
+      }
+      if (target.col !== undefined && target.secondCol !== undefined && target.col === target.secondCol) {
+        return { valid: false, reason: 'Selecione duas colunas aliadas distintas.' };
+      }
+      break;
+    case 24:
+      if (target.col !== undefined && !columnHasAnyPermanent(state, target.col)) {
+        return { valid: false, reason: 'A coluna escolhida não contém permanentes ou equipamentos.' };
+      }
+      break;
+    case 36:
+      if (target.col !== undefined) {
+        const em = opp.monsters[target.col];
+        const hasPos =
+          Boolean(em?.persistentModifier && em.persistentModifier.value > 0) ||
+          Boolean(em?.combatModifiers.some((cm) => cm.value > 0));
+        if (!em || !hasPos) {
+          return { valid: false, reason: 'Alvo não possui modificador positivo de ATK.' };
+        }
+      }
+      break;
+    case 51:
+      if (target.col !== undefined) {
+        const m = ps.monsters[target.col];
+        if (!m || getCard(m.cardId).cardClass !== 'Monstro' || m.persistentModifier !== null) {
+          return {
+            valid: false,
+            reason: 'Instinto de Matilha exige aliado da classe Monstro sem modificador persistente.',
+          };
+        }
+      }
+      break;
+    case 52:
+      if (target.col !== undefined && !ps.monsters[target.col]) {
+        return { valid: false, reason: 'Não há monstro aliado nessa coluna.' };
+      }
+      if (target.destCol !== undefined && ps.monsters[target.destCol] !== null) {
+        return { valid: false, reason: 'Coluna de destino aliada não está vazia.' };
+      }
+      break;
+    case 53:
+      if (target.col !== undefined) {
+        const side: PlayerId = target.targetPlayer ?? oppId;
+        if (!state.players[side].monsters[target.col]?.persistentModifier) {
+          return { valid: false, reason: 'O monstro selecionado não possui modificador persistente.' };
+        }
+      }
+      break;
+    case 63:
+      if (target.col !== undefined) {
+        const em = opp.monsters[target.col];
+        if (!em || getCurrentAtk(em) < 6) {
+          return { valid: false, reason: 'Quebra-Rocha exige monstro inimigo com ATK atual 6 ou mais.' };
+        }
+      }
+      break;
+  }
+  return { valid: true };
 }
 
 // ============================================================================
@@ -2957,34 +3208,10 @@ export function dispatchAction(
     case 'VOLUNTARY_SACRIFICE': {
       const ps = state.players[action.player];
       ps.bonusActionUsed = true;
-      const sacrificed = removeMonsterToDiscard(
-        state,
-        action.player,
-        action.col,
-        'sacrifice',
-        'compra voluntária'
-      );
-      if (!sacrificed) break;
-      // Normal bonus action draw
-      if (!drawCard(state, action.player, 'sacrifício voluntário')) break;
-      // #37 Corvo Carniceiro: extra draw after normal draw!
-      if (sacrificed.cardId === 37) {
-        if (!drawCard(state, action.player, 'Corvo Carniceiro')) break;
-      }
-      // #05 Aprendiz da Bigorna: optional 1 direct PV damage to opponent
-      if (sacrificed.cardId === 5) {
-        enqueueChoice(state, {
-          kind: 'choice',
-          promptId: allocId(state, 'ch'),
-          player: action.player,
-          sourceCardId: 5,
-          title: 'Aprendiz da Bigorna',
-          subtitle: 'Você pode causar 1 PV de dano direto ao oponente.',
-          optional: true,
-          effectKey: 'aprendiz_damage',
-          options: [{ id: 'deal-1', label: 'Causar 1 PV de dano ao oponente', cardId: 5 }],
-        });
-      }
+      const sacrificed = sacrificeMonster(state, action.player, action.col, 'compra voluntária', {
+        isVoluntary: true,
+      });
+      if (!sacrificed || state.outcome) break;
       recalculateContinuousModifiers(state);
       checkMatchEnd(state);
       pumpPromptQueue(state);

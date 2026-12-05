@@ -32,6 +32,7 @@ interface CollectionAndDecksViewProps {
   customDecks: DeckDefinition[];
   selectedPlayerDeckId: string;
   customArtMap: Record<number, string>;
+  reducedMotion?: boolean;
   onSelectActiveDeck: (deckId: string) => void;
   onSaveCustomDeck: (deck: DeckDefinition) => void;
   onDeleteCustomDeck: (deckId: string) => void;
@@ -44,6 +45,7 @@ export const CollectionAndDecksView: React.FC<CollectionAndDecksViewProps> = ({
   customDecks,
   selectedPlayerDeckId,
   customArtMap,
+  reducedMotion = false,
   onSelectActiveDeck,
   onSaveCustomDeck,
   onDeleteCustomDeck,
@@ -93,11 +95,37 @@ export const CollectionAndDecksView: React.FC<CollectionAndDecksViewProps> = ({
 
   const duplicateCurrentDeck = () => {
     const id = `custom-${Date.now()}`;
+    const check = validateDeck(draftCards, collection);
     setEditingDeckId(id);
     setDraftName(`${draftName} (Cópia)`);
     setDraftCards([...draftCards]);
     setIsStarterSelected(false);
-    setBuilderNotice('Cópia editável criada. Faça seus ajustes e clique em Salvar.');
+    setBuilderNotice(
+      check.missingCards.length > 0
+        ? `Cópia criada. ${check.missingCards.length} carta(s) excedem sua coleção atual — ajuste ou remova as cópias não possuídas para salvar.`
+        : 'Cópia editável criada. Faça seus ajustes e clique em Salvar.'
+    );
+  };
+
+  const handleStripUnownedCopies = () => {
+    if (isStarterSelected) return;
+    const kept: number[] = [];
+    const seen: Record<number, number> = {};
+    for (const id of draftCards) {
+      const owned = Math.max(0, Math.floor(collection[id] ?? 0));
+      const used = seen[id] ?? 0;
+      if (used < owned) {
+        kept.push(id);
+        seen[id] = used + 1;
+      }
+    }
+    const removed = draftCards.length - kept.length;
+    setDraftCards(kept);
+    setBuilderNotice(
+      removed > 0
+        ? `${removed} cópia${removed > 1 ? 's' : ''} não possuída${removed > 1 ? 's' : ''} removida${removed > 1 ? 's' : ''}. Complete até 30 cartas com sua coleção.`
+        : 'Todas as cartas do rascunho pertencem à sua coleção.'
+    );
   };
 
   const draftCounts = useMemo(() => {
@@ -374,7 +402,8 @@ export const CollectionAndDecksView: React.FC<CollectionAndDecksViewProps> = ({
                     size="grid"
                     customArtUrl={customArtMap[card.id]}
                     ownedCount={owned}
-                    dimmed={owned === 0}
+                    locked={owned === 0}
+                    reducedMotion={reducedMotion}
                     onClick={() => setInspectCard(card)}
                   />
                 </div>
@@ -388,8 +417,8 @@ export const CollectionAndDecksView: React.FC<CollectionAndDecksViewProps> = ({
           <main className="p-5 overflow-y-auto">
             <p className="text-[11px] text-[#9C9588] mb-3">
               {isStarterSelected
-                ? 'Visualizando deck inicial (somente leitura). Clique em uma carta para inspecionar ou duplique o deck para personalizar.'
-                : 'Clique para adicionar ao deck · Clique com botão direito (ou duplo) para inspecionar detalhes.'}
+                ? 'Deck Pronto · Gratuito para jogar (somente leitura). Você pode duelar sem possuir todas as cartas individualmente; ao duplicar, o construtor exige as cartas da sua coleção.'
+                : 'Clique para adicionar ao deck (respeitando sua coleção) · Clique com botão direito (ou duplo) para inspecionar detalhes.'}
             </p>
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-3">
               {filteredCards.map((card) => {
@@ -410,7 +439,8 @@ export const CollectionAndDecksView: React.FC<CollectionAndDecksViewProps> = ({
                       customArtUrl={customArtMap[card.id]}
                       ownedCount={owned}
                       deckCount={inDeck}
-                      dimmed={!isStarterSelected && owned === 0}
+                      locked={owned === 0}
+                      reducedMotion={reducedMotion}
                       onClick={() =>
                         isStarterSelected
                           ? setInspectCard(card)
@@ -437,10 +467,10 @@ export const CollectionAndDecksView: React.FC<CollectionAndDecksViewProps> = ({
                   }}
                   className="flex-1 min-w-0 px-2.5 py-1.5 bg-[#171B22] border border-white/15 text-xs text-[#F4EFE4] cursor-pointer"
                 >
-                  <optgroup label="Decks Iniciais (prontos)">
+                  <optgroup label="Decks Prontos · Gratuitos para jogar">
                     {STARTER_DECKS.map((d) => (
                       <option key={d.id} value={d.id}>
-                        {d.name}
+                        {d.name} (Pronto)
                       </option>
                     ))}
                   </optgroup>
@@ -509,11 +539,29 @@ export const CollectionAndDecksView: React.FC<CollectionAndDecksViewProps> = ({
                 })}
               </div>
 
+              {isStarterSelected && (
+                <p className="text-[10.5px] text-[#81A7A0] leading-snug">
+                  Deck Pronto · Gratuito para jogar (não concede propriedade das cartas não possuídas).
+                </p>
+              )}
+
               {builderNotice && (
                 <p className="text-[11px] text-[#F2B45B] leading-snug">{builderNotice}</p>
               )}
               {!validation.valid && validation.errors.length > 0 && (
-                <p className="text-[11px] text-[#D99B8C] leading-snug">{validation.errors[0]}</p>
+                <div className="space-y-1.5">
+                  <p className="text-[11px] text-[#D99B8C] leading-snug">{validation.errors[0]}</p>
+                  {!isStarterSelected && validation.missingCards.length > 0 && (
+                    <button
+                      type="button"
+                      data-testid="strip-unowned-btn"
+                      onClick={handleStripUnownedCopies}
+                      className="w-full py-1.5 px-2.5 bg-[#2B1917] hover:bg-[#3A211E] border border-[#E06D58]/70 text-[11px] font-semibold text-[#F4D8D2] cursor-pointer"
+                    >
+                      Remover cópias não possuídas ({validation.missingCards.reduce((s, m) => s + (m.required - m.owned), 0)})
+                    </button>
+                  )}
+                </div>
               )}
             </div>
 
@@ -524,29 +572,54 @@ export const CollectionAndDecksView: React.FC<CollectionAndDecksViewProps> = ({
                   Nenhuma carta adicionada ainda.
                 </p>
               ) : (
-                uniqueDraftEntries.map(({ card, count }) => (
-                  <button
-                    key={card.id}
-                    type="button"
-                    onClick={() =>
-                      isStarterSelected
-                        ? setInspectCard(card)
-                        : handleRemoveCardFromDraft(card.id)
-                    }
-                    className="w-full px-3.5 py-2 flex items-center justify-between gap-2 text-left text-xs hover:bg-[#1A1F27] cursor-pointer"
-                    title={isStarterSelected ? 'Clique para inspecionar' : 'Clique para remover 1 cópia'}
-                  >
-                    <div className="flex items-center gap-2 min-w-0">
-                      <ArchetypeCrest archetype={card.archetype} size={13} className="shrink-0" />
-                      <span className="truncate text-[#ECE6D8]">{card.name}</span>
-                      {card.isHero && <HeroCrownIcon size={11} className="shrink-0" />}
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0 tabular-nums">
-                      <RaritySealIcon rarity={card.rarity} size={11} />
-                      <span className="font-bold text-[#F2B45B] w-5 text-right">×{count}</span>
-                    </div>
-                  </button>
-                ))
+                uniqueDraftEntries.map(({ card, count }) => {
+                  const owned = collection[card.id] ?? 0;
+                  const isMissing = !isStarterSelected && count > owned;
+                  return (
+                    <button
+                      key={card.id}
+                      type="button"
+                      onClick={() =>
+                        isStarterSelected
+                          ? setInspectCard(card)
+                          : handleRemoveCardFromDraft(card.id)
+                      }
+                      className={`w-full px-3.5 py-2 flex items-center justify-between gap-2 text-left text-xs cursor-pointer ${
+                        isMissing
+                          ? 'bg-[#2A1615]/70 hover:bg-[#381D1C]'
+                          : 'hover:bg-[#1A1F27]'
+                      }`}
+                      title={
+                        isStarterSelected
+                          ? 'Clique para inspecionar'
+                          : isMissing
+                          ? `Possui ${owned}/${count} na coleção — clique para remover 1 cópia`
+                          : 'Clique para remover 1 cópia'
+                      }
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <ArchetypeCrest archetype={card.archetype} size={13} className="shrink-0" />
+                        <div className="min-w-0">
+                          <span className={`block truncate ${isMissing ? 'text-[#F2C3BA]' : 'text-[#ECE6D8]'}`}>
+                            {card.name}
+                          </span>
+                          {isMissing && (
+                            <span className="block text-[9.5px] text-[#E06D58] tabular-nums">
+                              Possui {owned}/{count} · Faltando
+                            </span>
+                          )}
+                        </div>
+                        {card.isHero && <HeroCrownIcon size={11} className="shrink-0" />}
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0 tabular-nums">
+                        <RaritySealIcon rarity={card.rarity} size={11} />
+                        <span className={`font-bold w-5 text-right ${isMissing ? 'text-[#E06D58]' : 'text-[#F2B45B]'}`}>
+                          ×{count}
+                        </span>
+                      </div>
+                    </button>
+                  );
+                })
               )}
             </div>
 

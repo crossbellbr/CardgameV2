@@ -208,7 +208,7 @@ export const ArtStudioView: React.FC<ArtStudioViewProps> = ({
               key={card.id}
               className="grid grid-cols-[142px_1fr] gap-4 p-4 bg-[#13161C] border border-white/10"
             >
-              <div className="w-[142px] h-[206px] shrink-0">
+              <div className="w-[142px] aspect-[5/7.1] shrink-0">
                 <GameCard
                   card={card}
                   size="grid"

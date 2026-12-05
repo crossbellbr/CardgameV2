@@ -510,7 +510,7 @@ export const VisualFxLab: React.FC<VisualFxLabProps> = ({
               <span className="text-[10px] uppercase tracking-wider text-[#8C8578]">Zona Auxiliar</span>
               <div
                 ref={auxRef}
-                className="w-28 h-40 border border-dashed border-white/20 bg-[#14171D]/70 rounded-[5px] flex items-center justify-center text-[10px] text-[#7D766A]"
+                className="w-28 aspect-[5/7.1] border border-dashed border-white/20 bg-[#14171D]/70 rounded-[5px] flex items-center justify-center text-[10px] text-[#7D766A]"
               >
                 Col. 1
               </div>
@@ -518,7 +518,7 @@ export const VisualFxLab: React.FC<VisualFxLabProps> = ({
 
             <div className="flex flex-col items-center gap-2">
               <span className="text-[10px] uppercase tracking-wider text-[#F2B45B]">Zona Alvo</span>
-              <div ref={targetRef} className="w-32 h-44">
+              <div ref={targetRef} className="w-32 aspect-[5/7.1]">
                 <GameCard
                   card={previewCard}
                   size="board"

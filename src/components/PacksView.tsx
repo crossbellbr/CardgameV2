@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { ArrowLeft, PackageOpen } from 'lucide-react';
-import { ARCHETYPE_META, CardDefinition, getCard, RARITY_META } from '../data/cards';
+import { CardDefinition, getCard, RARITY_META } from '../data/cards';
 import { PACK_SPECS, PackOpenResult, PackSpec, PackType } from '../engine/economy';
 import { PackTransactionLog } from '../utils/storage';
 import { GameCard } from './GameCard';
@@ -17,6 +17,14 @@ interface PacksViewProps {
   onBack: () => void;
 }
 
+const PACK_ACTIVE_TEXT: Record<PackType, string> = {
+  general: '#F2D399',
+  independent: '#E6DFD1',
+  ferruneos: '#F2B45B',
+  vigilia: '#F09075',
+  orun: '#9AC9C0',
+};
+
 export const PacksView: React.FC<PacksViewProps> = ({
   points,
   collection,
@@ -30,27 +38,33 @@ export const PacksView: React.FC<PacksViewProps> = ({
   const [lastResult, setLastResult] = useState<PackOpenResult | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [inspectCard, setInspectCard] = useState<CardDefinition | null>(null);
+  const openingRef = useRef(false);
 
   const canAfford = points >= selectedPack.price;
 
   const handleOpenPack = () => {
-    if (isOpening) return;
+    if (openingRef.current || isOpening) return;
     if (!canAfford) {
       setErrorMsg(`Pontos insuficientes. Faltam ${selectedPack.price - points} Pontos.`);
       return;
     }
+    openingRef.current = true;
     setErrorMsg(null);
     setIsOpening(true);
     const res = onPurchasePack(selectedPack.type);
     if (!res) {
       setErrorMsg('Não foi possível concluir a abertura do pacote.');
+      openingRef.current = false;
       setIsOpening(false);
       return;
     }
     soundFx.play('pack');
     setLastResult(res);
     // Brief lock guard against accidental rapid double-click
-    window.setTimeout(() => setIsOpening(false), 380);
+    window.setTimeout(() => {
+      openingRef.current = false;
+      setIsOpening(false);
+    }, 380);
   };
 
   return (
@@ -88,7 +102,7 @@ export const PacksView: React.FC<PacksViewProps> = ({
         <section className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-3">
           {PACK_SPECS.map((spec) => {
             const active = selectedPack.type === spec.type;
-            const accent = spec.archetype ? ARCHETYPE_META[spec.archetype].primary : '#D6C9A7';
+            const accent = PACK_ACTIVE_TEXT[spec.type];
             const affordable = points >= spec.price;
             return (
               <button
@@ -109,7 +123,10 @@ export const PacksView: React.FC<PacksViewProps> = ({
                     <ArchetypeCrest archetype={spec.archetype ?? 'independent'} size={20} />
                     <span className="text-[11px] uppercase tracking-wider text-[#9C9588]">4 cartas</span>
                   </div>
-                  <h2 className="font-display text-sm font-bold text-[#F4EFE4]" style={active ? { color: accent } : undefined}>
+                  <h2
+                    className="font-display text-sm font-bold text-[#F4EFE4] leading-snug"
+                    style={active ? { color: accent } : undefined}
+                  >
                     {spec.name}
                   </h2>
                   <p className="text-[11px] text-[#ABA395] leading-snug">{spec.composition}</p>
@@ -250,7 +267,7 @@ export const PacksView: React.FC<PacksViewProps> = ({
                 const card = getCard(item.cardId);
                 return (
                   <div key={`${lastResult.transactionId}-${idx}`} className="space-y-2 anim-pack-reveal">
-                    <div className="aspect-[5/7] w-full max-w-[230px] mx-auto">
+                    <div className="aspect-[5/7.1] w-full max-w-[230px] mx-auto">
                       <GameCard
                         card={card}
                         size="grid"

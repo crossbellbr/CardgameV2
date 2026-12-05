@@ -112,7 +112,13 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
   onExitToMenu,
 }) => {
   const [game, setGame] = useState<GameState>(initialState);
+  const gameRef = useRef<GameState>(game);
+  gameRef.current = game;
   const [selectedHandId, setSelectedHandId] = useState<string | null>(null);
+  const [hoveredHandId, setHoveredHandId] = useState<string | null>(null);
+  const [hoveredHandX, setHoveredHandX] = useState<number>(320);
+  const [zoneAnimMap, setZoneAnimMap] = useState<Record<string, string>>({});
+  const zoneAnimTimersRef = useRef<Record<string, number>>({});
   const [mode, setMode] = useState<InteractionMode>({ kind: 'idle' });
   const [inspected, setInspected] = useState<{
     card: CardDefinition;
@@ -231,6 +237,43 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
         secondary,
       });
 
+      // Trigger physical card lunge / recoil CSS animations on active zones
+      if (!reducedMotion) {
+        const triggerZoneAnim = (zoneKey: string, cls: string, durationMs: number) => {
+          const prevTimer = zoneAnimTimersRef.current[zoneKey];
+          if (prevTimer) window.clearTimeout(prevTimer);
+          setZoneAnimMap((prev) => ({ ...prev, [zoneKey]: cls }));
+          zoneAnimTimersRef.current[zoneKey] = window.setTimeout(() => {
+            setZoneAnimMap((prev) => {
+              if (!prev[zoneKey]) return prev;
+              const next = { ...prev };
+              delete next[zoneKey];
+              return next;
+            });
+          }, animationSpeed === 'fast' ? Math.round(durationMs * 0.7) : durationMs);
+        };
+
+        if (
+          ev.eventType === 'attack-declared' &&
+          ev.source?.zone === 'monster' &&
+          ev.source.col !== undefined
+        ) {
+          const key = `${ev.source.player}-monster-${ev.source.col}`;
+          triggerZoneAnim(
+            key,
+            ev.source.player === 'player' ? 'anim-lunge-up' : 'anim-lunge-down',
+            400
+          );
+        } else if (
+          ev.eventType === 'impact' &&
+          ev.target?.zone === 'monster' &&
+          ev.target.col !== undefined
+        ) {
+          const key = `${ev.target.player}-monster-${ev.target.col}`;
+          triggerZoneAnim(key, 'anim-impact', 240);
+        }
+      }
+
       // Audio cues
       switch (ev.eventType) {
         case 'hero-summoned':
@@ -265,29 +308,30 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
           break;
       }
     }
-  }, [game.visualEvents, resolveZonePoint]);
+  }, [game.visualEvents, resolveZonePoint, reducedMotion, animationSpeed]);
 
-  // Execute action helper
+  // Cleanup any pending zone animation timers on unmount
+  useEffect(() => {
+    const timers = zoneAnimTimersRef.current;
+    return () => {
+      Object.values(timers).forEach((t) => window.clearTimeout(t));
+    };
+  }, []);
+
+  // StrictMode-safe action dispatcher (computes next state outside setGame updater)
   const runAction = useCallback(
     (action: GameAction): boolean => {
-      let ok = false;
-      let errMsg: string | undefined;
-      setGame((prev) => {
-        const res = dispatchAction(prev, action);
-        if (res.error) {
-          errMsg = res.error;
-          return prev;
-        }
-        ok = true;
-        return res.state;
-      });
-      if (errMsg) {
-        showNotice(errMsg);
-      } else {
-        setMode({ kind: 'idle' });
-        setSelectedHandId(null);
+      const res = dispatchAction(gameRef.current, action);
+      if (res.error) {
+        showNotice(res.error);
+        return false;
       }
-      return ok;
+      gameRef.current = res.state;
+      setGame(res.state);
+      setMode({ kind: 'idle' });
+      setSelectedHandId(null);
+      setHoveredHandId(null);
+      return true;
     },
     [showNotice]
   );
@@ -716,39 +760,62 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
             setModalInspectCard({ card, monster, combatAtk });
           }
         }}
-        className={`relative flex flex-col items-center justify-center rounded-[5px] border transition-colors min-h-0 h-full overflow-hidden ${
+        className={`relative flex items-center justify-center rounded-[5px] border transition-colors min-h-0 h-full overflow-visible ${
           legal
             ? 'border-[#F2B45B] bg-[#2D2316]/85 ring-2 ring-[#F2B45B]/80 cursor-pointer'
             : isActiveCombatCol
             ? 'border-[#E58A43]/65 bg-[#1B1716]/82'
             : locked
             ? 'border-[#81A7A0]/45 bg-[#12191E]/85'
-            : 'border-white/14 bg-[#12151B]/78 hover:border-white/28'
+            : 'border-white/14 bg-[#12151B]/72 hover:border-white/28'
         }`}
       >
         {monster && card ? (
-          <div className="relative w-full h-full flex flex-col p-0.5 min-h-0">
-            <div className="flex-1 min-h-0 w-full">
-              <GameCard
-                card={card}
-                size="board"
-                customArtUrl={customArtMap[card.id]}
-                currentAtk={currentAtk}
-                combatAtkDelta={
-                  currentAtk !== null && combatAtk !== null ? combatAtk - currentAtk : 0
-                }
-                isReady={monster.isReady}
-                isPreparing={!monster.isReady}
-                isProtectedMove={protectedMove}
-                isSuspendedMod={monster.suspendPositiveNextCombat}
-                hasAttacked={monster.hasAttackedThisTurn}
-                animClass="anim-summon"
-              />
+          <div className="relative w-full h-full flex items-center justify-center gap-1 p-0.5 min-h-0">
+            {/* Canonical 5:7.1 centered card frame decoupled from landscape zone box */}
+            <div
+              className={`relative h-full aspect-[5/7.1] min-w-0 max-w-full shrink-0 ${
+                zoneAnimMap[`${side}-monster-${col}`] ?? 'anim-summon'
+              }`}
+            >
+              <div className="absolute inset-0">
+                <GameCard
+                  card={card}
+                  size="board"
+                  customArtUrl={customArtMap[card.id]}
+                  currentAtk={currentAtk}
+                  combatAtkDelta={
+                    currentAtk !== null && combatAtk !== null ? combatAtk - currentAtk : 0
+                  }
+                  isReady={monster.isReady}
+                  isPreparing={!monster.isReady}
+                  isProtectedMove={protectedMove}
+                  isSuspendedMod={monster.suspendPositiveNextCombat}
+                  hasAttacked={monster.hasAttackedThisTurn}
+                  reducedMotion={reducedMotion}
+                />
+              </div>
+
+              {/* Raposa Astuta (#46) inline swap trigger */}
+              {isFoxReady && mode.kind === 'idle' && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setMode({ kind: 'fox_swap_pick', fromCol: col });
+                  }}
+                  aria-label="Usar habilidade da Raposa Astuta: Trocar Posição"
+                  className="absolute top-1 right-1 z-20 p-1 bg-[#1A2429]/95 border border-[#81A7A0] text-[#81A7A0] hover:text-[#F4EFE4] cursor-pointer"
+                  title="Usar habilidade: Trocar Posição com aliado adjacente"
+                >
+                  <ArrowLeftRight size={10} />
+                </button>
+              )}
             </div>
 
-            {/* Visible stacked attached equipment strips (Doc Complementar §5) */}
+            {/* Attached equipment tucked alongside the 5:7.1 card without clipping name/ATK or stretching ratio */}
             {monster.attachedEquipment.length > 0 && (
-              <div className="shrink-0 flex flex-col gap-0.5 mt-0.5">
+              <div className="flex flex-col gap-0.5 min-w-0 max-w-[44%] self-end pb-0.5">
                 {monster.attachedEquipment.map((eq) => {
                   const eqCard = getCard(eq.cardId);
                   return (
@@ -763,29 +830,14 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
                           setInspected({ card: eqCard });
                         }
                       }}
-                      className="w-full px-1.5 py-0.5 bg-[#2A1E14] border border-[#F2B45B]/65 text-[8.5px] font-medium text-[#FCE0A8] truncate text-left cursor-pointer hover:bg-[#3A281A]"
+                      className="px-1 py-0.5 bg-[#2A1E14]/95 border border-[#F2B45B]/70 text-[7.5px] leading-tight font-medium text-[#FCE0A8] truncate text-left cursor-pointer hover:bg-[#3A281A]"
                       title={`Equipamento anexado: ${eqCard.name}`}
                     >
-                      Equip: {eqCard.name}
+                      {eqCard.name}
                     </button>
                   );
                 })}
               </div>
-            )}
-
-            {/* Raposa Astuta (#46) inline swap trigger */}
-            {isFoxReady && mode.kind === 'idle' && (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setMode({ kind: 'fox_swap_pick', fromCol: col });
-                }}
-                className="absolute top-1 right-1 z-20 p-1 bg-[#1A2429]/95 border border-[#81A7A0] text-[#81A7A0] hover:text-[#F4EFE4] cursor-pointer"
-                title="Usar habilidade: Trocar Posição com aliado adjacente"
-              >
-                <ArrowLeftRight size={10} />
-              </button>
             )}
           </div>
         ) : (
@@ -818,24 +870,29 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
         onDoubleClick={() => {
           if (card) setModalInspectCard({ card });
         }}
-        className={`relative flex flex-col items-center justify-center rounded-[5px] border transition-colors min-h-0 h-full overflow-hidden ${
+        className={`relative flex items-center justify-center rounded-[5px] border transition-colors min-h-0 h-full overflow-hidden ${
           legal
             ? 'border-[#81A7A0] bg-[#18292D]/85 ring-2 ring-[#81A7A0]/80 cursor-pointer'
             : locked
             ? 'border-[#81A7A0]/45 bg-[#12191E]/85'
-            : 'border-white/14 bg-[#101319]/78 hover:border-white/28'
+            : 'border-white/14 bg-[#101319]/72 hover:border-white/28'
         }`}
       >
         {sp && card ? (
-          <div className="w-full h-full p-0.5">
-            <GameCard
-              card={card}
-              size="board"
-              customArtUrl={customArtMap[card.id]}
-              counters={card.id === 22 ? sp.counters : undefined}
-              maxCounters={card.id === 22 ? 3 : undefined}
-              animClass="anim-summon"
-            />
+          <div className="w-full h-full flex items-center justify-center p-0.5 min-h-0">
+            {/* Canonical 5:7.1 centered permanent spell card inside equal-height zone */}
+            <div className="relative h-full aspect-[5/7.1] min-w-0 max-w-full shrink-0 anim-summon">
+              <div className="absolute inset-0">
+                <GameCard
+                  card={card}
+                  size="board"
+                  customArtUrl={customArtMap[card.id]}
+                  counters={card.id === 22 ? sp.counters : undefined}
+                  maxCounters={card.id === 22 ? 3 : undefined}
+                  reducedMotion={reducedMotion}
+                />
+              </div>
+            </div>
           </div>
         ) : (
           <div className="pointer-events-none flex flex-col items-center justify-center text-center px-1 gap-0.5">
@@ -873,7 +930,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
       />
 
       {/* TOP OPPONENT HUD STRIP */}
-      <header className="relative z-20 h-12 shrink-0 px-4 flex items-center justify-between gap-3 bg-[#0E1015]/92 border-b border-white/12">
+      <header className="relative z-20 h-11 shrink-0 px-4 flex items-center justify-between gap-3 bg-[#0E1015]/92 border-b border-white/12">
         <div className="flex items-center gap-4 min-w-0">
           {/* AI PV */}
           <div
@@ -993,7 +1050,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
         <main className="flex-1 min-w-0 flex flex-col justify-center px-3 py-1.5 relative">
           {/* Targeting instruction banner or invalid action toast */}
           {(modePromptText || toast) && (
-            <div className="absolute top-1.5 left-1/2 -translate-x-1/2 z-30 flex items-center gap-3 px-3.5 py-1 bg-[#14171E]/95 border border-[#F2B45B]/75 text-xs text-[#F4EFE4] shadow-lg max-w-[92%]">
+            <div className="absolute top-1 left-1/2 -translate-x-1/2 z-30 flex items-center gap-3 px-4 py-1 bg-[#12151C]/96 border border-[#F2B45B]/80 text-xs text-[#F4EFE4] shadow-lg max-w-[96%] whitespace-nowrap">
               <span className="truncate">{toast ?? modePromptText}</span>
               {mode.kind !== 'idle' && (
                 <button
@@ -1008,7 +1065,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
           )}
 
           {/* 16-zone grid: Opponent Spell -> Opponent Monster -> Seam (Col 1..4) -> Player Monster -> Player Spell */}
-          <div className="w-full max-w-[820px] xl:max-w-[960px] h-full mx-auto grid grid-rows-[minmax(0,1fr)_minmax(0,1fr)_28px_minmax(0,1fr)_minmax(0,1fr)] gap-1.5">
+          <div className="w-full max-w-[820px] xl:max-w-[980px] h-full mx-auto grid grid-rows-[minmax(0,1fr)_minmax(0,1fr)_26px_minmax(0,1fr)_minmax(0,1fr)] gap-1">
             {/* Row 1: Opponent Spell Zones */}
             <div className="grid grid-cols-4 gap-2 min-h-0">
               {COLUMNS.map((col) => renderSpellZone('ai', col))}
@@ -1188,8 +1245,37 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
         )}
       </div>
 
+      {/* Floating enlarged preview card for hovered hand card (pointer-events-none, stays inside viewport) */}
+      {hoveredHandId &&
+        !modalInspectCard &&
+        !showPause &&
+        !showRules &&
+        !game.pending &&
+        (() => {
+          const hInst = player.hand.find((c) => c.instanceId === hoveredHandId);
+          if (!hInst) return null;
+          const hCard = getCard(hInst.cardId);
+          const vw = typeof window !== 'undefined' ? window.innerWidth : 1280;
+          const halfW = 112;
+          const clampedX = Math.max(halfW + 12, Math.min(vw - halfW - 12, hoveredHandX));
+          return (
+            <div
+              data-testid="hand-hover-preview"
+              style={{ left: `${clampedX}px` }}
+              className="pointer-events-none fixed bottom-[158px] xl:bottom-[174px] -translate-x-1/2 z-40 w-[212px] aspect-[5/7.1] drop-shadow-[0_18px_36px_rgba(0,0,0,0.88)]"
+            >
+              <GameCard
+                card={hCard}
+                size="inspect"
+                customArtUrl={customArtMap[hCard.id]}
+                reducedMotion={true}
+              />
+            </div>
+          );
+        })()}
+
       {/* BOTTOM PLAYER DOCK: PV / Deck / Discard + Scrollable Hand + Tactical Actions */}
-      <footer className="relative z-20 h-[156px] xl:h-[172px] shrink-0 px-3 py-1.5 flex items-center gap-3 bg-[#0E1015]/95 border-t border-white/14">
+      <footer className="relative z-20 h-[148px] xl:h-[164px] shrink-0 px-3 py-1.5 flex items-center gap-3 bg-[#0E1015]/95 border-t border-white/14">
         {/* Player status stack */}
         <div className="w-[126px] xl:w-[144px] shrink-0 h-full flex flex-col justify-between py-1">
           <div
@@ -1249,7 +1335,11 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
             zoneRefs.current['player-hand'] = el;
           }}
           data-testid="player-hand"
-          className="flex-1 min-w-0 h-full flex items-center gap-2 overflow-x-auto px-2 py-1 border-x border-white/10"
+          className={`flex-1 min-w-0 h-full flex items-center overflow-x-auto px-2 py-1 border-x border-white/10 ${
+            player.hand.length >= 7
+              ? '-space-x-2 xl:space-x-0 xl:gap-1.5 2xl:gap-2'
+              : 'gap-1.5 xl:gap-2'
+          }`}
         >
           {player.hand.length === 0 ? (
             <p className="mx-auto text-xs text-[#7D766A]">Mão vazia</p>
@@ -1275,15 +1365,25 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
               return (
                 <div
                   key={inst.instanceId}
-                  className="w-[106px] xl:w-[118px] h-[138px] xl:h-[152px] shrink-0"
+                  onMouseEnter={(e) => {
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    setHoveredHandX(rect.left + rect.width * 0.5);
+                    setHoveredHandId(inst.instanceId);
+                  }}
+                  onMouseLeave={() => {
+                    setHoveredHandId((cur) => (cur === inst.instanceId ? null : cur));
+                  }}
+                  className="relative w-[89px] h-[126px] xl:w-[101px] xl:h-[144px] shrink-0 hover:z-30 focus-within:z-30"
                 >
-                  <GameCard
+                  <div className="absolute inset-0">
+                    <GameCard
                     card={card}
                     size="hand"
                     customArtUrl={customArtMap[card.id]}
                     selected={isSelected || isRecyclable}
                     playable={mode.kind === 'recycle_pick' ? isRecyclable : isPlayable}
                     dimmed={mode.kind === 'recycle_pick' && !isRecyclable}
+                    reducedMotion={reducedMotion}
                     onClick={() => {
                       setInspected({ card });
                       if (mode.kind === 'recycle_pick') {
@@ -1311,6 +1411,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
                       else setModalInspectCard({ card });
                     }}
                   />
+                  </div>
                 </div>
               );
             })
@@ -1332,18 +1433,29 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
             </span>
           </div>
 
-          {/* Selected card explicit Play button (prevents accidental clicks!) */}
+          {/* Selected card explicit Play + Inspect buttons (prevents accidental clicks on touch/keyboard) */}
           {selectedHandInst && selectedHandCard && isPlayerActionPhase && selectedHandCard.category !== 'response' ? (
-            <button
-              type="button"
-              data-testid="play-selected-card"
-              onClick={() => beginPlayHandCard(selectedHandInst)}
-              className="w-full py-1.5 px-2 bg-[#B36634] hover:bg-[#C6743E] border border-[#F2B45B]/80 text-[#0D0E11] font-bold text-[11px] truncate cursor-pointer"
-            >
-              {selectedHandCard.category === 'monster'
-                ? `Invocar ${selectedHandCard.name}`
-                : `Ativar ${selectedHandCard.name}`}
-            </button>
+            <div className="flex items-stretch gap-1">
+              <button
+                type="button"
+                data-testid="play-selected-card"
+                onClick={() => beginPlayHandCard(selectedHandInst)}
+                className="flex-1 min-w-0 py-1.5 px-2 bg-[#B36634] hover:bg-[#C6743E] border border-[#F2B45B]/80 text-[#0D0E11] font-bold text-[11px] truncate cursor-pointer"
+              >
+                {selectedHandCard.category === 'monster'
+                  ? `Invocar ${selectedHandCard.name}`
+                  : `Ativar ${selectedHandCard.name}`}
+              </button>
+              <button
+                type="button"
+                onClick={() => setModalInspectCard({ card: selectedHandCard })}
+                aria-label={`Inspecionar ${selectedHandCard.name}`}
+                title="Ampliar carta sem jogar"
+                className="px-2 py-1.5 bg-[#171B22] hover:bg-[#242B36] border border-white/20 text-[#ECE6D8] text-[10px] font-medium shrink-0 cursor-pointer"
+              >
+                Ver
+              </button>
+            </div>
           ) : (
             <div className="grid grid-cols-3 gap-1">
               <button

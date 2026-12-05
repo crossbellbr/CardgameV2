@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { BookOpen, History, Layers, Package, Palette, Settings, Sparkles, Swords } from 'lucide-react';
+import { BookOpen, History, Layers, Package, Settings, Swords } from 'lucide-react';
 import { DeckDefinition } from '../data/cards';
 import { GENERATED_ASSETS } from '../data/assets';
 import { HollowStarEmblem, PointsCoinIcon } from './GameIcons';
@@ -15,13 +15,13 @@ interface TitleScreenProps {
   onStartDuel: () => void;
   onOpenCollection: () => void;
   onOpenPacks: () => void;
-  onOpenArtStudio: () => void;
   onOpenTutorial: () => void;
   onOpenHistory: () => void;
   onOpenSettings: () => void;
-  onOpenFxLab: () => void;
   recoveredNotice?: boolean;
   onDismissRecoveredNotice?: () => void;
+  deckErrorNotice?: string | null;
+  onDismissDeckError?: () => void;
 }
 
 export const TitleScreen: React.FC<TitleScreenProps> = ({
@@ -35,13 +35,13 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
   onStartDuel,
   onOpenCollection,
   onOpenPacks,
-  onOpenArtStudio,
   onOpenTutorial,
   onOpenHistory,
   onOpenSettings,
-  onOpenFxLab,
   recoveredNotice,
   onDismissRecoveredNotice,
+  deckErrorNotice,
+  onDismissDeckError,
 }) => {
   const [bgFailed, setBgFailed] = useState(false);
 
@@ -173,6 +173,24 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
           </label>
         </div>
 
+        {deckErrorNotice && (
+          <div
+            role="alert"
+            className="max-w-xl flex items-center justify-between gap-3 px-3.5 py-2 bg-[#2B1615]/92 border border-[#E06D58]/70 text-xs text-[#F4E6E2]"
+          >
+            <span>{deckErrorNotice}</span>
+            {onDismissDeckError && (
+              <button
+                type="button"
+                onClick={onDismissDeckError}
+                className="underline shrink-0 text-[#F2B45B] cursor-pointer"
+              >
+                Fechar
+              </button>
+            )}
+          </div>
+        )}
+
         {/* 3 primary buttons */}
         <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-3 pt-1">
           <button
@@ -213,14 +231,6 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
         <nav aria-label="Utilitários" className="flex flex-wrap items-center gap-5">
           <button
             type="button"
-            onClick={onOpenArtStudio}
-            className="inline-flex items-center gap-1.5 hover:text-[#F2B45B] transition-colors cursor-pointer"
-          >
-            <Palette size={14} />
-            <span>Ateliê de Arte</span>
-          </button>
-          <button
-            type="button"
             onClick={onOpenTutorial}
             className="inline-flex items-center gap-1.5 hover:text-[#F4EFE4] transition-colors cursor-pointer"
           >
@@ -242,15 +252,6 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
           >
             <Settings size={14} />
             <span>Configurações</span>
-          </button>
-          <button
-            type="button"
-            onClick={onOpenFxLab}
-            className="inline-flex items-center gap-1 text-[#8E877A] hover:text-[#D6C9A7] transition-colors cursor-pointer"
-            title="Laboratório interno de efeitos visuais"
-          >
-            <Sparkles size={12} />
-            <span>FX Lab</span>
           </button>
         </nav>
 

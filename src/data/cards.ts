@@ -1732,8 +1732,13 @@ export const CARD_MAP: Record<number, CardDefinition> = Object.fromEntries(
   CARDS.map((c) => [c.id, c])
 );
 
+export function findCard(cardId: number): CardDefinition | undefined {
+  if (!Number.isInteger(cardId)) return undefined;
+  return CARD_MAP[cardId];
+}
+
 export function getCard(cardId: number): CardDefinition {
-  const card = CARD_MAP[cardId];
+  const card = findCard(cardId);
   if (!card) {
     throw new Error(`Carta desconhecida: ${cardId}`);
   }
@@ -1868,21 +1873,31 @@ export const STARTER_DECKS: DeckDefinition[] = [
   },
 ];
 
-/** Builds initial player collection covering all 4 starter decks (respecting collection caps). */
-export function buildInitialCollection(): Record<number, number> {
+export function isStarterDeckId(deckId: string): boolean {
+  return STARTER_DECKS.some((d) => d.id === deckId);
+}
+
+/**
+ * Builds the owned collection granted by choosing a single starter deck (18 unique cards / 30 copies,
+ * strictly respecting 1 Hero / 2 non-Hero collection caps).
+ */
+export function buildStarterCollection(starterDeckId: string): Record<number, number> {
+  const deck = STARTER_DECKS.find((d) => d.id === starterDeckId) ?? STARTER_DECKS[0];
   const collection: Record<number, number> = {};
-  for (const deck of STARTER_DECKS) {
-    const counts: Record<number, number> = {};
-    for (const id of deck.cards) {
-      counts[id] = (counts[id] ?? 0) + 1;
-    }
-    for (const [idStr, cnt] of Object.entries(counts)) {
-      const id = Number(idStr);
-      const maxCap = getCard(id).isHero ? 1 : 2;
-      collection[id] = Math.min(maxCap, Math.max(collection[id] ?? 0, cnt));
-    }
+  for (const id of deck.cards) {
+    const card = findCard(id);
+    if (!card) continue;
+    const maxCap = card.isHero ? 1 : 2;
+    collection[id] = Math.min(maxCap, (collection[id] ?? 0) + 1);
   }
   return collection;
+}
+
+/** Builds initial player collection from the chosen starter deck (never merges all 4 decks). */
+export function buildInitialCollection(
+  starterDeckId: string = STARTER_DECKS[0].id
+): Record<number, number> {
+  return buildStarterCollection(starterDeckId);
 }
 
 export function getCardTypeLabel(card: CardDefinition): string {

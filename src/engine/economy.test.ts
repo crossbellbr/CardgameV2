@@ -4,8 +4,11 @@ import {
   ARCHETYPE_INDEPENDENT_PARCELS,
   ARCHETYPE_POOLS,
   buildInitialCollection,
+  buildStarterCollection,
   CARDS,
+  findCard,
   getCard,
+  isStarterDeckId,
   STARTER_DECKS,
 } from '../data/cards';
 import {
@@ -13,9 +16,12 @@ import {
   getMatchReward,
   openPackTransaction,
   PACK_PRICES,
+  PACK_SPECS,
   validateDeck,
+  validatePlayableDeck,
 } from './economy';
 import { CARD_ART_PROMPTS } from '../data/cardArtPrompts';
+import { BUILTIN_CARD_ART, BUILTIN_CARD_ART_COUNT } from '../data/assets';
 
 test('catalog integrity: 63 official cards, exact rarities, pools, parcels, and Hero ATK cap', () => {
   assert.equal(CARDS.length, 63);
@@ -23,8 +29,16 @@ test('catalog integrity: 63 official cards, exact rarities, pools, parcels, and 
   assert.equal(ids.size, 63);
   for (let i = 1; i <= 63; i++) {
     assert.ok(ids.has(i), `Missing card ID ${i}`);
+    assert.ok(findCard(i)?.id === i);
     assert.ok(CARD_ART_PROMPTS[i]?.prompt.length > 50, `Missing art prompt for card ${i}`);
   }
+  assert.equal(findCard(0), undefined);
+  assert.equal(findCard(64), undefined);
+  assert.equal(findCard(-5), undefined);
+
+  // Built-in painted artwork registry matches count (3 heroes + 6 newly generated cards = 9)
+  assert.equal(BUILTIN_CARD_ART_COUNT, Object.keys(BUILTIN_CARD_ART).length);
+  assert.equal(BUILTIN_CARD_ART_COUNT, 9);
 
   // Exact Doc Complementar §12.1 rarity counts
   const rarityCounts: Record<string, number> = {};
@@ -56,7 +70,10 @@ test('catalog integrity: 63 official cards, exact rarities, pools, parcels, and 
 
   // Only the 3 Heroes have base ATK >= 7 (GDD §9.5)
   const heroes = CARDS.filter((c) => c.isHero);
-  assert.deepEqual(heroes.map((h) => h.id).sort((a, b) => a - b), [1, 14, 25]);
+  assert.deepEqual(
+    heroes.map((h) => h.id).sort((a, b) => a - b),
+    [1, 14, 25]
+  );
   for (const c of CARDS) {
     if (!c.isHero && c.baseAtk !== null) {
       assert.ok(c.baseAtk <= 6, `Non-hero ${c.name} has baseAtk ${c.baseAtk} > 6`);
@@ -67,48 +84,119 @@ test('catalog integrity: 63 official cards, exact rarities, pools, parcels, and 
   }
 });
 
-test('starter decks and deck validation rules', () => {
-  const initialCollection = buildInitialCollection();
+test('starter collection grants ONLY the chosen starter deck (18 unique / 30 copies, never 62/63)', () => {
   assert.equal(STARTER_DECKS.length, 4);
-  for (const deck of STARTER_DECKS) {
-    const res = validateDeck(deck.cards, initialCollection);
-    assert.equal(res.valid, true, `Starter deck ${deck.name} invalid: ${res.errors.join('; ')}`);
-    assert.equal(res.totalCards, 30);
-    assert.ok(res.heroCount <= 1);
+
+  for (const starter of STARTER_DECKS) {
+    assert.equal(isStarterDeckId(starter.id), true);
+    const col = buildStarterCollection(starter.id);
+    const uniqueCount = Object.keys(col).length;
+    const totalCopies = Object.values(col).reduce((acc, n) => acc + n, 0);
+    assert.equal(uniqueCount, 18, `${starter.id} should grant exactly 18 unique cards`);
+    assert.equal(totalCopies, 30, `${starter.id} should grant exactly 30 total copies`);
+
+    // Respects copy limits (1 Hero / 2 non-Hero)
+    for (const [idStr, cnt] of Object.entries(col)) {
+      const card = getCard(Number(idStr));
+      assert.ok(cnt >= 1 && cnt <= (card.isHero ? 1 : 2));
+    }
+
+    // Own starter passes strict collection validation
+    const ownCheck = validateDeck(starter.cards, col);
+    assert.equal(ownCheck.valid, true, `${starter.name} failed against its own collection`);
+    assert.equal(ownCheck.missingCards.length, 0);
+
+    // Other starters are FREE ready-to-play via validatePlayableDeck even with missing owned cards
+    for (const other of STARTER_DECKS) {
+      if (other.id === starter.id) continue;
+      const strictOther = validateDeck(other.cards, col);
+      assert.equal(
+        strictOther.valid,
+        false,
+        `${other.name} should NOT be fully owned when only ${starter.name} was chosen`
+      );
+      assert.ok(strictOther.missingCards.length > 0);
+
+      // Ready-to-play official starter bypasses ownership
+      assert.equal(validatePlayableDeck(other, col).valid, true);
+
+      // Duplicated custom deck from that starter STRICTLY requires ownership
+      const clonedCustom = {
+        ...other,
+        id: `custom-copy-${other.id}`,
+        name: `${other.name} (Cópia)`,
+        isStarter: false,
+      };
+      const customCheck = validatePlayableDeck(clonedCustom, col);
+      assert.equal(customCheck.valid, false);
+      assert.ok(customCheck.missingCards.length > 0);
+    }
   }
 
+  // Default buildInitialCollection() matches first starter ONLY (not merged 62/63)
+  const defaultCol = buildInitialCollection();
+  assert.equal(Object.keys(defaultCol).length, 18);
+  assert.equal(isStarterDeckId('custom-123'), false);
+});
+
+test('validateDeck enforces GDD rules and NEVER throws on malformed/invalid card IDs', () => {
   // Reject 2 Heroes
   const twoHeroes = [...STARTER_DECKS[0].cards];
-  twoHeroes[twoHeroes.length - 1] = 14; // Add Arauto alongside Colosso
+  twoHeroes[twoHeroes.length - 1] = 14;
   const resTwo = validateDeck(twoHeroes);
   assert.equal(resTwo.valid, false);
   assert.ok(resTwo.errors.some((e) => e.includes('Herói')));
 
   // Reject 3 copies of a non-hero
   const threeCopies = [...STARTER_DECKS[0].cards];
-  threeCopies[threeCopies.length - 1] = 2; // Already has 2x Mestre da Forja
+  threeCopies[threeCopies.length - 1] = 2;
   const resThree = validateDeck(threeCopies);
   assert.equal(resThree.valid, false);
   assert.ok(resThree.errors.some((e) => e.includes('máximo de 2')));
 
-  // Reject 29 cards
-  const shortDeck = STARTER_DECKS[0].cards.slice(0, 29);
-  assert.equal(validateDeck(shortDeck).valid, false);
+  // Reject 29 cards and 31 cards
+  assert.equal(validateDeck(STARTER_DECKS[0].cards.slice(0, 29)).valid, false);
+  assert.equal(validateDeck([...STARTER_DECKS[0].cards, 47]).valid, false);
+
+  // Never throw on out-of-range, negative, float, NaN, null, string IDs
+  const malformed: unknown[] = [0, 64, -1, 1.5, Number.NaN, null, undefined, 'abc', {}, ...STARTER_DECKS[0].cards.slice(0, 21)];
+  const resBad = validateDeck(malformed);
+  assert.equal(resBad.valid, false);
+  assert.ok(resBad.errors.some((e) => e.includes('inválido')));
+
+  // Non-array input handled safely
+  const resNonArray = validateDeck('not-an-array' as unknown as number[]);
+  assert.equal(resNonArray.valid, false);
+
+  // Spoofed isStarter flag with non-official ID must still check collection!
+  const spoofed = {
+    ...STARTER_DECKS[1],
+    id: 'spoofed-starter-id',
+    isStarter: true,
+  };
+  const spoofCheck = validatePlayableDeck(spoofed, buildStarterCollection(STARTER_DECKS[0].id));
+  assert.equal(spoofCheck.valid, false);
+  assert.ok(spoofCheck.missingCards.length > 0);
 });
 
-test('pack opening, Orun zero-common safe redistribution, duplicate conversion, and match rewards', () => {
+test('all 5 pack types, Orun zero-common redistribution, duplicate conversion, and match rewards', () => {
+  assert.equal(PACK_SPECS.length, 5);
   assert.equal(PACK_PRICES.general, 350);
   assert.equal(PACK_PRICES.independent, 600);
   assert.equal(PACK_PRICES.ferruneos, 700);
   assert.equal(PACK_PRICES.vigilia, 700);
   assert.equal(PACK_PRICES.orun, 700);
 
-  // Duplicate conversion table §14
+  // Duplicate conversion table §14 (Hero = 300 overrides non-Hero legendary = 150)
   assert.equal(getDuplicateConversionPoints(getCard(5)), 15); // common
   assert.equal(getDuplicateConversionPoints(getCard(3)), 25); // uncommon
   assert.equal(getDuplicateConversionPoints(getCard(2)), 50); // rare
   assert.equal(getDuplicateConversionPoints(getCard(22)), 90); // epic
   assert.equal(getDuplicateConversionPoints(getCard(1)), 300); // hero overrides legendary 150
+  assert.equal(
+    getDuplicateConversionPoints({ ...getCard(1), isHero: false, rarity: 'legendary' }),
+    150
+  );
 
   // Match rewards §13
   assert.equal(getMatchReward('win'), 100);
@@ -117,45 +205,72 @@ test('pack opening, Orun zero-common safe redistribution, duplicate conversion, 
   assert.equal(getMatchReward('forfeit'), 0);
 
   // Insufficient points throws
-  assert.throws(() => openPackTransaction('general', 100, {}));
+  assert.throws(() => openPackTransaction('general', 349, {}));
+  assert.throws(() => openPackTransaction('ferruneos', 699, {}));
 
-  // Open Despertos de Orun pack 25 times with deterministic RNG (never returns undefined despite 0 Orun commons)
+  // Verify all 5 pack types obey slot pools and exact points accounting
   let rngSeed = 42;
   const rng = () => {
     rngSeed = (rngSeed * 1664525 + 1013904223) % 4294967296;
     return rngSeed / 4294967296;
   };
-  let pts = 50000;
-  let col: Record<number, number> = {};
-  for (let i = 0; i < 25; i++) {
-    const res = openPackTransaction('orun', pts, col, rng, `tx-${i}`);
-    assert.equal(res.cards.length, 4);
-    for (let s = 0; s < 3; s++) {
-      assert.ok(ARCHETYPE_POOLS.orun.includes(res.cards[s].cardId));
+
+  for (const packType of ['general', 'independent', 'ferruneos', 'vigilia', 'orun'] as const) {
+    let pts = 30000;
+    let col: Record<number, number> = {};
+    for (let i = 0; i < 20; i++) {
+      const res = openPackTransaction(packType, pts, col, rng, `tx-${packType}-${i}`);
+      assert.equal(res.cards.length, 4);
+      assert.equal(res.pricePaid, PACK_PRICES[packType]);
+      assert.equal(res.nextPoints, pts - PACK_PRICES[packType] + res.totalConvertedPoints);
+
+      if (packType === 'independent') {
+        for (const c of res.cards) {
+          assert.equal(getCard(c.cardId).isHero, false);
+          assert.ok(ARCHETYPE_POOLS.independent.includes(c.cardId));
+        }
+      } else if (packType !== 'general') {
+        for (let s = 0; s < 3; s++) {
+          assert.ok(ARCHETYPE_POOLS[packType].includes(res.cards[s].cardId));
+        }
+        assert.ok(ARCHETYPE_INDEPENDENT_PARCELS[packType].includes(res.cards[3].cardId));
+      }
+
+      pts = res.nextPoints;
+      col = res.nextCollection;
     }
-    assert.ok(ARCHETYPE_INDEPENDENT_PARCELS.orun.includes(res.cards[3].cardId));
-    assert.equal(res.nextPoints, pts - 700 + res.totalConvertedPoints);
-    pts = res.nextPoints;
-    col = res.nextCollection;
-  }
-  // Verify collection never exceeds limit
-  for (const [idStr, cnt] of Object.entries(col)) {
-    const c = getCard(Number(idStr));
-    assert.ok(cnt <= (c.isHero ? 1 : 2));
+
+    for (const [idStr, cnt] of Object.entries(col)) {
+      const c = getCard(Number(idStr));
+      assert.ok(cnt <= (c.isHero ? 1 : 2));
+    }
   }
 });
 
-test('independent pack never pulls a Hero', () => {
-  let s = 999;
-  const rng = () => {
-    s = (s * 1664525 + 1013904223) % 4294967296;
-    return s / 4294967296;
-  };
-  for (let i = 0; i < 40; i++) {
-    const res = openPackTransaction('independent', 1000, {}, rng);
-    for (const c of res.cards) {
-      assert.equal(getCard(c.cardId).isHero, false);
-      assert.ok(ARCHETYPE_POOLS.independent.includes(c.cardId));
-    }
-  }
+test('intra-pack duplicate conversion resolves card-by-card when same card hits 3rd/4th copy inside 1 pack', () => {
+  // Constant rng = 0 always selects lowest-weight eligible rarity (common) and first candidate in pool
+  const zeroRng = () => 0;
+  const res = openPackTransaction('general', 1000, {}, zeroRng, 'tx-dup');
+  const firstId = res.cards[0].cardId;
+  const firstCard = getCard(firstId);
+  assert.equal(firstCard.rarity, 'common');
+  assert.equal(firstCard.isHero, false);
+
+  // Pull 1: new (owned 1), Pull 2: owned 2, Pull 3 & 4: converted (+15 each = +30 total)
+  assert.equal(res.cards[0].isNew, true);
+  assert.equal(res.cards[0].isDuplicate, false);
+  assert.equal(res.cards[0].newOwnedCount, 1);
+
+  assert.equal(res.cards[1].isNew, false);
+  assert.equal(res.cards[1].isDuplicate, false);
+  assert.equal(res.cards[1].newOwnedCount, 2);
+
+  assert.equal(res.cards[2].isDuplicate, true);
+  assert.equal(res.cards[2].convertedPoints, 15);
+  assert.equal(res.cards[3].isDuplicate, true);
+  assert.equal(res.cards[3].convertedPoints, 15);
+
+  assert.equal(res.totalConvertedPoints, 30);
+  assert.equal(res.nextPoints, 1000 - 350 + 30);
+  assert.equal(res.nextCollection[firstId], 2);
 });

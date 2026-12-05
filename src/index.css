@@ -105,8 +105,11 @@
   0% {
     transform: translateY(0) scale(1);
   }
-  42% {
-    transform: translateY(-16px) scale(1.03);
+  26% {
+    transform: translateY(3%) scale(0.99);
+  }
+  52% {
+    transform: translateY(-7%) scale(1.03);
   }
   100% {
     transform: translateY(0) scale(1);
@@ -117,8 +120,11 @@
   0% {
     transform: translateY(0) scale(1);
   }
-  42% {
-    transform: translateY(16px) scale(1.03);
+  26% {
+    transform: translateY(-3%) scale(0.99);
+  }
+  52% {
+    transform: translateY(7%) scale(1.03);
   }
   100% {
     transform: translateY(0) scale(1);
@@ -127,16 +133,19 @@
 
 @keyframes cardImpactRecoil {
   0% {
-    transform: translate(0, 0);
+    transform: translate(0, 0) scale(1);
   }
-  25% {
-    transform: translate(-4px, 3px);
+  18% {
+    transform: translate(-4px, 3px) scale(0.975);
   }
-  60% {
-    transform: translate(3px, -2px);
+  42% {
+    transform: translate(3px, -2px) scale(1.005);
+  }
+  70% {
+    transform: translate(-1.5px, 1px) scale(1);
   }
   100% {
-    transform: translate(0, 0);
+    transform: translate(0, 0) scale(1);
   }
 }
 
@@ -179,11 +188,13 @@
 }
 
 .anim-lunge-up {
-  animation: cardLungeUp 480ms cubic-bezier(0.16, 1, 0.3, 1);
+  animation: cardLungeUp 380ms cubic-bezier(0.22, 1, 0.36, 1);
+  z-index: 25;
 }
 
 .anim-lunge-down {
-  animation: cardLungeDown 480ms cubic-bezier(0.16, 1, 0.3, 1);
+  animation: cardLungeDown 380ms cubic-bezier(0.22, 1, 0.36, 1);
+  z-index: 25;
 }
 
 .anim-impact {
@@ -198,6 +209,163 @@
   animation: packRevealFlip 340ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
+/*
+ * Dark-fantasy physical specular material finishes (matte -> satin -> pearlescent -> brushed metal -> forged gold).
+ * Zero neon rainbow holographics. Driven directly by --mx, --my, --glare CSS vars via DOM ref (zero React re-renders).
+ */
+.card-sheen-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 18;
+  opacity: calc(var(--glare, 0) * var(--sheen-strength, 0.22));
+  transition: opacity 220ms ease-out;
+  border-radius: inherit;
+}
+
+.card-sheen-common {
+  --sheen-strength: 0.1;
+  background: radial-gradient(
+    circle 120px at var(--mx, 50%) var(--my, 35%),
+    rgba(236, 230, 216, 0.32) 0%,
+    rgba(236, 230, 216, 0) 70%
+  );
+}
+
+.card-sheen-uncommon {
+  --sheen-strength: 0.18;
+  background:
+    radial-gradient(
+      circle 135px at var(--mx, 50%) var(--my, 35%),
+      rgba(214, 178, 134, 0.36) 0%,
+      rgba(168, 94, 50, 0.08) 45%,
+      transparent 74%
+    ),
+    linear-gradient(
+      118deg,
+      transparent 28%,
+      rgba(218, 188, 148, 0.14) 50%,
+      transparent 72%
+    );
+}
+
+.card-sheen-rare {
+  --sheen-strength: 0.24;
+  background:
+    radial-gradient(
+      circle 145px at var(--mx, 50%) var(--my, 35%),
+      rgba(182, 214, 224, 0.42) 0%,
+      rgba(104, 152, 168, 0.12) 45%,
+      transparent 75%
+    ),
+    linear-gradient(
+      125deg,
+      transparent 22%,
+      rgba(176, 210, 218, 0.2) 48%,
+      rgba(232, 226, 212, 0.1) 54%,
+      transparent 76%
+    );
+  mix-blend-mode: screen;
+}
+
+.card-sheen-epic {
+  --sheen-strength: 0.28;
+  background:
+    radial-gradient(
+      circle 150px at var(--mx, 50%) var(--my, 35%),
+      rgba(235, 178, 154, 0.46) 0%,
+      rgba(158, 72, 56, 0.16) 46%,
+      transparent 76%
+    ),
+    repeating-linear-gradient(
+      128deg,
+      rgba(220, 160, 134, 0) 0px,
+      rgba(220, 160, 134, 0.07) 2px,
+      rgba(220, 160, 134, 0) 6px
+    );
+  mix-blend-mode: screen;
+}
+
+.card-sheen-legendary {
+  --sheen-strength: 0.34;
+  background:
+    radial-gradient(
+      circle 160px at var(--mx, 50%) var(--my, 35%),
+      rgba(252, 224, 168, 0.56) 0%,
+      rgba(217, 164, 78, 0.22) 42%,
+      transparent 76%
+    ),
+    linear-gradient(
+      122deg,
+      transparent 20%,
+      rgba(242, 180, 91, 0.22) 46%,
+      rgba(255, 238, 200, 0.32) 50%,
+      rgba(168, 94, 50, 0.14) 56%,
+      transparent 78%
+    );
+  mix-blend-mode: screen;
+}
+
+/* Individual Hero foil profiles */
+.card-sheen-hero-1 {
+  /* Colosso da Bigorna: brushed forged brass & molten copper */
+  --sheen-strength: 0.36;
+  background:
+    radial-gradient(
+      circle 165px at var(--mx, 50%) var(--my, 35%),
+      rgba(252, 214, 146, 0.58) 0%,
+      rgba(196, 118, 52, 0.24) 44%,
+      transparent 76%
+    ),
+    repeating-linear-gradient(
+      135deg,
+      rgba(242, 180, 91, 0) 0px,
+      rgba(242, 180, 91, 0.09) 1.5px,
+      rgba(48, 58, 64, 0) 5px
+    );
+  mix-blend-mode: screen;
+}
+
+.card-sheen-hero-14 {
+  /* Arauto da Cinza: scorched ember-bronze & pale silver ash */
+  --sheen-strength: 0.36;
+  background:
+    radial-gradient(
+      circle 165px at var(--mx, 50%) var(--my, 35%),
+      rgba(245, 174, 114, 0.56) 0%,
+      rgba(158, 61, 46, 0.24) 44%,
+      transparent 76%
+    ),
+    linear-gradient(
+      142deg,
+      transparent 24%,
+      rgba(214, 206, 202, 0.18) 46%,
+      rgba(229, 138, 67, 0.26) 53%,
+      transparent 74%
+    );
+  mix-blend-mode: screen;
+}
+
+.card-sheen-hero-25 {
+  /* Titã de Obsidiana: cleaved volcanic glass & muted jade-teal sheen */
+  --sheen-strength: 0.36;
+  background:
+    radial-gradient(
+      circle 165px at var(--mx, 50%) var(--my, 35%),
+      rgba(184, 220, 218, 0.54) 0%,
+      rgba(129, 167, 160, 0.22) 44%,
+      transparent 76%
+    ),
+    linear-gradient(
+      115deg,
+      transparent 26%,
+      rgba(129, 167, 160, 0.24) 47%,
+      rgba(242, 224, 188, 0.18) 52%,
+      transparent 72%
+    );
+  mix-blend-mode: screen;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .anim-summon,
   .anim-lunge-up,
@@ -207,5 +375,14 @@
   .anim-pack-reveal {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
+  }
+  .card-sheen-layer {
+    display: none;
+  }
+}
+
+@media (pointer: coarse) {
+  .card-sheen-layer {
+    display: none;
   }
 }

@@ -7,7 +7,7 @@ export const TutorialView: React.FC<{ onBack: () => void }> = ({ onBack }) => {
   const sections = [
     {
       title: '1. Objetivo e Zero Mana',
-      body: 'Cada jogador começa com 20 PV, deck de exatamente 30 cartas e 8 cartas na mão inicial. Não existe mana ou energia: todas as restrições vêm de posicionamento nas 4 colunas, limites de invocação e preparação.',
+      body: 'Cada jogador começa com 20 PV, deck de exatamente 30 cartas e 7 cartas na mão inicial (sem mulligan), além de 1 compra obrigatória no início do primeiro turno pessoal (totalizando 8 cartas ao começar a agir). Não existe mana ou energia: todas as restrições vêm de posicionamento nas 4 colunas, limites de invocação e preparação.',
     },
     {
       title: '2. As 4 Colunas Alinhadas (16 Zonas)',
@@ -50,8 +50,8 @@ export const TutorialView: React.FC<{ onBack: () => void }> = ({ onBack }) => {
       body: 'Todo deck contém exatamente 30 cartas: até 2 cópias de cada carta comum/mágica/resposta e no máximo 1 Herói Lendário no total. Os três arquétipos (Ferrúneos, Vigília de Véspera e Despertos de Orun) podem ser combinados livremente com cartas Independentes.',
     },
     {
-      title: '12. Economia e Progressão Local',
-      body: 'Partidas concluídas concedem Pontos: 100 por vitória, 60 por empate, 40 por derrota e 0 por abandono. Use Pontos para abrir Pacote Geral (350), Independente (600) ou de Arquétipo (700). Todo progresso é salvo localmente no navegador.',
+      title: '12. Economia, Coleção e Progressão Local',
+      body: 'No primeiro acesso, você escolhe 1 dos 4 decks iniciais para formar sua coleção inicial (18 cartas únicas / 30 cópias). Os outros três decks iniciais continuam gratuitos como decks prontos apenas para jogar, sem conceder propriedade automática no construtor. Partidas concluídas concedem Pontos: 100 por vitória, 60 por empate, 40 por derrota e 0 por abandono. Use Pontos para abrir Pacote Geral (350), Independente (600) ou de Arquétipo (700).',
     },
   ];
 
@@ -195,7 +195,7 @@ interface SettingsViewProps {
   save: SaveData;
   customArtCount: number;
   onUpdateSettings: (patch: Partial<UserSettings>) => void;
-  onImportSave: (jsonText: string) => boolean;
+  onImportSave: (jsonText: string) => { ok: boolean; warnings: string[] };
   onClearCustomArt: () => Promise<void>;
   onResetProgress: () => void;
   onBack: () => void;
@@ -213,6 +213,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [confirmReset, setConfirmReset] = useState(false);
   const [confirmClearArt, setConfirmClearArt] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [importWarnings, setImportWarnings] = useState<string[]>([]);
   const importRef = useRef<HTMLInputElement | null>(null);
 
   const handleExport = () => {
@@ -223,6 +224,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     a.download = `estrela-oca-save-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
+    setImportWarnings([]);
     setFeedback('Arquivo de progresso exportado.');
   };
 
@@ -233,10 +235,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === 'string') {
-        const ok = onImportSave(reader.result);
+        const res = onImportSave(reader.result);
+        setImportWarnings(res.warnings);
         setFeedback(
-          ok
-            ? 'Progresso importado e validado com sucesso.'
+          res.ok
+            ? res.warnings.length > 0
+              ? `Progresso importado com ${res.warnings.length} aviso${res.warnings.length > 1 ? 's' : ''} de validação.`
+              : 'Progresso importado e validado com sucesso.'
             : 'Arquivo inválido ou corrompido. Nenhuma alteração aplicada.'
         );
       }
@@ -265,11 +270,27 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
       <main className="max-w-3xl w-full mx-auto p-6 space-y-6">
         {feedback && (
-          <div className="p-3 bg-[#1A211F] border border-[#81A7A0]/50 text-xs text-[#DCECE8] flex items-center justify-between">
-            <span>{feedback}</span>
-            <button type="button" onClick={() => setFeedback(null)} className="underline cursor-pointer">
-              Fechar
-            </button>
+          <div className="p-3 bg-[#1A211F] border border-[#81A7A0]/50 text-xs text-[#DCECE8] space-y-2">
+            <div className="flex items-center justify-between gap-3">
+              <span>{feedback}</span>
+              <button
+                type="button"
+                onClick={() => {
+                  setFeedback(null);
+                  setImportWarnings([]);
+                }}
+                className="underline cursor-pointer shrink-0"
+              >
+                Fechar
+              </button>
+            </div>
+            {importWarnings.length > 0 && (
+              <ul className="list-disc pl-4 space-y-0.5 text-[11px] text-[#F2B45B]">
+                {importWarnings.map((w, i) => (
+                  <li key={i}>{w}</li>
+                ))}
+              </ul>
+            )}
           </div>
         )}
 

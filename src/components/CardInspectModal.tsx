@@ -50,7 +50,7 @@ export const CardInspectModal: React.FC<CardInspectModalProps> = ({
   const artSourceLabel = customArtUrl
     ? 'Arte personalizada (cache local)'
     : BUILTIN_CARD_ART[card.id]
-    ? 'Arte pintada integrada (Nano Banana)'
+    ? 'Arte pintada integrada'
     : 'Ilustração vetorial dedicada';
 
   return (
@@ -74,8 +74,8 @@ export const CardInspectModal: React.FC<CardInspectModalProps> = ({
           <X size={16} />
         </button>
 
-        {/* Full inspect card */}
-        <div className="w-[260px] h-[390px] mx-auto shrink-0">
+        {/* Full inspect card (canonical 5:7.1 ratio) */}
+        <div className="w-[260px] aspect-[5/7.1] mx-auto shrink-0">
           <GameCard
             card={card}
             size="inspect"

@@ -1,13 +1,20 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CARDS, DeckDefinition, STARTER_DECKS } from './data/cards';
 import { createMatch } from './engine/engine';
-import { getMatchReward, openPackTransaction, PackOpenResult, PackType } from './engine/economy';
+import {
+  getMatchReward,
+  openPackTransaction,
+  PackOpenResult,
+  PackType,
+  validatePlayableDeck,
+} from './engine/economy';
 import { GameState } from './engine/types';
 import {
+  claimInitialStarterDeck,
   createDefaultSave,
   loadSaveData,
   MatchHistoryRecord,
-  parseImportedSave,
+  parseImportedSaveDetailed,
   persistSaveData,
   SaveData,
   UserSettings,
@@ -26,6 +33,7 @@ import { PacksView } from './components/PacksView';
 import { ArtStudioView } from './components/ArtStudioView';
 import { HistoryView, SettingsView, TutorialView } from './components/SecondaryViews';
 import { VisualFxLab } from './components/VisualFxLab';
+import { StarterOnboardingOverlay } from './components/StarterOnboardingOverlay';
 
 type Screen =
   | 'title'
@@ -45,9 +53,14 @@ interface ActiveMatchSession {
 
 export default function App() {
   const [save, setSave] = useState<SaveData>(() => loadSaveData());
+  const saveRef = useRef<SaveData>(save);
+  saveRef.current = save;
+  const packLockRef = useRef<boolean>(false);
+
   const [customArtMap, setCustomArtMap] = useState<Record<number, string>>({});
   const [screen, setScreen] = useState<Screen>('title');
   const [session, setSession] = useState<ActiveMatchSession | null>(null);
+  const [deckErrorNotice, setDeckErrorNotice] = useState<string | null>(null);
 
   const allDecks = useMemo<DeckDefinition[]>(
     () => [...STARTER_DECKS, ...save.customDecks],
@@ -59,7 +72,7 @@ export default function App() {
     soundFx.configure(save.settings.audioEnabled, save.settings.audioVolume);
   }, [save.settings.audioEnabled, save.settings.audioVolume]);
 
-  // Persist save changes
+  // Persist save changes (also commits lossless v1 -> v2 migration immediately)
   useEffect(() => {
     persistSaveData(save);
   }, [save]);
@@ -75,21 +88,35 @@ export default function App() {
     };
   }, []);
 
-  // Build and start a fresh deterministic duel
+  // Build and start a fresh deterministic duel with strict pre-match deck validation
   const startNewDuel = useCallback(
     (overridePlayerDeckId?: string, forceFirstPlayer?: 'player' | 'ai') => {
+      const current = saveRef.current;
+      const decks = [...STARTER_DECKS, ...current.customDecks];
       const pDeck =
-        allDecks.find((d) => d.id === (overridePlayerDeckId ?? save.selectedPlayerDeckId)) ??
+        decks.find((d) => d.id === (overridePlayerDeckId ?? current.selectedPlayerDeckId)) ??
         STARTER_DECKS[0];
       const aiDeck =
-        allDecks.find((d) => d.id === save.selectedAiDeckId) ?? STARTER_DECKS[1];
+        decks.find((d) => d.id === current.selectedAiDeckId) ?? STARTER_DECKS[1];
 
+      const pCheck = validatePlayableDeck(pDeck, current.collection);
+      if (!pCheck.valid) {
+        setDeckErrorNotice(
+          `Deck "${pDeck.name}" não está válido para jogar: ${pCheck.errors[0]}`
+        );
+        return;
+      }
+
+      const aiCheck = validatePlayableDeck(aiDeck, current.collection);
+      const effectiveAiDeck = aiCheck.valid ? aiDeck : STARTER_DECKS[1];
+
+      setDeckErrorNotice(null);
       const matchId = `match-${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
       const initialState = createMatch({
         playerDeck: pDeck.cards,
-        aiDeck: aiDeck.cards,
+        aiDeck: effectiveAiDeck.cards,
         playerDeckName: pDeck.name,
-        aiDeckName: aiDeck.name,
+        aiDeckName: effectiveAiDeck.name,
         playerName: 'Você',
         aiName: 'Guardião da Estrela',
         forceFirstPlayer,
@@ -99,14 +126,17 @@ export default function App() {
       setScreen('duel');
       document.body.dataset.state = 'playing';
     },
-    [allDecks, save.selectedPlayerDeckId, save.selectedAiDeckId]
+    []
   );
 
-  // URL query parameter triggers (?autostart=1 and ?lab=1)
+  // Internal URL query parameter triggers (?autostart=1, ?lab=1, ?art=1)
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get('lab') === '1') {
       setScreen('fx_lab');
+      document.body.dataset.state = 'title';
+    } else if (params.get('art') === '1') {
+      setScreen('art_studio');
       document.body.dataset.state = 'title';
     } else if (params.get('autostart') === '1') {
       startNewDuel(undefined, 'player');
@@ -121,6 +151,14 @@ export default function App() {
       document.body.dataset.state = 'title';
     }
   }, [screen]);
+
+  const handleClaimStarter = useCallback((starterDeckId: string) => {
+    setSave((prev) => {
+      const next = claimInitialStarterDeck(prev, starterDeckId);
+      saveRef.current = next;
+      return next;
+    });
+  }, []);
 
   // Transactional match reward recorder (prevents duplicate rewards via processedMatchIds)
   const handleMatchFinished = useCallback((matchId: string, finalState: GameState) => {
@@ -149,53 +187,57 @@ export default function App() {
         reason: finalState.outcomeReason ?? 'Partida encerrada.',
       };
 
-      return {
+      const next: SaveData = {
         ...prev,
         points: prev.points + pointsAwarded,
         matchHistory: [record, ...prev.matchHistory].slice(0, 50),
         processedMatchIds: [...prev.processedMatchIds, matchId].slice(-100),
       };
+      saveRef.current = next;
+      return next;
     });
   }, []);
 
-  // Transactional pack purchase & opening
-  const handlePurchasePack = useCallback(
-    (packType: PackType): PackOpenResult | null => {
-      try {
-        const txId = `pack-${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
-        const result = openPackTransaction(
-          packType,
-          save.points,
-          save.collection,
-          Math.random,
-          txId
-        );
-        setSave((prev) => {
-          if (prev.packHistory.some((h) => h.transactionId === txId)) return prev;
-          return {
-            ...prev,
-            points: result.nextPoints,
-            collection: result.nextCollection,
-            packHistory: [
-              {
-                transactionId: txId,
-                packType,
-                openedAt: new Date().toISOString(),
-                pricePaid: result.pricePaid,
-                cardIds: result.cards.map((c) => c.cardId),
-                convertedPoints: result.totalConvertedPoints,
-              },
-              ...prev.packHistory,
-            ].slice(0, 60),
-          };
-        });
-        return result;
-      } catch {
-        return null;
-      }
-    },
-    [save.points, save.collection]
-  );
+  // Atomic synchronous pack purchase & opening (guarded by saveRef + mutex against double-clicks)
+  const handlePurchasePack = useCallback((packType: PackType): PackOpenResult | null => {
+    if (packLockRef.current) return null;
+    packLockRef.current = true;
+    try {
+      const current = saveRef.current;
+      const txId = `pack-${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
+      const result = openPackTransaction(
+        packType,
+        current.points,
+        current.collection,
+        Math.random,
+        txId
+      );
+      const next: SaveData = {
+        ...current,
+        points: result.nextPoints,
+        collection: result.nextCollection,
+        packHistory: [
+          {
+            transactionId: txId,
+            packType,
+            openedAt: new Date().toISOString(),
+            pricePaid: result.pricePaid,
+            cardIds: result.cards.map((c) => c.cardId),
+            convertedPoints: result.totalConvertedPoints,
+          },
+          ...current.packHistory,
+        ].slice(0, 60),
+      };
+      saveRef.current = next;
+      persistSaveData(next);
+      setSave(next);
+      return result;
+    } catch {
+      return null;
+    } finally {
+      packLockRef.current = false;
+    }
+  }, []);
 
   const handleUpdateSettings = useCallback((patch: Partial<UserSettings>) => {
     setSave((prev) => ({ ...prev, settings: { ...prev.settings, ...patch } }));
@@ -203,21 +245,32 @@ export default function App() {
 
   const handleSaveCustomDeck = useCallback((deck: DeckDefinition) => {
     setSave((prev) => {
-      const exists = prev.customDecks.some((d) => d.id === deck.id);
+      const check = validatePlayableDeck({ ...deck, isStarter: false }, prev.collection);
+      if (!check.valid) return prev;
+      const cleanDeck: DeckDefinition = { ...deck, isStarter: false };
+      const exists = prev.customDecks.some((d) => d.id === cleanDeck.id);
       const nextCustom = exists
-        ? prev.customDecks.map((d) => (d.id === deck.id ? deck : d))
-        : [...prev.customDecks, deck];
-      return { ...prev, customDecks: nextCustom, selectedPlayerDeckId: deck.id };
+        ? prev.customDecks.map((d) => (d.id === cleanDeck.id ? cleanDeck : d))
+        : [...prev.customDecks, cleanDeck];
+      const next = { ...prev, customDecks: nextCustom, selectedPlayerDeckId: cleanDeck.id };
+      saveRef.current = next;
+      return next;
     });
   }, []);
 
   const handleDeleteCustomDeck = useCallback((deckId: string) => {
-    setSave((prev) => ({
-      ...prev,
-      customDecks: prev.customDecks.filter((d) => d.id !== deckId),
-      selectedPlayerDeckId:
-        prev.selectedPlayerDeckId === deckId ? STARTER_DECKS[0].id : prev.selectedPlayerDeckId,
-    }));
+    setSave((prev) => {
+      const next = {
+        ...prev,
+        customDecks: prev.customDecks.filter((d) => d.id !== deckId),
+        selectedPlayerDeckId:
+          prev.selectedPlayerDeckId === deckId ? STARTER_DECKS[0].id : prev.selectedPlayerDeckId,
+        selectedAiDeckId:
+          prev.selectedAiDeckId === deckId ? STARTER_DECKS[1].id : prev.selectedAiDeckId,
+      };
+      saveRef.current = next;
+      return next;
+    });
   }, []);
 
   const handleSaveCustomArt = useCallback(async (cardId: number, dataUrl: string) => {
@@ -270,13 +323,18 @@ export default function App() {
         customDecks={save.customDecks}
         selectedPlayerDeckId={save.selectedPlayerDeckId}
         customArtMap={customArtMap}
+        reducedMotion={save.settings.reducedMotion}
         onSelectActiveDeck={(id) =>
           setSave((prev) => ({ ...prev, selectedPlayerDeckId: id }))
         }
         onSaveCustomDeck={handleSaveCustomDeck}
         onDeleteCustomDeck={handleDeleteCustomDeck}
         onPlayWithDeck={(id) => {
-          setSave((prev) => ({ ...prev, selectedPlayerDeckId: id }));
+          setSave((prev) => {
+            const next = { ...prev, selectedPlayerDeckId: id };
+            saveRef.current = next;
+            return next;
+          });
           startNewDuel(id);
         }}
         onBack={() => setScreen('title')}
@@ -303,7 +361,12 @@ export default function App() {
         customArtMap={customArtMap}
         onSaveCustomArt={handleSaveCustomArt}
         onDeleteCustomArt={handleDeleteCustomArt}
-        onBack={() => setScreen('title')}
+        onBack={() => {
+          if (window.location.search.includes('art=1')) {
+            window.history.replaceState({}, '', window.location.pathname);
+          }
+          setScreen('title');
+        }}
       />
     );
   }
@@ -323,13 +386,19 @@ export default function App() {
         customArtCount={Object.keys(customArtMap).length}
         onUpdateSettings={handleUpdateSettings}
         onImportSave={(json) => {
-          const parsed = parseImportedSave(json);
-          if (!parsed) return false;
-          setSave(parsed);
-          return true;
+          const parsed = parseImportedSaveDetailed(json);
+          if (!parsed) return { ok: false, warnings: [] };
+          saveRef.current = parsed.save;
+          setSave(parsed.save);
+          return { ok: true, warnings: parsed.warnings };
         }}
         onClearCustomArt={handleClearCustomArt}
-        onResetProgress={() => setSave(createDefaultSave())}
+        onResetProgress={() => {
+          const fresh = createDefaultSave();
+          saveRef.current = fresh;
+          setSave(fresh);
+          setScreen('title');
+        }}
         onBack={() => setScreen('title')}
       />
     );
@@ -351,28 +420,38 @@ export default function App() {
   }
 
   return (
-    <TitleScreen
-      points={save.points}
-      ownedUniqueCount={ownedUniqueCount}
-      allDecks={allDecks}
-      selectedPlayerDeckId={save.selectedPlayerDeckId}
-      selectedAiDeckId={save.selectedAiDeckId}
-      onSelectPlayerDeck={(id) =>
-        setSave((prev) => ({ ...prev, selectedPlayerDeckId: id }))
-      }
-      onSelectAiDeck={(id) => setSave((prev) => ({ ...prev, selectedAiDeckId: id }))}
-      onStartDuel={() => startNewDuel()}
-      onOpenCollection={() => setScreen('collection')}
-      onOpenPacks={() => setScreen('packs')}
-      onOpenArtStudio={() => setScreen('art_studio')}
-      onOpenTutorial={() => setScreen('tutorial')}
-      onOpenHistory={() => setScreen('history')}
-      onOpenSettings={() => setScreen('settings')}
-      onOpenFxLab={() => setScreen('fx_lab')}
-      recoveredNotice={save.recoveredFromCorruption}
-      onDismissRecoveredNotice={() =>
-        setSave((prev) => ({ ...prev, recoveredFromCorruption: false }))
-      }
-    />
+    <>
+      <TitleScreen
+        points={save.points}
+        ownedUniqueCount={ownedUniqueCount}
+        allDecks={allDecks}
+        selectedPlayerDeckId={save.selectedPlayerDeckId}
+        selectedAiDeckId={save.selectedAiDeckId}
+        onSelectPlayerDeck={(id) => {
+          setDeckErrorNotice(null);
+          setSave((prev) => ({ ...prev, selectedPlayerDeckId: id }));
+        }}
+        onSelectAiDeck={(id) => setSave((prev) => ({ ...prev, selectedAiDeckId: id }))}
+        onStartDuel={() => startNewDuel()}
+        onOpenCollection={() => setScreen('collection')}
+        onOpenPacks={() => setScreen('packs')}
+        onOpenTutorial={() => setScreen('tutorial')}
+        onOpenHistory={() => setScreen('history')}
+        onOpenSettings={() => setScreen('settings')}
+        recoveredNotice={save.recoveredFromCorruption}
+        onDismissRecoveredNotice={() =>
+          setSave((prev) => ({ ...prev, recoveredFromCorruption: false }))
+        }
+        deckErrorNotice={deckErrorNotice}
+        onDismissDeckError={() => setDeckErrorNotice(null)}
+      />
+      {!save.onboardingCompleted && (
+        <StarterOnboardingOverlay
+          customArtMap={customArtMap}
+          reducedMotion={save.settings.reducedMotion}
+          onSelectStarter={handleClaimStarter}
+        />
+      )}
+    </>
   );
 }
