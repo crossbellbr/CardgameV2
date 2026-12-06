@@ -247,6 +247,36 @@ export function buildDialogueFromVisualEvent(
       };
     }
 
+    case 'monster-transformed': {
+      const speaker: PlayerId = srcPlayer ?? tgtPlayer ?? 'player';
+      const line = hashPick(seed, [
+        `Transformação! ${name} assume sua nova forma ${colLabel(event.target?.col)}!`,
+        `A forma se refaz — ${name} desperta ${colLabel(event.target?.col)}!`,
+      ]);
+      return {
+        id: `dlg-${event.eventId}`,
+        speaker,
+        speakerName: speakerOf(speaker),
+        text: line,
+        tone: findCard(event.cardId ?? 0)?.isHero ? 'hero' : 'action',
+        eventType: event.eventType,
+        turn,
+      };
+    }
+
+    case 'card-returned': {
+      const speaker: PlayerId = srcPlayer ?? tgtPlayer ?? 'player';
+      return {
+        id: `dlg-${event.eventId}`,
+        speaker,
+        speakerName: speakerOf(speaker),
+        text: `Recolho ${name} de volta à mão.`,
+        tone: 'action',
+        eventType: event.eventType,
+        turn,
+      };
+    }
+
     default:
       return null;
   }

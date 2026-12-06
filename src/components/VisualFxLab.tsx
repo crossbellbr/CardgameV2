@@ -5,6 +5,8 @@ import {
   ARCHETYPE_META,
   CardCategory,
   getCard,
+  HeroAnimationId,
+  PlayableArchetype,
   Rarity,
   RARITY_META,
   ResponseOutcomeVisual,
@@ -28,9 +30,33 @@ interface VisualFxLabProps {
 }
 
 const SAMPLE_CARD_BY_COMBO: Record<CardCategory, Record<Archetype, number>> = {
-  monster: { ferruneos: 2, vigilia: 15, orun: 26, independent: 37 },
-  spell: { ferruneos: 10, vigilia: 20, orun: 33, independent: 63 },
-  response: { ferruneos: 55, vigilia: 57, orun: 59, independent: 61 },
+  monster: {
+    ferruneos: 2,
+    vigilia: 15,
+    orun: 26,
+    miriades: 64,
+    companhia: 80,
+    seiva: 92,
+    independent: 37,
+  },
+  spell: {
+    ferruneos: 10,
+    vigilia: 20,
+    orun: 33,
+    miriades: 75,
+    companhia: 89,
+    seiva: 102,
+    independent: 63,
+  },
+  response: {
+    ferruneos: 55,
+    vigilia: 57,
+    orun: 59,
+    miriades: 76,
+    companhia: 90,
+    seiva: 104,
+    independent: 61,
+  },
 };
 
 export const VisualFxLab: React.FC<VisualFxLabProps> = ({
@@ -140,9 +166,9 @@ export const VisualFxLab: React.FC<VisualFxLabProps> = ({
   };
 
   const fireHero = (
-    heroId: 1 | 14 | 25,
-    anim: 'colosso-da-bigorna' | 'arauto-da-cinza' | 'tita-de-obsidiana',
-    arch: 'ferruneos' | 'vigilia' | 'orun'
+    heroId: 1 | 14 | 25 | 71 | 78 | 100,
+    anim: HeroAnimationId,
+    arch: PlayableArchetype
   ) => {
     setActiveHeroCardId(heroId);
     setArchetype(arch);
@@ -320,7 +346,7 @@ export const VisualFxLab: React.FC<VisualFxLabProps> = ({
               Arquétipo / Material
             </h2>
             <div className="grid grid-cols-2 gap-1.5">
-              {(['ferruneos', 'vigilia', 'orun', 'independent'] as Archetype[]).map((a) => (
+              {(['ferruneos', 'vigilia', 'orun', 'miriades', 'companhia', 'seiva', 'independent'] as Archetype[]).map((a) => (
                 <button
                   key={a}
                   type="button"
@@ -448,6 +474,30 @@ export const VisualFxLab: React.FC<VisualFxLabProps> = ({
                 <span>Titã de Obsidiana</span>
                 <span className="text-[10px] text-[#81A7A0]">Orun</span>
               </button>
+              <button
+                type="button"
+                onClick={() => fireHero(71, 'quimera-das-muitas-formas', 'miriades')}
+                className="w-full px-3 py-2 bg-[#1B1721] hover:bg-[#262030] border border-[#51405F]/80 text-left text-xs text-[#F1EBE0] cursor-pointer flex items-center justify-between"
+              >
+                <span>Quimera das Muitas Formas</span>
+                <span className="text-[10px] text-[#D2C4D9]">Miríades</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => fireHero(78, 'mestre-dos-lacos', 'companhia')}
+                className="w-full px-3 py-2 bg-[#151E1E] hover:bg-[#1D2B2A] border border-[#365B59]/80 text-left text-xs text-[#F1EBE0] cursor-pointer flex items-center justify-between"
+              >
+                <span>Mestre dos Laços</span>
+                <span className="text-[10px] text-[#C99B59]">Companhia</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => fireHero(100, 'coracao-da-floresta', 'seiva')}
+                className="w-full px-3 py-2 bg-[#141E18] hover:bg-[#1C2B22] border border-[#31533D]/80 text-left text-xs text-[#F1EBE0] cursor-pointer flex items-center justify-between"
+              >
+                <span>Coração da Floresta</span>
+                <span className="text-[10px] text-[#C78BA7]">Seiva</span>
+              </button>
             </div>
           </section>
 
@@ -483,6 +533,12 @@ export const VisualFxLab: React.FC<VisualFxLabProps> = ({
               </button>
               <button type="button" onClick={() => fireFeedback('atk-changed', 2, 'equip')} className="px-2 py-1.5 text-[11px] bg-[#171B21] hover:bg-[#232933] border border-white/10 cursor-pointer">
                 +2 ATK
+              </button>
+              <button type="button" onClick={() => fireFeedback('monster-transformed', undefined, 'summon')} className="px-2 py-1.5 text-[11px] bg-[#171B21] hover:bg-[#232933] border border-[#D2C4D9]/35 text-[#D2C4D9] cursor-pointer">
+                Transformar
+              </button>
+              <button type="button" onClick={() => fireFeedback('card-returned', undefined, 'response')} className="px-2 py-1.5 text-[11px] bg-[#171B21] hover:bg-[#232933] border border-[#C99B59]/35 text-[#C99B59] cursor-pointer">
+                Retorno
               </button>
             </div>
           </section>

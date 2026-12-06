@@ -73,6 +73,32 @@ export const ArchetypeCrest: React.FC<{ archetype: Archetype; size?: number; cla
           <path d="M12 6.5 L12 16.5 M9.5 10.5 L12 13 L14.5 10.5" stroke="#81A7A0" strokeWidth="1.4" />
         </svg>
       );
+    case 'miriades':
+      // Converging organic wings / crest arcs (single-core metamorphosis mark)
+      return (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+          <path d="M3.5 9.5 C6 5.5, 10 6.5, 12 11 C14 6.5, 18 5.5, 20.5 9.5 C19.5 14.5, 15.5 17.5, 12 20 C8.5 17.5, 4.5 14.5, 3.5 9.5 Z" fill="#292630" stroke="#D2C4D9" strokeWidth="1.5" />
+          <path d="M12 4.5 L14 10.5 L12 15.5 L10 10.5 Z" fill="#51405F" stroke="#D2C4D9" strokeWidth="1.2" />
+        </svg>
+      );
+    case 'companhia':
+      // Interlocking brass & teal bond rings
+      return (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+          <circle cx="9.2" cy="12" r="5.5" fill="#302B2B" stroke="#C99B59" strokeWidth="1.6" />
+          <circle cx="14.8" cy="12" r="5.5" fill="none" stroke="#5EA19B" strokeWidth="1.6" />
+          <circle cx="12" cy="12" r="1.6" fill="#C99B59" />
+        </svg>
+      );
+    case 'seiva':
+      // Intertwined root base and opening blossom petals
+      return (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+          <path d="M12 4 C14.5 6.8, 15.2 9.5, 12 12 C8.8 9.5, 9.5 6.8, 12 4 Z" fill="#C78BA7" stroke="#ECE6D8" strokeWidth="0.9" />
+          <path d="M5.5 10.5 C8.5 9.5, 10.8 10.8, 12 12.5 C13.2 10.8, 15.5 9.5, 18.5 10.5 C17.5 13.8, 15 15, 12 14.5 C9 15, 6.5 13.8, 5.5 10.5 Z" fill="#31533D" stroke="#C78BA7" strokeWidth="1.2" />
+          <path d="M12 13.5 L12 20 M12 16.5 L8.5 20 M12 16.5 L15.5 20" stroke="#D9C98F" strokeWidth="1.5" strokeLinecap="round" />
+        </svg>
+      );
     case 'independent':
       // Quiet neutral open ring-diamond (not a faction crest)
       return (

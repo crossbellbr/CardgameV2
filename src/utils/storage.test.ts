@@ -48,7 +48,7 @@ test('claimInitialStarterDeck seeds chosen starter and is strictly idempotent', 
 test('lossless v1 -> v2 migration preserves all owned cards (e.g. 62 legacy cards), points, decks, and history', () => {
   const legacyCollection: Record<number, number> = {};
   for (const card of CARDS) {
-    if (card.id === 63) continue; // 62/63 legacy collection
+    if (card.id >= 63) continue; // 62/63 legacy v1 collection (before #63 and #64–#126 expansion)
     legacyCollection[card.id] = card.isHero ? 1 : 2;
   }
 
@@ -110,6 +110,7 @@ test('lossless v1 -> v2 migration preserves all owned cards (e.g. 62 legacy card
   assert.equal(parsed.save.points, 1850);
   assert.equal(Object.keys(parsed.save.collection).length, 62);
   assert.equal(parsed.save.collection[63], undefined); // never backfilled!
+  assert.equal(parsed.save.collection[64], undefined); // expansion never backfilled!
   assert.equal(parsed.save.customDecks.length, 1);
   assert.equal(parsed.save.selectedPlayerDeckId, 'custom-legacy-1');
   assert.equal(parsed.save.matchHistory.length, 1);

@@ -1,4 +1,4 @@
-import { Archetype, CardCategory, Rarity, ResponseOutcomeVisual } from '../data/cards';
+import { Archetype, CardCategory, HeroAnimationId, Rarity, ResponseOutcomeVisual } from '../data/cards';
 
 export type PlayerId = 'player' | 'ai';
 export type ColumnIndex = 0 | 1 | 2 | 3; // Corresponds to Coluna 1..4
@@ -63,11 +63,26 @@ export interface FieldMonster extends CardInstance {
   /** Fratura Tectônica #36: suspend positive ATK modifiers during next combat this turn. */
   suspendPositiveNextCombat: boolean;
   attachedEquipment: AttachedEquipment[];
+  /** True if this monster entered play via the Transformation operation (Expansão 126). */
+  enteredByTransform?: boolean;
+  /** Original small-form cardId when enteredByTransform is true (e.g. #67 -> #71). */
+  transformedFromCardId?: number;
+  /** Event-based transformation condition flag (e.g. #65 ally died in combat, #66 voluntary move). */
+  transformConditionFulfilled?: boolean;
+  /** #70 Grifo das Correntes: prevents voluntary Move until end of turn. */
+  cannotVoluntaryMoveThisTurn?: boolean;
+  /** #80 Corcel de Luar / #123 Aranha de Orvalho: immune to enemy Move until next Action phase of this player. */
+  moveProtectedUntilNextActionOf?: PlayerId | null;
+  /** #118 Sino de Retorno: restore 1 PV if this monster leaves play by destruction/sacrifice this turn. */
+  healOnLeaveFieldThisTurn?: boolean;
 }
 
 export interface FieldSpell extends CardInstance {
   column: ColumnIndex;
-  counters: number; // Used by Pira de Cinzas #22 (0..3)
+  /** Public counters: #22 Pira de Cinzas (ash 0..3) OR Permanent Trees with growthCounterMax (0..3). */
+  counters: number;
+  /** Once-per-turn tracking for permanent spells such as #111 Poço de Ecos. */
+  usedOncePerTurn?: boolean;
 }
 
 export interface PlayerState {
@@ -89,13 +104,30 @@ export interface PlayerState {
   movedAnyMonsterThisTurn: boolean;
   /** Oferenda de Rocha #35 active flag for next Titã de Obsidiana summon this turn. */
   rockOfferingCharges: number;
+  /** #65 Filhote de Vidrálida transformation limit (once per match). */
+  usedVidralidaTransformInMatch?: boolean;
+  /** #75 Chamado da Forma limit (once per turn). */
+  usedChamadoDaFormaThisTurn?: boolean;
+  /** #89 Assobio de Reunião limit (once per turn). */
+  usedAssobioReuniaoThisTurn?: boolean;
+  /** #114 Texugo de Alforje recovery limit (once per turn). */
+  usedTexugoRecoveryThisTurn?: boolean;
+  /** #78 Mestre dos Laços entrance trigger limit (once per turn). */
+  usedMestreDosLacosThisTurn?: boolean;
+  /** #103 Bosque de Raízes Cruzadas stage 3 first Seiva attacker bonus used this turn. */
+  seivaFirstAttackBuffUsedThisTurn?: boolean;
+  /** #100 Coração da Floresta boosted columns until end of turn. */
+  seivaBoostedColumnsThisTurn?: ColumnIndex[];
+  /** Columns where an allied Companhia do Elo monster left play by destruction/sacrifice this turn (#89). */
+  companhiaLeftColsThisTurn?: ColumnIndex[];
 }
 
 export type PendingEventType =
   | 'attack_declared'
   | 'effect_move'
   | 'hero_summon_initiated'
-  | 'apply_negative_mod';
+  | 'apply_negative_mod'
+  | 'effect_destroy_monster';
 
 export interface ResponseStackEntry {
   instance: CardInstance;
@@ -140,6 +172,13 @@ export interface PendingEvent {
   remainingModTargets?: Array<{ player: PlayerId; instanceId: string }>;
   /** True if this was a normal summon continuation needing entrance trigger */
   afterSummonContinuation?: boolean;
+  // Effect destroy monster event fields (#63 Quebra-Rocha vs #91 Chamado de Volta)
+  destroyTargetPlayer?: PlayerId;
+  destroyTargetInstanceId?: string;
+  destroyTargetCol?: ColumnIndex;
+  destroySourceCardId?: number;
+  destroyReason?: string;
+  destroyReplacedByReturn?: boolean;
 }
 
 export interface ResponseWindowState {
@@ -194,7 +233,33 @@ export interface ChoicePromptState {
     | 'falcao_column'
     | 'passo_fuligem_dest'
     | 'juramento_swap'
-    | 'esquiva_swap';
+    | 'esquiva_swap'
+    // Expansão 126 choice keys
+    | 'transform_choice'
+    | 'remove_neg_mod'
+    | 'grifo_correntes_lock'
+    | 'quimera_debuff_1'
+    | 'quimera_debuff_2'
+    | 'quimera_swap'
+    | 'deck_peek_pick'
+    | 'scry_top_one'
+    | 'gralha_order'
+    | 'mestre_lacos_choice'
+    | 'domadora_buff'
+    | 'move_protect_ally'
+    | 'cao_rastro_take'
+    | 'grifo_carga_swap'
+    | 'salamandra_return_eq'
+    | 'raposa_sela_move'
+    | 'patio_buff'
+    | 'asobio_summon_card'
+    | 'estabulo_summon'
+    | 'texugo_recover'
+    | 'cavalo_bruma_swap'
+    | 'combat_death_buff'
+    | 'tree_growth_pick'
+    | 'dama_lua_debuff'
+    | 'coracao_column';
   context?: Record<string, unknown>;
 }
 
@@ -218,7 +283,9 @@ export type VisualEventType =
   | 'pv-changed'
   | 'card-drawn'
   | 'card-discarded'
-  | 'counter-added';
+  | 'counter-added'
+  | 'monster-transformed'
+  | 'card-returned';
 
 export interface VisualEvent {
   eventId: string;
@@ -233,7 +300,7 @@ export interface VisualEvent {
   value?: number;
   result: string;
   responseVisual?: ResponseOutcomeVisual;
-  heroAnimation?: 'colosso-da-bigorna' | 'arauto-da-cinza' | 'tita-de-obsidiana' | null;
+  heroAnimation?: HeroAnimationId;
   simultaneousGroup?: string;
   timestamp: number;
 }

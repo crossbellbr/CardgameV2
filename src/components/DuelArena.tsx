@@ -41,14 +41,17 @@ import {
   columnHasAnyPermanent,
   COLUMNS,
   dispatchAction,
+  findTransformCandidates,
   getAllPermanentTargets,
   getCombatAtk,
   getCurrentAtk,
   getLegalResponses,
+  hasNegativeAtkModifier,
   isAdjacent,
   isColumnLockedForSummon,
   isProtectedFromEnemyMove,
   isSpellZoneLocked,
+  isTransformConditionMet,
 } from '../engine/engine';
 import { decideAiAction } from '../engine/ai';
 import { getMatchReward } from '../engine/economy';
@@ -138,8 +141,8 @@ const PHASE_LABELS: Record<GameState['phase'], string> = {
 };
 
 const NO_TARGET_SPELLS = new Set([11, 20, 33, 35, 54]);
-const PERMANENT_SPELLS = new Set([9, 22, 49, 50]);
-const EQUIPMENT_SPELLS = new Set([7, 8, 34]);
+const PERMANENT_SPELLS = new Set([9, 22, 49, 50, 74, 88, 102, 103, 110, 111, 119, 124, 125]);
+const EQUIPMENT_SPELLS = new Set([7, 8, 34, 117, 118]);
 
 export const DuelArena: React.FC<DuelArenaProps> = ({
   matchId,
@@ -166,8 +169,43 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
   const [hoveredHandX, setHoveredHandX] = useState<number>(320);
   const [zoneAnimMap, setZoneAnimMap] = useState<Record<string, string>>({});
   const zoneAnimTimersRef = useRef<Record<string, number>>({});
-  const [exitingCards, setExitingCards] = useState<Record<string, { cardId: number; key: string }>>({});
+  const [exitingCards, setExitingCards] = useState<
+    Record<string, { cardId: number; key: string; mode: 'destroy' | 'sacrifice' }>
+  >({});
   const exitTimersRef = useRef<Record<string, number>>({});
+  const [flyingCards, setFlyingCards] = useState<
+    Array<{
+      id: string;
+      cardId: number;
+      left: number;
+      top: number;
+      width: number;
+      height: number;
+      dx: number;
+      dy: number;
+      arcY: number;
+      durationMs: number;
+      destZoneKey: string;
+      isReady?: boolean;
+      currentAtk?: number | null;
+      combatAtkDelta?: number;
+    }>
+  >([]);
+  const flyTimersRef = useRef<Record<string, number>>({});
+  const [boardShake, setBoardShake] = useState<{ kind: 'hit' | 'hero'; seq: number } | null>(null);
+  const shakeTimerRef = useRef<number | null>(null);
+  const shakeSeqRef = useRef<number>(0);
+  const [phaseBanner, setPhaseBanner] = useState<{
+    key: string;
+    title: string;
+    subtitle: string;
+    tone: 'player' | 'combat' | 'ai';
+    durationMs: number;
+  } | null>(null);
+  const phaseBannerTimerRef = useRef<number | null>(null);
+  const prevPhaseKeyRef = useRef<string>(
+    `${initialState.turnNumber}-${initialState.activePlayer}-${initialState.phase}`
+  );
   const [mode, setMode] = useState<InteractionMode>({ kind: 'idle' });
   const [inspected, setInspected] = useState<{
     card: CardDefinition;
@@ -223,6 +261,10 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
     setDragState(null);
     dragCandidateRef.current = null;
     setExitingCards({});
+    setFlyingCards([]);
+    setBoardShake(null);
+    setPhaseBanner(null);
+    prevPhaseKeyRef.current = `${initialState.turnNumber}-${initialState.activePlayer}-${initialState.phase}`;
     setDialogueHistory([]);
     setActiveBubbles({ player: null, ai: null });
     setShowPause(false);
@@ -232,6 +274,42 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
     reportedFinishRef.current = false;
     vfxRef.current?.clear();
   }, [matchId, initialState]);
+
+  // Brief non-blocking turn/phase transition banner (~650 ms, no backdrop-blur)
+  useEffect(() => {
+    if (game.outcome) return;
+    const key = `${game.turnNumber}-${game.activePlayer}-${game.phase}`;
+    if (key === prevPhaseKeyRef.current) return;
+    prevPhaseKeyRef.current = key;
+
+    let title = '';
+    let tone: 'player' | 'combat' | 'ai' = 'player';
+    if (game.phase === 'combat') {
+      title = 'Fase de Combate';
+      tone = 'combat';
+    } else if (game.phase === 'action' && game.activePlayer === 'player') {
+      title = 'Seu Turno';
+      tone = 'player';
+    } else if (game.phase === 'action' && game.activePlayer === 'ai') {
+      title = 'Turno do Adversário';
+      tone = 'ai';
+    } else {
+      return;
+    }
+
+    const durationMs = animationSpeed === 'fast' ? 480 : 650;
+    if (phaseBannerTimerRef.current !== null) window.clearTimeout(phaseBannerTimerRef.current);
+    setPhaseBanner({
+      key: `${key}-${Date.now()}`,
+      title,
+      subtitle: `Turno ${game.turnNumber}`,
+      tone,
+      durationMs,
+    });
+    phaseBannerTimerRef.current = window.setTimeout(() => {
+      setPhaseBanner(null);
+    }, durationMs + 40);
+  }, [game.turnNumber, game.activePlayer, game.phase, game.outcome, animationSpeed]);
 
   // Reconcile stale field/hand selections only when those units/cards actually leave the game state
   useEffect(() => {
@@ -320,8 +398,84 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
         secondary,
       });
 
-      // Trigger physical whole-card lunge / recoil / victory / destruction-exit CSS animations (§4)
+      // Trigger physical whole-card lunge / recoil / victory / FLIP flight / screen shake (§4)
       if (!reducedMotion) {
+        const triggerBoardShake = (kind: 'hit' | 'hero') => {
+          const baseMs = kind === 'hero' ? 270 : 200;
+          const dur = animationSpeed === 'fast' ? Math.round(baseMs * 0.78) : baseMs;
+          if (shakeTimerRef.current !== null) window.clearTimeout(shakeTimerRef.current);
+          shakeSeqRef.current += 1;
+          setBoardShake({ kind, seq: shakeSeqRef.current });
+          shakeTimerRef.current = window.setTimeout(() => setBoardShake(null), dur);
+        };
+
+        const measureZoneCardBox = (zoneKey: string) => {
+          const arena = arenaRef.current;
+          const el = zoneRefs.current[zoneKey];
+          if (!arena || !el) return null;
+          const ar = arena.getBoundingClientRect();
+          const er = el.getBoundingClientRect();
+          const availH = Math.max(20, er.height - 4);
+          const availW = Math.max(14, er.width - 4);
+          const cardW = Math.min(availW, availH * (5 / 7.1));
+          const cardH = cardW * (7.1 / 5);
+          const cx = er.left - ar.left + er.width * 0.5;
+          const cy = er.top - ar.top + er.height * 0.5;
+          return {
+            left: cx - cardW * 0.5,
+            top: cy - cardH * 0.5,
+            width: cardW,
+            height: cardH,
+          };
+        };
+
+        const launchFlight = (
+          flightId: string,
+          cardId: number,
+          fromKey: string,
+          toKey: string,
+          arcY: number,
+          baseDurationMs: number,
+          monsterState?: FieldMonster | null,
+          side?: PlayerId
+        ) => {
+          const fromBox = measureZoneCardBox(fromKey);
+          const toBox = measureZoneCardBox(toKey);
+          if (!fromBox || !toBox) return;
+          const durationMs =
+            animationSpeed === 'fast' ? Math.round(baseDurationMs * 0.72) : baseDurationMs;
+          const curAtk = monsterState ? getCurrentAtk(monsterState) : null;
+          const cmbAtk =
+            monsterState && side
+              ? getCombatAtk(game, side, monsterState, { isAttacker: false })
+              : null;
+          setFlyingCards((prev) => [
+            ...prev.filter((f) => f.destZoneKey !== toKey),
+            {
+              id: flightId,
+              cardId,
+              left: fromBox.left,
+              top: fromBox.top,
+              width: fromBox.width,
+              height: fromBox.height,
+              dx: toBox.left - fromBox.left,
+              dy: toBox.top - fromBox.top,
+              arcY,
+              durationMs,
+              destZoneKey: toKey,
+              isReady: monsterState?.isReady,
+              currentAtk: curAtk,
+              combatAtkDelta: curAtk !== null && cmbAtk !== null ? cmbAtk - curAtk : 0,
+            },
+          ]);
+          const prevT = flyTimersRef.current[flightId];
+          if (prevT) window.clearTimeout(prevT);
+          flyTimersRef.current[flightId] = window.setTimeout(() => {
+            setFlyingCards((prev) => prev.filter((f) => f.id !== flightId));
+            delete flyTimersRef.current[flightId];
+          }, durationMs + 20);
+        };
+
         const triggerZoneAnim = (zoneKey: string, cls: string, durationMs: number) => {
           const prevTimer = zoneAnimTimersRef.current[zoneKey];
           if (prevTimer) window.clearTimeout(prevTimer);
@@ -336,10 +490,16 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
           }, animationSpeed === 'fast' ? Math.round(durationMs * 0.7) : durationMs);
         };
 
-        const triggerExitGhost = (zoneKey: string, cardId: number, eventId: string) => {
+        const triggerExitGhost = (
+          zoneKey: string,
+          cardId: number,
+          eventId: string,
+          exitMode: 'destroy' | 'sacrifice' = 'destroy'
+        ) => {
           const prevTimer = exitTimersRef.current[zoneKey];
           if (prevTimer) window.clearTimeout(prevTimer);
-          setExitingCards((prev) => ({ ...prev, [zoneKey]: { cardId, key: eventId } }));
+          setExitingCards((prev) => ({ ...prev, [zoneKey]: { cardId, key: eventId, mode: exitMode } }));
+          const baseDur = exitMode === 'sacrifice' ? 460 : 400;
           exitTimersRef.current[zoneKey] = window.setTimeout(() => {
             setExitingCards((prev) => {
               if (prev[zoneKey]?.key !== eventId) return prev;
@@ -347,7 +507,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
               delete next[zoneKey];
               return next;
             });
-          }, animationSpeed === 'fast' ? 270 : 390);
+          }, animationSpeed === 'fast' ? Math.round(baseDur * 0.7) : baseDur);
         };
 
         if (
@@ -361,22 +521,24 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
             ev.source.player === 'player' ? 'anim-lunge-up' : 'anim-lunge-down',
             420
           );
-        } else if (
-          ev.eventType === 'impact' &&
-          ev.target?.zone === 'monster' &&
-          ev.target.col !== undefined
-        ) {
-          const key = `${ev.target.player}-monster-${ev.target.col}`;
-          triggerZoneAnim(key, 'anim-impact', 260);
+        } else if (ev.eventType === 'impact') {
+          triggerBoardShake('hit');
+          if (ev.target?.zone === 'monster' && ev.target.col !== undefined) {
+            const key = `${ev.target.player}-monster-${ev.target.col}`;
+            triggerZoneAnim(key, 'anim-impact', 250);
+          }
+        } else if (ev.eventType === 'hero-summoned') {
+          triggerBoardShake('hero');
         } else if (
           ev.eventType === 'monster-destroyed' &&
           ev.target?.zone === 'monster' &&
           ev.target.col !== undefined
         ) {
+          triggerBoardShake('hit');
           const deadSide = ev.target.player;
           const deadCol = ev.target.col;
           if (ev.cardId) {
-            triggerExitGhost(`${deadSide}-monster-${deadCol}`, ev.cardId, ev.eventId);
+            triggerExitGhost(`${deadSide}-monster-${deadCol}`, ev.cardId, ev.eventId, 'destroy');
           }
           const oppSide: PlayerId = deadSide === 'player' ? 'ai' : 'player';
           if (game.players[oppSide].monsters[deadCol]) {
@@ -386,9 +548,68 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
               440
             );
           }
+        } else if (
+          ev.eventType === 'monster-sacrificed' &&
+          ev.target?.zone === 'monster' &&
+          ev.target.col !== undefined &&
+          ev.cardId
+        ) {
+          triggerExitGhost(
+            `${ev.target.player}-monster-${ev.target.col}`,
+            ev.cardId,
+            ev.eventId,
+            'sacrifice'
+          );
         } else if (ev.eventType === 'combat-tie') {
+          triggerBoardShake('hit');
           if (ev.source?.zone === 'monster' && ev.source.col !== undefined && ev.cardId) {
-            triggerExitGhost(`${ev.source.player}-monster-${ev.source.col}`, ev.cardId, `${ev.eventId}-s`);
+            triggerExitGhost(
+              `${ev.source.player}-monster-${ev.source.col}`,
+              ev.cardId,
+              `${ev.eventId}-s`,
+              'destroy'
+            );
+          }
+        } else if (
+          ev.eventType === 'monster-moved' &&
+          ev.source?.zone === 'monster' &&
+          ev.target?.zone === 'monster' &&
+          ev.source.col !== undefined &&
+          ev.target.col !== undefined &&
+          ev.cardId
+        ) {
+          const fromKey = `${ev.source.player}-monster-${ev.source.col}`;
+          const toKey = `${ev.target.player}-monster-${ev.target.col}`;
+          const destMonster = game.players[ev.target.player].monsters[ev.target.col];
+          launchFlight(
+            `${ev.eventId}-move`,
+            ev.cardId,
+            fromKey,
+            toKey,
+            ev.target.player === 'player' ? -10 : 10,
+            310,
+            destMonster,
+            ev.target.player
+          );
+        } else if (
+          ev.eventType === 'monsters-swapped' &&
+          ev.source?.zone === 'monster' &&
+          ev.target?.zone === 'monster' &&
+          ev.source.col !== undefined &&
+          ev.target.col !== undefined
+        ) {
+          const side = ev.source.player;
+          const colA = ev.source.col;
+          const colB = ev.target.col;
+          const keyA = `${side}-monster-${colA}`;
+          const keyB = `${side}-monster-${colB}`;
+          const nowAtB = game.players[side].monsters[colB];
+          const nowAtA = game.players[side].monsters[colA];
+          if (nowAtB) {
+            launchFlight(`${ev.eventId}-sw-a`, nowAtB.cardId, keyA, keyB, -24, 350, nowAtB, side);
+          }
+          if (nowAtA) {
+            launchFlight(`${ev.eventId}-sw-b`, nowAtA.cardId, keyB, keyA, 24, 350, nowAtA, side);
           }
         }
       }
@@ -446,14 +667,18 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
     }
   }, [game.visualEvents, game.turnNumber, game.players, resolveZonePoint, reducedMotion, animationSpeed]);
 
-  // Cleanup any pending animation / exit / dialogue / click timers on unmount
+  // Cleanup any pending animation / exit / flight / shake / banner / dialogue / click timers on unmount
   useEffect(() => {
     const timers = zoneAnimTimersRef.current;
     const exits = exitTimersRef.current;
+    const flights = flyTimersRef.current;
     const bubbles = bubbleTimersRef.current;
     return () => {
       Object.values(timers).forEach((t) => window.clearTimeout(t));
       Object.values(exits).forEach((t) => window.clearTimeout(t));
+      Object.values(flights).forEach((t) => window.clearTimeout(t));
+      if (shakeTimerRef.current !== null) window.clearTimeout(shakeTimerRef.current);
+      if (phaseBannerTimerRef.current !== null) window.clearTimeout(phaseBannerTimerRef.current);
       if (bubbles.player !== null) window.clearTimeout(bubbles.player);
       if (bubbles.ai !== null) window.clearTimeout(bubbles.ai);
       if (suppressClickTimerRef.current !== null) window.clearTimeout(suppressClickTimerRef.current);
@@ -534,13 +759,14 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
     if (!isAiTurnOrPrompt || showPause) return;
     const delay = animationSpeed === 'fast' ? 280 : 480;
     const timer = window.setTimeout(() => {
-      setGame((prev) => {
-        if (prev.outcome) return prev;
-        const aiAction = decideAiAction(prev, 'ai');
-        if (!aiAction) return prev;
-        const res = dispatchAction(prev, aiAction);
-        return res.error ? prev : res.state;
-      });
+      const current = gameRef.current;
+      if (current.outcome) return;
+      const aiAction = decideAiAction(current, 'ai');
+      if (!aiAction) return;
+      const res = dispatchAction(current, aiAction);
+      if (!res.error) {
+        setGame(res.state);
+      }
     }, delay);
     return () => window.clearTimeout(timer);
   }, [isAiTurnOrPrompt, showPause, animationSpeed, game]);
@@ -666,7 +892,39 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
         if (side !== 'player' || zone !== 'monster') return false;
         const m = p.monsters[col];
         if (!m) return false;
-        return cardId === 7 ? m.persistentModifier === null : true;
+        return cardId === 7 || cardId === 117 ? m.persistentModifier === null : true;
+      }
+      if (cardId === 126) {
+        if (side !== 'player' || zone !== 'monster') return false;
+        const m = p.monsters[col];
+        return Boolean(m && m.persistentModifier === null);
+      }
+      if (cardId === 75) {
+        if (side !== 'player' || zone !== 'monster') return false;
+        const m = p.monsters[col];
+        const d = m ? getCard(m.cardId) : null;
+        return Boolean(
+          m &&
+            d &&
+            d.archetype === 'miriades' &&
+            d.transformTargetCardId !== undefined &&
+            isTransformConditionMet(state, 'player', m) &&
+            findTransformCandidates(state, 'player', d.transformTargetCardId).length > 0
+        );
+      }
+      if (cardId === 89) {
+        return (
+          side === 'player' &&
+          zone === 'monster' &&
+          (p.companhiaLeftColsThisTurn ?? []).includes(col) &&
+          p.monsters[col] === null &&
+          !isColumnLockedForSummon(state, 'player', col)
+        );
+      }
+      if (cardId === 112) {
+        if (side !== 'player' || zone !== 'monster') return false;
+        const m = p.monsters[col];
+        return Boolean(m && hasNegativeAtkModifier(m));
       }
       if (cardId === 10) {
         if (side !== 'ai') return false;
@@ -950,7 +1208,8 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
       return isZoneLegalForCard(game, mode.cardId, side, zone, col, 1);
     }
     if (mode.kind === 'move_pick_from') {
-      if (side !== 'player' || zone !== 'monster' || !player.monsters[col]) return false;
+      const m = player.monsters[col];
+      if (side !== 'player' || zone !== 'monster' || !m || m.cannotVoluntaryMoveThisTurn) return false;
       return COLUMNS.some((c) => isAdjacent(col, c) && player.monsters[c] === null);
     }
     if (mode.kind === 'move_pick_to') {
@@ -1091,12 +1350,19 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
         return 'Sacrifício voluntário: clique em um monstro aliado Apto para enviar ao descarte e comprar 1 carta.';
       case 'recycle_pick':
         return 'Reciclagem: clique na mão em uma Magia Instantânea não ativável para descartar e comprar 1 carta.';
-      case 'fox_swap_pick':
-        return `Raposa Astuta: escolha um monstro aliado ocupado adjacente à ${colLabel(mode.fromCol)} para Trocar Posição.`;
+      case 'fox_swap_pick': {
+        const srcMonster = player.monsters[mode.fromCol];
+        const srcName = srcMonster ? getCard(srcMonster.cardId).name : 'Habilidade';
+        return `${srcName}: escolha um monstro aliado ocupado adjacente à ${colLabel(mode.fromCol)} para Trocar Posição.`;
+      }
       case 'spell_target': {
         const name = getCard(mode.cardId).name;
         if (PERMANENT_SPELLS.has(mode.cardId)) return `${name}: escolha uma Zona de Magia vazia.`;
         if (EQUIPMENT_SPELLS.has(mode.cardId)) return `${name}: clique no monstro aliado para equipar.`;
+        if (mode.cardId === 126) return `${name}: clique no monstro aliado sem modificador persistente.`;
+        if (mode.cardId === 75) return `${name}: clique no monstro Miríades pronto para transformar.`;
+        if (mode.cardId === 89) return `${name}: escolha a coluna vazia onde um aliado saiu neste turno.`;
+        if (mode.cardId === 112) return `${name}: clique no monstro aliado com modificador negativo de ATK.`;
         if (mode.cardId === 10) return `${name}: clique em uma Magia Permanente ou equipamento inimigo.`;
         if (mode.cardId === 24) return `${name}: clique em qualquer coluna com permanente ou equipamento (destrói em ambos os lados).`;
         if (mode.cardId === 19) return mode.step === 1 ? `${name}: escolha o monstro inimigo a mover.` : `${name}: escolha a coluna inimiga vazia de destino.`;
@@ -1116,7 +1382,10 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
   const canVoluntaryMove = useMemo(() => {
     if (!isPlayerActionPhase || player.bonusActionUsed || !canControllerMoveAllies(game, 'player')) return false;
     return COLUMNS.some(
-      (c) => player.monsters[c] !== null && COLUMNS.some((d) => isAdjacent(c, d) && player.monsters[d] === null)
+      (c) =>
+        player.monsters[c] !== null &&
+        !player.monsters[c]!.cannotVoluntaryMoveThisTurn &&
+        COLUMNS.some((d) => isAdjacent(c, d) && player.monsters[d] === null)
     );
   }, [game, isPlayerActionPhase, player]);
 
@@ -1131,6 +1400,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
   const selectedFieldCanMove =
     selectedFieldCol !== null &&
     Boolean(selectedFieldMonster) &&
+    !selectedFieldMonster?.cannotVoluntaryMoveThisTurn &&
     isPlayerActionPhase &&
     !player.bonusActionUsed &&
     canControllerMoveAllies(game, 'player') &&
@@ -1164,7 +1434,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
     const isFoxReady =
       side === 'player' &&
       isPlayerActionPhase &&
-      monster?.cardId === 46 &&
+      (monster?.cardId === 46 || monster?.cardId === 108) &&
       !monster.usedOncePerTurn &&
       COLUMNS.some((d) => isAdjacent(col, d) && player.monsters[d] !== null);
 
@@ -1181,7 +1451,13 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
       dragState?.overZone?.col === col;
     const activeAnim = zoneAnimMap[zoneKey];
     const exitGhost = !monster ? exitingCards[zoneKey] : undefined;
-    const idleDelay = `${((col * 0.75 + (side === 'ai' ? 1.5 : 0)) % 4.4).toFixed(2)}s`;
+    const isHiddenByFlight = flyingCards.some((f) => f.destZoneKey === zoneKey);
+    const isCombatReadyHighlight =
+      side === 'player' &&
+      game.phase === 'combat' &&
+      game.activePlayer === 'player' &&
+      Boolean(monster?.isReady && !monster.hasAttackedThisTurn);
+    const isDismantleTarget = mode.kind === 'spell_target' && mode.cardId === 10 && side === 'ai';
 
     return (
       <div
@@ -1214,16 +1490,15 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
       >
         {monster && card ? (
           <div
-            style={!activeAnim && !reducedMotion ? { animationDelay: idleDelay } : undefined}
-            className={`relative w-full h-full flex items-center justify-center gap-1 p-0.5 min-h-0 ${
-              !activeAnim && !reducedMotion ? 'anim-idle-monster' : ''
+            className={`relative w-full h-full flex items-center justify-center p-0.5 min-h-0 ${
+              isHiddenByFlight ? 'opacity-0' : ''
             }`}
           >
-            {/* Canonical 5:7.1 centered whole-card frame decoupled from landscape zone box */}
+            {/* Canonical 5:7.1 centered whole-card frame — NEVER squeezed by attached equipment */}
             <div
               className={`relative h-full aspect-[5/7.1] min-w-0 max-w-full shrink-0 ${
                 activeAnim ?? 'anim-summon'
-              }`}
+              } ${isCombatReadyHighlight && !reducedMotion ? 'anim-ready-combat' : ''}`}
             >
               <div className="absolute inset-0">
                 <GameCard
@@ -1244,7 +1519,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
                 />
               </div>
 
-              {/* Raposa Astuta (#46) inline swap trigger */}
+              {/* Raposa Astuta (#46) & Cervo de Espelho (#108) inline swap trigger */}
               {isFoxReady && mode.kind === 'idle' && (
                 <button
                   type="button"
@@ -1252,18 +1527,21 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
                     e.stopPropagation();
                     setMode({ kind: 'fox_swap_pick', fromCol: col });
                   }}
-                  aria-label="Usar habilidade da Raposa Astuta: Trocar Posição"
+                  aria-label={`Usar habilidade de ${card?.name ?? 'monstro'}: Trocar Posição`}
                   className="absolute top-1 right-1 z-20 p-1 bg-[#1A2429]/95 border border-[#81A7A0] text-[#81A7A0] hover:text-[#F4EFE4] cursor-pointer"
-                  title="Usar habilidade: Trocar Posição com aliado adjacente"
+                  title={`Usar habilidade (${card?.name ?? 'Trocar'}): Trocar Posição com aliado adjacente`}
                 >
                   <ArrowLeftRight size={10} />
                 </button>
               )}
             </div>
 
-            {/* Attached equipment moves with its monster group without clipping or stretching ratio */}
+            {/* Attached equipment rendered as compact bottom-edge plaques (never squeezes monster 5:7.1) */}
             {monster.attachedEquipment.length > 0 && (
-              <div className="flex flex-col gap-0.5 min-w-0 max-w-[44%] self-end pb-0.5">
+              <div
+                data-testid={`equip-plaques-${zoneKey}`}
+                className="pointer-events-none absolute bottom-0.5 inset-x-1 z-20 flex flex-wrap items-center justify-center gap-0.5"
+              >
                 {monster.attachedEquipment.map((eq) => {
                   const eqCard = getCard(eq.cardId);
                   return (
@@ -1272,14 +1550,18 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
-                        if (mode.kind === 'spell_target' && mode.cardId === 10 && side === 'ai') {
+                        if (isDismantleTarget) {
                           handleZoneClick(side, 'monster', col, eq.instanceId);
                         } else {
                           setInspected({ card: eqCard });
                         }
                       }}
-                      className="px-1 py-0.5 bg-[#2A1E14]/95 border border-[#F2B45B]/70 text-[7.5px] leading-tight font-medium text-[#FCE0A8] truncate text-left cursor-pointer hover:bg-[#3A281A]"
-                      title={`Equipamento anexado: ${eqCard.name}`}
+                      className={`pointer-events-auto max-w-[96%] px-1.5 py-[1px] border text-[7.5px] leading-tight font-semibold truncate text-center shadow-[0_2px_6px_rgba(0,0,0,0.88)] cursor-pointer transition-colors ${
+                        isDismantleTarget
+                          ? 'bg-[#3D2414]/96 border-[#FCE0A8] text-[#FFF1D6] ring-1 ring-[#F2B45B]'
+                          : 'bg-[#1F160F]/94 border-[#F2B45B]/75 text-[#FCE0A8] hover:bg-[#332215] hover:border-[#FCE0A8]'
+                      }`}
+                      title={`Equipamento anexado: ${eqCard.name}${isDismantleTarget ? ' (clique para desmontar)' : ''}`}
                     >
                       {eqCard.name}
                     </button>
@@ -1290,7 +1572,12 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
           </div>
         ) : exitGhost ? (
           <div className="pointer-events-none relative w-full h-full flex items-center justify-center p-0.5 min-h-0">
-            <div key={exitGhost.key} className="relative h-full aspect-[5/7.1] min-w-0 max-w-full shrink-0 anim-destroy-exit">
+            <div
+              key={exitGhost.key}
+              className={`relative h-full aspect-[5/7.1] min-w-0 max-w-full shrink-0 ${
+                exitGhost.mode === 'sacrifice' ? 'anim-sacrifice-exit' : 'anim-destroy-exit'
+              }`}
+            >
               <div className="absolute inset-0">
                 <GameCard
                   card={getCard(exitGhost.cardId)}
@@ -1360,8 +1647,8 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
                   card={card}
                   size="board"
                   customArtUrl={customArtMap[card.id]}
-                  counters={card.id === 22 ? sp.counters : undefined}
-                  maxCounters={card.id === 22 ? 3 : undefined}
+                  counters={card.id === 22 || card.growthCounterMax !== undefined ? sp.counters : undefined}
+                  maxCounters={card.growthCounterMax ?? (card.id === 22 ? 3 : undefined)}
                   reducedMotion={reducedMotion}
                 />
               </div>
@@ -1602,8 +1889,42 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
             </div>
           )}
 
-          {/* 16-zone grid: Opponent Spell -> Opponent Monster -> Seam (Col 1..4) -> Player Monster -> Player Spell */}
-          <div className="w-full max-w-[820px] xl:max-w-[980px] h-full mx-auto grid grid-rows-[minmax(0,1fr)_minmax(0,1fr)_26px_minmax(0,1fr)_minmax(0,1fr)] gap-1">
+          {/* Fast translucent turn/phase transition banner (pointer-events-none, no backdrop-blur) */}
+          {phaseBanner && (
+            <div
+              key={phaseBanner.key}
+              data-testid="phase-transition-banner"
+              style={{ '--banner-dur': `${phaseBanner.durationMs}ms` } as React.CSSProperties}
+              className={`pointer-events-none absolute left-1/2 top-1/2 z-30 px-7 py-2 border-y text-center shadow-[0_12px_36px_rgba(0,0,0,0.75)] ${
+                !reducedMotion ? 'anim-phase-banner' : '-translate-x-1/2 -translate-y-1/2'
+              } ${
+                phaseBanner.tone === 'combat'
+                  ? 'bg-[#1D1310]/88 border-[#E58A43]/80 text-[#FCE0A8]'
+                  : phaseBanner.tone === 'ai'
+                  ? 'bg-[#171216]/88 border-[#C98A7A]/70 text-[#F1DDD6]'
+                  : 'bg-[#10151C]/88 border-[#F2B45B]/75 text-[#F6EFE2]'
+              }`}
+            >
+              <p className="font-display text-sm sm:text-base font-bold uppercase tracking-[0.18em]">
+                {phaseBanner.title}
+              </p>
+              <p className="text-[10px] uppercase tracking-[0.22em] text-[#B9B0A0] tabular-nums">
+                {phaseBanner.subtitle}
+              </p>
+            </div>
+          )}
+
+          {/* 16-zone grid: calibrated board-only screen shake wrapper (never applied to modals) */}
+          <div
+            data-shake={boardShake ? `${boardShake.kind}-${boardShake.seq}` : undefined}
+            className={`w-full max-w-[820px] xl:max-w-[980px] h-full mx-auto grid grid-rows-[minmax(0,1fr)_minmax(0,1fr)_28px_minmax(0,1fr)_minmax(0,1fr)] gap-1 ${
+              boardShake && !reducedMotion
+                ? boardShake.kind === 'hero'
+                  ? 'anim-arena-shake-hero'
+                  : 'anim-arena-shake-hit'
+                : ''
+            }`}
+          >
             {/* Row 1: Opponent Spell Zones */}
             <div className="grid grid-cols-4 gap-2 min-h-0">
               {COLUMNS.map((col) => renderSpellZone('ai', col))}
@@ -1614,7 +1935,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
               {COLUMNS.map((col) => renderMonsterZone('ai', col))}
             </div>
 
-            {/* Row 3: Center Tactical Seam */}
+            {/* Row 3: Center Tactical Seam + raw combat outcome preview */}
             <div className="grid grid-cols-4 gap-2 items-center">
               {COLUMNS.map((col) => {
                 const isCombatHere = isPlayerCombatDecision && game.combatColumn === col;
@@ -1627,13 +1948,109 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
                       activeCombat: true,
                     })
                   : 0;
+                const defVal = defender
+                  ? getCombatAtk(game, 'ai', defender, {
+                      isAttacker: false,
+                      activeCombat: true,
+                    })
+                  : 0;
                 const directDmg = Math.floor(atkVal / 3);
+                const diff = atkVal - defVal;
+
+                const showPlayerPreview =
+                  !isCombatHere &&
+                  Boolean(attacker?.isReady && !attacker.hasAttackedThisTurn) &&
+                  (isPlayerActionPhase || (game.phase === 'combat' && game.activePlayer === 'player'));
+
+                const showAiPreview =
+                  !isCombatHere &&
+                  game.phase === 'combat' &&
+                  game.activePlayer === 'ai' &&
+                  Boolean(defender?.isReady && !defender.hasAttackedThisTurn);
+
+                let previewEl: React.ReactNode = null;
+                if (showPlayerPreview) {
+                  if (!defender) {
+                    previewEl = (
+                      <span
+                        data-testid={`seam-preview-${col}`}
+                        className="text-[9.5px] font-semibold text-[#F2B45B] truncate px-1"
+                        title={`Previsão bruta (sem Respostas): ataque direto de ${directDmg} PV`}
+                      >
+                        Direto +{directDmg} PV
+                      </span>
+                    );
+                  } else if (diff > 0) {
+                    previewEl = (
+                      <span
+                        data-testid={`seam-preview-${col}`}
+                        className="text-[9.5px] font-semibold text-[#F2B45B] truncate px-1"
+                        title={`Previsão bruta: ${atkVal} ATK vs ${defVal} ATK (+${diff} PV de dano)`}
+                      >
+                        {atkVal} × {defVal} (+{diff} PV)
+                      </span>
+                    );
+                  } else if (diff === 0) {
+                    previewEl = (
+                      <span
+                        data-testid={`seam-preview-${col}`}
+                        className="text-[9.5px] font-medium text-[#D8CFC0] truncate px-1"
+                        title={`Previsão bruta: ${atkVal} ATK vs ${defVal} ATK (Empate — ambos destruídos)`}
+                      >
+                        {atkVal} × {defVal} (Empate)
+                      </span>
+                    );
+                  } else {
+                    previewEl = (
+                      <span
+                        data-testid={`seam-preview-${col}`}
+                        className="text-[9.5px] font-medium text-[#E06D58] truncate px-1"
+                        title={`Previsão bruta: ${atkVal} ATK vs ${defVal} ATK (${diff} PV)`}
+                      >
+                        {atkVal} × {defVal} ({diff} PV)
+                      </span>
+                    );
+                  }
+                } else if (showAiPreview && defender) {
+                  const aiAtkVal = getCombatAtk(game, 'ai', defender, {
+                    isAttacker: true,
+                    defender: attacker,
+                    activeCombat: true,
+                  });
+                  if (!attacker) {
+                    const aiDir = Math.floor(aiAtkVal / 3);
+                    previewEl = (
+                      <span className="text-[9.5px] font-medium text-[#E06D58] truncate px-1">
+                        Ameaça -{aiDir} PV
+                      </span>
+                    );
+                  } else {
+                    const plDefVal = getCombatAtk(game, 'player', attacker, {
+                      isAttacker: false,
+                      activeCombat: true,
+                    });
+                    const aiDiff = aiAtkVal - plDefVal;
+                    previewEl = (
+                      <span
+                        className={`text-[9.5px] font-medium truncate px-1 ${
+                          aiDiff > 0 ? 'text-[#E06D58]' : aiDiff === 0 ? 'text-[#D8CFC0]' : 'text-[#81A7A0]'
+                        }`}
+                      >
+                        {aiAtkVal} × {plDefVal}
+                        {aiDiff > 0 ? ` (-${aiDiff})` : aiDiff === 0 ? ' (Emp.)' : ` (+${-aiDiff})`}
+                      </span>
+                    );
+                  }
+                }
+
                 return (
                   <div
                     key={`seam-${col}`}
-                    className={`h-full flex items-center justify-center gap-1.5 border-y text-[10px] tabular-nums ${
+                    className={`h-full flex items-center justify-center gap-1 border-y text-[10px] tabular-nums px-0.5 ${
                       isCombatHere
-                        ? 'border-[#F2B45B] bg-[#2B2014]/92 text-[#F2B45B]'
+                        ? 'border-[#F2B45B] bg-[#2B2014]/94 text-[#F2B45B]'
+                        : showPlayerPreview
+                        ? 'border-[#F2B45B]/30 bg-[#151412]/82 text-[#D6C9A7]'
                         : 'border-white/10 bg-[#0E1116]/75 text-[#8E877A]'
                     }`}
                   >
@@ -1642,23 +2059,39 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
                         <button
                           type="button"
                           onClick={() => runAction({ type: 'DECLARE_ATTACK', player: 'player', col })}
-                          className="px-2 py-0.5 bg-[#B36634] hover:bg-[#C6743E] text-[#0D0E11] font-bold text-[10px] cursor-pointer"
+                          className="px-1.5 py-0.5 bg-[#B36634] hover:bg-[#C6743E] text-[#0D0E11] font-bold text-[10px] cursor-pointer shrink-0"
                           title={
                             defender
-                              ? `Atacar ${getCard(defender.cardId).name} (ATK ${atkVal})`
-                              : `Ataque direto em coluna vazia: ${directDmg} PV`
+                              ? `Atacar ${getCard(defender.cardId).name} (${atkVal} × ${defVal})`
+                              : `Ataque direto em coluna vazia: +${directDmg} PV`
                           }
                         >
-                          Atacar {defender ? '' : `(${directDmg})`}
+                          Atacar {defender ? '' : `(+${directDmg})`}
                         </button>
+                        {defender && (
+                          <span
+                            data-testid={`seam-preview-${col}`}
+                            className={`text-[9px] font-semibold truncate hidden sm:inline ${
+                              diff > 0
+                                ? 'text-[#FCE0A8]'
+                                : diff === 0
+                                ? 'text-[#D8CFC0]'
+                                : 'text-[#E06D58]'
+                            }`}
+                          >
+                            {atkVal}×{defVal}
+                          </span>
+                        )}
                         <button
                           type="button"
                           onClick={() => runAction({ type: 'SKIP_ATTACK', player: 'player', col })}
-                          className="px-1.5 py-0.5 bg-[#1B2028] hover:bg-[#252C37] text-[#ECE6D8] border border-white/15 text-[10px] cursor-pointer"
+                          className="px-1.5 py-0.5 bg-[#1B2028] hover:bg-[#252C37] text-[#ECE6D8] border border-white/15 text-[10px] cursor-pointer shrink-0"
                         >
                           Pular
                         </button>
                       </>
+                    ) : previewEl ? (
+                      previewEl
                     ) : (
                       <span className="uppercase tracking-[0.16em] font-display">
                         Col. {col + 1}
@@ -2270,6 +2703,44 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
             selected={true}
             reducedMotion={true}
           />
+        </div>
+      )}
+
+      {/* TRANSIENT FLIP FLYING CARDS LAYER (whole-card 5:7.1 glides & swap arcs between columns) */}
+      {flyingCards.length > 0 && (
+        <div
+          aria-hidden="true"
+          data-testid="flying-cards-layer"
+          className="pointer-events-none absolute inset-0 z-[35] overflow-hidden"
+        >
+          {flyingCards.map((fc) => (
+            <div
+              key={fc.id}
+              className="absolute anim-fly-card"
+              style={
+                {
+                  left: `${fc.left}px`,
+                  top: `${fc.top}px`,
+                  width: `${fc.width}px`,
+                  height: `${fc.height}px`,
+                  '--fly-dx': `${fc.dx}px`,
+                  '--fly-dy': `${fc.dy}px`,
+                  '--fly-arc-y': `${fc.arcY}px`,
+                  '--fly-dur': `${fc.durationMs}ms`,
+                } as React.CSSProperties
+              }
+            >
+              <GameCard
+                card={getCard(fc.cardId)}
+                size="board"
+                customArtUrl={customArtMap[fc.cardId]}
+                currentAtk={fc.currentAtk}
+                combatAtkDelta={fc.combatAtkDelta}
+                isReady={fc.isReady}
+                reducedMotion={true}
+              />
+            </div>
+          ))}
         </div>
       )}
 

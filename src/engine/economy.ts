@@ -7,11 +7,12 @@ import {
   findCard,
   getCard,
   isStarterDeckId,
+  PlayableArchetype,
   Rarity,
   RARITY_META,
 } from '../data/cards';
 
-export type PackType = 'general' | 'independent' | 'ferruneos' | 'vigilia' | 'orun';
+export type PackType = 'general' | 'independent' | PlayableArchetype;
 
 export interface PackSpec {
   type: PackType;
@@ -19,7 +20,7 @@ export interface PackSpec {
   price: number;
   composition: string;
   description: string;
-  archetype?: 'ferruneos' | 'vigilia' | 'orun';
+  archetype?: PlayableArchetype;
   /** Exact probability notes shown BEFORE purchase (Doc Complementar §16) */
   oddsRows: Array<{
     rarity: Rarity;
@@ -42,6 +43,9 @@ export const PACK_PRICES: Record<PackType, number> = {
   ferruneos: 700,
   vigilia: 700,
   orun: 700,
+  miriades: 700,
+  companhia: 700,
+  seiva: 700,
 };
 
 /** Exact integer weights (Doc Complementar 1.0.0 §12.2) — no floating point rounding drift */
@@ -74,8 +78,8 @@ export const PACK_SPECS: PackSpec[] = [
     type: 'general',
     name: 'Pacote Geral',
     price: 350,
-    composition: '4 cartas de qualquer pool do catálogo (01–63)',
-    description: 'Opção mais acessível com acesso a todo o catálogo, incluindo os três Heróis Lendários.',
+    composition: '4 cartas de qualquer pool do catálogo (01–126)',
+    description: 'Opção mais acessível com acesso a todo o catálogo, incluindo os seis Heróis Lendários.',
     oddsRows: [
       { rarity: 'common', primaryPercent: '85%' },
       { rarity: 'uncommon', primaryPercent: '12%' },
@@ -88,7 +92,7 @@ export const PACK_SPECS: PackSpec[] = [
     type: 'independent',
     name: 'Pacote Independente',
     price: 600,
-    composition: '4 cartas da pool independente completa (21 cartas)',
+    composition: '4 cartas da pool independente completa (42 cartas)',
     description: 'Focado em criaturas, magias e respostas independentes utilizáveis em qualquer deck.',
     oddsRows: [
       { rarity: 'common', primaryPercent: '55,56%' },
@@ -144,6 +148,53 @@ export const PACK_SPECS: PackSpec[] = [
     ],
     poolNote:
       '*A tabela oficial (§12.1) não possui cartas Comuns em Despertos de Orun; nos 3 espaços do arquétipo os pesos exatos 25:14:5:1 são redistribuídos entre as raridades existentes.',
+  },
+  {
+    type: 'miriades',
+    name: 'Pacote Miríades',
+    price: 700,
+    archetype: 'miriades',
+    composition: '3 cartas de Miríades (14) + 1 independente da parcela Miríades (7)',
+    description: 'Maior direcionamento para transformações entre mão e deck e a Heroína Quimera das Muitas Formas.',
+    oddsRows: [
+      { rarity: 'common', primaryPercent: '55%', fourthSlotPercent: '55,56%' },
+      { rarity: 'uncommon', primaryPercent: '25%', fourthSlotPercent: '25,25%' },
+      { rarity: 'rare', primaryPercent: '14%', fourthSlotPercent: '14,14%' },
+      { rarity: 'epic', primaryPercent: '5%', fourthSlotPercent: '5,05%' },
+      { rarity: 'legendary', primaryPercent: '1%', fourthSlotPercent: '0%' },
+    ],
+  },
+  {
+    type: 'companhia',
+    name: 'Pacote Companhia do Elo',
+    price: 700,
+    archetype: 'companhia',
+    composition: '3 cartas da Companhia do Elo (14) + 1 independente da parcela Companhia (7)',
+    description: 'Maior direcionamento para vínculos, saídas de campo, trocas táticas e o Herói Mestre dos Laços.',
+    oddsRows: [
+      { rarity: 'common', primaryPercent: '55%', fourthSlotPercent: '55,56%' },
+      { rarity: 'uncommon', primaryPercent: '25%', fourthSlotPercent: '25,25%' },
+      { rarity: 'rare', primaryPercent: '14%', fourthSlotPercent: '14,14%' },
+      { rarity: 'epic', primaryPercent: '5%', fourthSlotPercent: '5,05%' },
+      { rarity: 'legendary', primaryPercent: '1%', fourthSlotPercent: '0%' },
+    ],
+  },
+  {
+    type: 'seiva',
+    name: 'Pacote Círculo da Seiva',
+    price: 700,
+    archetype: 'seiva',
+    composition: '3 cartas do Círculo da Seiva (14) + 1 independente da parcela Seiva (7)',
+    description: 'Maior direcionamento para árvores permanentes, marcadores de crescimento e o Herói Coração da Floresta.',
+    oddsRows: [
+      { rarity: 'common', primaryPercent: '55%', fourthSlotPercent: '58,51%*' },
+      { rarity: 'uncommon', primaryPercent: '25%', fourthSlotPercent: '26,60%*' },
+      { rarity: 'rare', primaryPercent: '14%', fourthSlotPercent: '14,89%*' },
+      { rarity: 'epic', primaryPercent: '5%', fourthSlotPercent: '0%*' },
+      { rarity: 'legendary', primaryPercent: '1%', fourthSlotPercent: '0%' },
+    ],
+    poolNote:
+      '*A parcela independente do Círculo da Seiva (#120–#126) não possui cartas Épicas; no 4º espaço os pesos exatos 55:25:14 (soma 94) são redistribuídos entre Comum, Incomum e Rara.',
   },
 ];
 
@@ -361,7 +412,7 @@ export function validateDeck(
   }
 
   for (const rawId of cardIds) {
-    if (typeof rawId !== 'number' || !Number.isInteger(rawId) || rawId < 1 || rawId > 63) {
+    if (typeof rawId !== 'number' || !Number.isInteger(rawId) || rawId < 1 || rawId > CARDS.length) {
       invalidIds.push(String(rawId));
       continue;
     }

@@ -1,4 +1,13 @@
-export type Archetype = 'ferruneos' | 'vigilia' | 'orun' | 'independent';
+import { EXPANSION_CARDS } from './expansionCards';
+
+export type PlayableArchetype =
+  | 'ferruneos'
+  | 'vigilia'
+  | 'orun'
+  | 'miriades'
+  | 'companhia'
+  | 'seiva';
+export type Archetype = PlayableArchetype | 'independent';
 export type CardClass = 'Guerreiro' | 'Mago' | 'Guardião' | 'Ladino' | 'Monstro';
 export type CardCategory = 'monster' | 'spell' | 'response';
 export type CardSubType =
@@ -8,10 +17,53 @@ export type CardSubType =
   | 'equipment'
   | 'response';
 export type Rarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary';
-export type MaterialProfile = 'metal' | 'ash' | 'stone' | 'arcane' | 'venom' | 'bone' | 'wind' | 'iron';
-export type ParticleProfile = 'sparks' | 'embers' | 'dust' | 'shards' | 'ash' | 'runes';
-export type HeroAnimationId = 'colosso-da-bigorna' | 'arauto-da-cinza' | 'tita-de-obsidiana' | null;
+export type MaterialProfile =
+  | 'metal'
+  | 'ash'
+  | 'stone'
+  | 'arcane'
+  | 'venom'
+  | 'bone'
+  | 'wind'
+  | 'iron'
+  | 'fur'
+  | 'feather'
+  | 'scale'
+  | 'wood'
+  | 'bloom'
+  | 'leather'
+  | 'moss';
+export type ParticleProfile =
+  | 'sparks'
+  | 'embers'
+  | 'dust'
+  | 'shards'
+  | 'ash'
+  | 'runes'
+  | 'pollen'
+  | 'leaves'
+  | 'spores'
+  | 'down'
+  | 'mist'
+  | 'trail-dust';
+export type HeroAnimationId =
+  | 'colosso-da-bigorna'
+  | 'arauto-da-cinza'
+  | 'tita-de-obsidiana'
+  | 'quimera-das-muitas-formas'
+  | 'mestre-dos-lacos'
+  | 'coracao-da-floresta'
+  | null;
 export type ResponseOutcomeVisual = 'block' | 'deflect' | 'cancel' | 'return';
+
+export const PLAYABLE_ARCHETYPES: PlayableArchetype[] = [
+  'ferruneos',
+  'vigilia',
+  'orun',
+  'miriades',
+  'companhia',
+  'seiva',
+];
 
 export interface CardDefinition {
   id: number;
@@ -33,6 +85,10 @@ export interface CardDefinition {
   countsAsPermanent: boolean;
   /** True for equipment with the permanent seal (occupies Spell Zone too). */
   hasPermanentSeal: boolean;
+  /** Target large-form card ID when this small monster can transform (Expansão 126). */
+  transformTargetCardId?: number;
+  /** Maximum public growth counters supported by this Permanent Tree spell (Expansão 126). */
+  growthCounterMax?: number;
   /** Clean, game-ready rules text faithful to GDD 1.0.3 mechanics */
   effectText: string;
   /** Unique dark-fantasy atmospheric quote (purely narrative, no rules) */
@@ -91,6 +147,33 @@ export const ARCHETYPE_META: Record<
     shadow: '#50565A',
     shapeLanguage: 'Polígonos monumentais, fissuras minerais e runas gravadas',
   },
+  miriades: {
+    label: 'Miríades',
+    shortLabel: 'Miríades',
+    epithet: 'Os Povos de Muitas Formas',
+    primary: '#51405F',
+    light: '#D2C4D9',
+    shadow: '#292630',
+    shapeLanguage: 'Silhuetas orgânicas variadas, chifres, penas, pelagem, escamas e marcas repetidas',
+  },
+  companhia: {
+    label: 'Companhia do Elo',
+    shortLabel: 'Companhia',
+    epithet: 'Os Guardiões do Vínculo',
+    primary: '#365B59',
+    light: '#C99B59',
+    shadow: '#302B2B',
+    shapeLanguage: 'Nós, correias, argolas, caminhos, trilhas e linhas de conexão',
+  },
+  seiva: {
+    label: 'Círculo da Seiva',
+    shortLabel: 'Seiva',
+    epithet: 'Os Guardiões do Florescimento',
+    primary: '#31533D',
+    light: '#C78BA7',
+    shadow: '#26372D',
+    shapeLanguage: 'Raízes entrelaçadas, anéis de crescimento, nervuras de folhas, pétalas e botões',
+  },
   independent: {
     label: 'Independente',
     shortLabel: 'Indep.',
@@ -145,19 +228,29 @@ export const RARITY_META: Record<
   },
 };
 
-/** Official Independent parcels for Archetype Packs (Doc Complementar 1.0.0 §10.1) */
-export const ARCHETYPE_INDEPENDENT_PARCELS: Record<'ferruneos' | 'vigilia' | 'orun', number[]> = {
+/** Official Independent parcels for Archetype Packs (Doc Complementar 1.0.0 §10.1 + Expansão 126) */
+export const ARCHETYPE_INDEPENDENT_PARCELS: Record<PlayableArchetype, number[]> = {
   ferruneos: [37, 38, 39, 40, 49, 51, 61],
   vigilia: [41, 42, 43, 44, 50, 52, 53],
   orun: [45, 46, 47, 48, 54, 62, 63],
+  miriades: [106, 107, 108, 109, 110, 111, 112],
+  companhia: [113, 114, 115, 116, 117, 118, 119],
+  seiva: [120, 121, 122, 123, 124, 125, 126],
 };
 
-/** Official Pools (Doc Complementar 1.0.0 §10) */
+/** Official Pools (Doc Complementar 1.0.0 §10 + Expansão 126) */
 export const ARCHETYPE_POOLS: Record<Archetype, number[]> = {
   ferruneos: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 55, 56],
   vigilia: [13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 57, 58],
   orun: [25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 59, 60],
-  independent: [37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 61, 62, 63],
+  miriades: [64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77],
+  companhia: [78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91],
+  seiva: [92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105],
+  independent: [
+    37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 61, 62, 63,
+    106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124,
+    125, 126,
+  ],
 };
 
 export const CARDS: CardDefinition[] = [
@@ -1825,6 +1918,7 @@ export const CARDS: CardDefinition[] = [
     accentColor: '#D6B88A',
     heroAnimation: null,
   },
+  ...EXPANSION_CARDS,
 ];
 
 export const CARD_MAP: Record<number, CardDefinition> = Object.fromEntries(
@@ -1968,6 +2062,90 @@ export const STARTER_DECKS: DeckDefinition[] = [
       [50, 1],
       [51, 1],
       [54, 2],
+    ]),
+  },
+  {
+    id: 'starter-miriades',
+    name: 'Ninhada das Muitas Formas',
+    description:
+      'Metamorfose individual, duplas de transformação e a Quimera das Muitas Formas. (Expansão — experimental)',
+    archetypeFocus: 'miriades',
+    isStarter: true,
+    cards: expandDeck([
+      [71, 1],
+      [67, 2],
+      [64, 2],
+      [68, 2],
+      [65, 2],
+      [69, 2],
+      [66, 2],
+      [70, 1],
+      [72, 2],
+      [73, 2],
+      [74, 1],
+      [75, 2],
+      [76, 1],
+      [77, 1],
+      [106, 2],
+      [107, 2],
+      [108, 2],
+      [112, 1],
+    ]),
+  },
+  {
+    id: 'starter-companhia',
+    name: 'Caravana do Elo',
+    description:
+      'Parceria por adjacência, gatilhos de entrada e saída de campo e o Mestre dos Laços. (Expansão — experimental)',
+    archetypeFocus: 'companhia',
+    isStarter: true,
+    cards: expandDeck([
+      [78, 1],
+      [79, 2],
+      [80, 2],
+      [81, 2],
+      [82, 2],
+      [83, 2],
+      [84, 1],
+      [85, 2],
+      [86, 2],
+      [87, 2],
+      [88, 2],
+      [89, 1],
+      [90, 1],
+      [91, 1],
+      [113, 2],
+      [114, 2],
+      [115, 2],
+      [117, 1],
+    ]),
+  },
+  {
+    id: 'starter-seiva',
+    name: 'Raízes do Florescimento',
+    description:
+      'Árvores Permanentes com marcadores de crescimento, fadas que florescem e o Coração da Floresta. (Expansão — experimental)',
+    archetypeFocus: 'seiva',
+    isStarter: true,
+    cards: expandDeck([
+      [100, 1],
+      [92, 2],
+      [93, 2],
+      [94, 2],
+      [95, 2],
+      [96, 2],
+      [97, 2],
+      [98, 2],
+      [99, 1],
+      [101, 2],
+      [102, 2],
+      [103, 1],
+      [104, 1],
+      [105, 1],
+      [120, 2],
+      [121, 2],
+      [122, 2],
+      [125, 1],
     ]),
   },
 ];

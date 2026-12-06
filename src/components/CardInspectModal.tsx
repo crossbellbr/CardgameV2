@@ -3,6 +3,8 @@ import { X } from 'lucide-react';
 import {
   ARCHETYPE_META,
   CardDefinition,
+  CARDS,
+  findCard,
   getCard,
   getCardTypeLabel,
   getMonsterClass,
@@ -119,6 +121,8 @@ export const CardInspectModal: React.FC<CardInspectModalProps> = ({
   const currentAtk = fieldMonster ? getCurrentAtk(fieldMonster) : card.baseAtk;
   const monsterClass = getMonsterClass(card);
   const fullArtSrc = customArtUrl ?? BUILTIN_CARD_ART[card.id];
+  const transformTarget = card.transformTargetCardId ? findCard(card.transformTargetCardId) : undefined;
+  const evolvesFrom = CARDS.find((c) => c.transformTargetCardId === card.id);
   const artSourceLabel = customArtUrl
     ? 'Arte personalizada (cache local)'
     : BUILTIN_CARD_ART[card.id]
@@ -222,6 +226,28 @@ export const CardInspectModal: React.FC<CardInspectModalProps> = ({
                   <p className="text-[#D99B8C] text-xs leading-relaxed">
                     <strong>Restrição:</strong> {card.downsideText}
                   </p>
+                )}
+                {(transformTarget || evolvesFrom || card.growthCounterMax !== undefined) && (
+                  <div className="text-xs text-[#C8C0B0] space-y-1 pt-1 border-t border-white/8">
+                    {transformTarget && (
+                      <p>
+                        <strong className="text-[#D2C4D9]">Transforma-se em:</strong> #{transformTarget.code}{' '}
+                        {transformTarget.name}
+                      </p>
+                    )}
+                    {evolvesFrom && (
+                      <p>
+                        <strong className="text-[#D2C4D9]">Forma evoluída de:</strong> #{evolvesFrom.code}{' '}
+                        {evolvesFrom.name}
+                      </p>
+                    )}
+                    {card.growthCounterMax !== undefined && (
+                      <p>
+                        <strong className="text-[#C78BA7]">Marcadores de crescimento:</strong> máx.{' '}
+                        {card.growthCounterMax}
+                      </p>
+                    )}
+                  </div>
                 )}
                 {card.flavorText && (
                   <blockquote className="border-t border-white/8 pt-2.5 mt-2.5 text-xs italic text-[#A9A090] leading-relaxed font-serif">

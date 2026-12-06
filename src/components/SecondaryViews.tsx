@@ -47,11 +47,11 @@ export const TutorialView: React.FC<{ onBack: () => void }> = ({ onBack }) => {
     },
     {
       title: '11. Heróis e Limites de Deck',
-      body: 'Todo deck contém exatamente 30 cartas: até 2 cópias de cada carta comum/mágica/resposta e no máximo 1 Herói Lendário no total. Os três arquétipos (Ferrúneos, Vigília de Véspera e Despertos de Orun) podem ser combinados livremente com cartas Independentes.',
+      body: 'Todo deck contém exatamente 30 cartas: até 2 cópias de cada carta comum/mágica/resposta e no máximo 1 Herói Lendário no total. Os seis arquétipos (Ferrúneos, Vigília de Véspera, Despertos de Orun, Miríades, Companhia do Elo e Círculo da Seiva) podem ser combinados livremente com cartas Independentes.',
     },
     {
       title: '12. Economia, Coleção e Progressão Local',
-      body: 'No primeiro acesso, você escolhe 1 dos 4 decks iniciais para formar sua coleção inicial (18 cartas únicas / 30 cópias). Os outros três decks iniciais continuam gratuitos como decks prontos apenas para jogar, sem conceder propriedade automática no construtor. Partidas concluídas concedem Pontos: 100 por vitória, 60 por empate, 40 por derrota e 0 por abandono. Use Pontos para abrir Pacote Geral (350), Independente (600) ou de Arquétipo (700).',
+      body: 'No primeiro acesso, você escolhe 1 dos 7 decks iniciais para formar sua coleção inicial. Os demais decks iniciais continuam gratuitos como decks prontos apenas para jogar, sem conceder propriedade automática no construtor. Partidas concluídas concedem Pontos: 100 por vitória, 60 por empate, 40 por derrota e 0 por abandono. Use Pontos para abrir Pacote Geral (350), Independente (600) ou de Arquétipo (700).',
     },
     {
       title: '13. Classes Exclusivas de Monstros e Controles',
@@ -59,7 +59,19 @@ export const TutorialView: React.FC<{ onBack: () => void }> = ({ onBack }) => {
     },
     {
       title: '14. Jornada da Estrela Oca (Modo Roguelike)',
-      body: 'Encare uma sequência ramificada de 5 etapas contra adversários com decks gerados aleatoriamente a partir de todo o catálogo de 63 cartas. Cada vitória libera os caminhos conectados até o Chefe Final e concluir a 5.ª etapa concede +100 Pontos de bônus (além das recompensas normais de partida). Derrota, empate ou desistência encerram a jornada imediatamente sem bônus.',
+      body: 'Encare uma sequência ramificada de 5 etapas contra adversários com decks gerados aleatoriamente a partir de todo o catálogo de 126 cartas. Cada vitória libera os caminhos conectados até o Chefe Final e concluir a 5.ª etapa concede +100 Pontos de bônus (além das recompensas normais de partida). Derrota, empate ou desistência encerram a jornada imediatamente sem bônus.',
+    },
+    {
+      title: '15. Transformações (Miríades e Seiva)',
+      body: 'Quando uma condição de transformação é cumprida, você pode substituir a carta-base por sua forma evoluída vinda da mão ou do deck (revelada e com o deck embaralhado em seguida), na mesma coluna. A carta anterior vai ao descarte sem contar como destruição, sacrifício ou saída de campo. A nova forma herda preparação, histórico de ataque no turno, equipamentos e modificador persistente.',
+    },
+    {
+      title: '16. Marcadores de Crescimento (Árvores)',
+      body: 'Árvores permanentes do Círculo da Seiva acumulam até 3 marcadores de crescimento próprios (distintos dos marcadores de cinzas da Pira das Cinzas). Cada estágio libera novos benefícios contínuos ou pontuais; se a árvore for destruída, seus marcadores são perdidos.',
+    },
+    {
+      title: '17. Saída de Campo (Companhia do Elo)',
+      body: 'Efeitos da Companhia do Elo reagem quando um monstro aliado sai de campo por destruição, sacrifício ou retorno à mão. Mover para outra coluna ou Transformar não disparam esses gatilhos. Nota: o balanceamento das cartas de expansão (#64–#126) é experimental até a conclusão de testes e simulações.',
     },
   ];
 

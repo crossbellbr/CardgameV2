@@ -43,7 +43,7 @@ const BOOSTER_THEMES: Record<PackType, BoosterTheme> = {
     foilEdge: '#8A7348',
     sealColor: '#D6B676',
     stripeColor: 'rgba(214, 182, 118, 0.22)',
-    tagline: 'Catálogo Completo · 01–63',
+    tagline: 'Catálogo Completo · 01–126',
     emblemTint: '#E5CA90',
   },
   independent: {
@@ -81,6 +81,33 @@ const BOOSTER_THEMES: Record<PackType, BoosterTheme> = {
     stripeColor: 'rgba(129, 167, 160, 0.22)',
     tagline: 'Ecos da Primeira Era',
     emblemTint: '#81A7A0',
+  },
+  miriades: {
+    accent: '#D2C4D9',
+    bodyBg: 'linear-gradient(160deg, #2B2233 0%, #141219 50%, #231C2A 100%)',
+    foilEdge: '#6E5880',
+    sealColor: '#D2C4D9',
+    stripeColor: 'rgba(210, 196, 217, 0.22)',
+    tagline: 'Povos de Muitas Formas',
+    emblemTint: '#D2C4D9',
+  },
+  companhia: {
+    accent: '#C99B59',
+    bodyBg: 'linear-gradient(160deg, #1E2F2E 0%, #151415 50%, #27201A 100%)',
+    foilEdge: '#365B59',
+    sealColor: '#C99B59',
+    stripeColor: 'rgba(201, 155, 89, 0.22)',
+    tagline: 'Guardiões do Vínculo',
+    emblemTint: '#C99B59',
+  },
+  seiva: {
+    accent: '#D9A5BE',
+    bodyBg: 'linear-gradient(160deg, #1C2E22 0%, #111814 50%, #241C21 100%)',
+    foilEdge: '#4A7358',
+    sealColor: '#C78BA7',
+    stripeColor: 'rgba(199, 139, 167, 0.22)',
+    tagline: 'Guardiões do Florescimento',
+    emblemTint: '#C78BA7',
   },
 };
 
@@ -438,7 +465,7 @@ export const PacksView: React.FC<PacksViewProps> = ({
         {/* Physical Booster Shelf */}
         <section
           aria-label="Seleção de pacotes selados"
-          className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4"
+          className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4"
         >
           {PACK_SPECS.map((spec) => {
             const active = selectedPack.type === spec.type;
@@ -613,14 +640,25 @@ export const PacksView: React.FC<PacksViewProps> = ({
                               : undefined
                           }
                         >
+                          {isRevealed &&
+                            (card.rarity === 'rare' ||
+                              card.rarity === 'epic' ||
+                              card.rarity === 'legendary') && (
+                              <div
+                                aria-hidden="true"
+                                className={`pack-reveal-halo pack-reveal-halo-${card.rarity}`}
+                              />
+                            )}
                           {isRevealed ? (
-                            <GameCard
-                              card={card}
-                              size="grid"
-                              customArtUrl={customArtMap[card.id]}
-                              reducedMotion={reducedMotion}
-                              onClick={() => setInspectCard(card)}
-                            />
+                            <div className="relative z-10 w-full h-full">
+                              <GameCard
+                                card={card}
+                                size="grid"
+                                customArtUrl={customArtMap[card.id]}
+                                reducedMotion={reducedMotion}
+                                onClick={() => setInspectCard(card)}
+                              />
+                            </div>
                           ) : (
                             <button
                               type="button"

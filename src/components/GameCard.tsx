@@ -107,6 +107,9 @@ function getSheenClass(card: CardDefinition): string {
   if (card.id === 1) return 'card-sheen-hero-1';
   if (card.id === 14) return 'card-sheen-hero-14';
   if (card.id === 25) return 'card-sheen-hero-25';
+  if (card.id === 71) return 'card-sheen-hero-71';
+  if (card.id === 78) return 'card-sheen-hero-78';
+  if (card.id === 100) return 'card-sheen-hero-100';
   return `card-sheen-${card.rarity}`;
 }
 
@@ -475,12 +478,29 @@ export const GameCard: React.FC<GameCardProps> = ({
           </div>
         )}
 
-        {/* Counters for Pira de Cinzas (#22) */}
+        {/* Counters: Growth counters (#102/#103) vs Ash counters (#22 Pira de Cinzas) */}
         {counters !== undefined && maxCounters !== undefined && (
-          <div className="absolute bottom-0.5 left-0.5 z-10 flex items-center gap-1 px-1 py-0.5 bg-[#161012]/92 border border-[#E58A43]/70 text-[8px] font-semibold tabular-nums text-[#E58A43]">
+          <div
+            className={`absolute bottom-0.5 left-0.5 z-10 flex items-center gap-1 px-1 py-0.5 border text-[8px] font-semibold tabular-nums ${
+              card.growthCounterMax !== undefined
+                ? 'bg-[#121D16]/94 border-[#C78BA7]/75 text-[#E8C5D5]'
+                : 'bg-[#161012]/92 border-[#E58A43]/70 text-[#E58A43]'
+            }`}
+          >
             <span>
-              Cinzas {Math.min(maxCounters, counters)}/{maxCounters}
+              {card.growthCounterMax !== undefined ? 'Cresc.' : 'Cinzas'}{' '}
+              {Math.min(maxCounters, counters)}/{maxCounters}
             </span>
+          </div>
+        )}
+
+        {/* Subtle non-intrusive transformation cue on small transformable monsters */}
+        {card.transformTargetCardId !== undefined && size !== 'board' && !isLocked && (
+          <div
+            className="absolute top-1 left-1 z-10 px-1 py-0.5 bg-[#12101A]/88 border border-[#D2C4D9]/45 text-[7.5px] font-semibold uppercase tracking-wider text-[#D2C4D9] pointer-events-none"
+            title={`Transforma-se na carta #${card.transformTargetCardId}`}
+          >
+            Muda
           </div>
         )}
 

@@ -6,15 +6,19 @@ import {
   columnHasAnyPermanent,
   COLUMNS,
   countAlliedMonsters,
+  findTransformCandidates,
   getAllPermanentTargets,
   getCombatAtk,
   getCurrentAtk,
   getLegalResponses,
   getOpponent,
+  hasNegativeAtkModifier,
   isAdjacent,
   isColumnLockedForSummon,
   isProtectedFromEnemyMove,
   isSpellZoneLocked,
+  isTransformConditionMet,
+  validateAction,
 } from './engine';
 import {
   ChoicePromptState,
@@ -48,7 +52,11 @@ export function decideAiAction(state: GameState, aiId: PlayerId = 'ai'): GameAct
   if (state.activePlayer !== aiId) return null;
 
   if (state.phase === 'action') {
-    return decideAiActionPhase(state, aiId);
+    const action = decideAiActionPhase(state, aiId);
+    if (validateAction(state, action).valid) return action;
+    // Deterministic safe fallback if an edge-case heuristic action was blocked
+    const hasReady = state.players[aiId].monsters.some((m) => m && m.isReady && !m.hasAttackedThisTurn);
+    return hasReady ? { type: 'ENTER_COMBAT', player: aiId } : { type: 'END_TURN', player: aiId };
   }
 
   if (state.phase === 'combat' && state.combatAwaitingDecision) {
@@ -170,9 +178,39 @@ function decideAiResponse(
         chosenDestCol: bestDest,
       };
     }
-    // #59 Lastro de Basalto: cancel -2 or worse on Orun 6+ (or -1 if opponent PV isn't decisive and monster is ready)
-    if (id === 59 && (rw.event.modValue ?? 0) <= -2) {
-      return { type: 'ACTIVATE_RESPONSE', player: aiId, handInstanceId: item.instance.instanceId };
+    // #59 Lastro de Basalto: cancel -2 or worse on Orun 6+, or -1 ATK when it flips combat outcome against visible opposing monster in the same column
+    if (id === 59) {
+      const modVal = rw.event.modValue ?? 0;
+      if (modVal <= -2) {
+        return { type: 'ACTIVATE_RESPONSE', player: aiId, handInstanceId: item.instance.instanceId };
+      }
+      if (modVal === -1 && rw.event.modTargetInstanceId) {
+        const targetCol = COLUMNS.find(
+          (c) => ps.monsters[c]?.instanceId === rw.event.modTargetInstanceId
+        );
+        if (targetCol !== undefined) {
+          const ally = ps.monsters[targetCol];
+          const enemy = opp.monsters[targetCol];
+          if (ally && enemy) {
+            const allyIsAttacker = state.activePlayer === aiId;
+            const curAllyAtk = getCombatAtk(state, aiId, ally, {
+              isAttacker: allyIsAttacker,
+              defender: enemy,
+              activeCombat: true,
+            });
+            const enemyAtk = getCombatAtk(state, oppId, enemy, {
+              isAttacker: !allyIsAttacker,
+              defender: ally,
+              activeCombat: true,
+            });
+            const beforeOutcome = Math.sign(curAllyAtk - enemyAtk);
+            const afterOutcome = Math.sign(Math.max(0, curAllyAtk + modVal) - enemyAtk);
+            if (afterOutcome < beforeOutcome) {
+              return { type: 'ACTIVATE_RESPONSE', player: aiId, handInstanceId: item.instance.instanceId };
+            }
+          }
+        }
+      }
     }
     // #60 Juramento do Monólito: preserve equipment/mods on Orun 6+, choosing the best adjacent swap matchup
     if (id === 60 && item.swapCols?.length) {
@@ -194,6 +232,73 @@ function decideAiResponse(
         handInstanceId: item.instance.instanceId,
         chosenSwapCol: bestSwap,
       };
+    }
+    // #76 Reflexo da Ninhada / #90 Interposição Leal: swap adjacent ally into unfavorable attack
+    if ((id === 76 || id === 90) && rw.event.attackColumn !== undefined && item.swapCols?.length) {
+      const col = rw.event.attackColumn;
+      const def = ps.monsters[col];
+      const atk = opp.monsters[col];
+      if (def && atk) {
+        const aAtk = getCombatAtk(state, oppId, atk, { isAttacker: true, defender: def, activeCombat: true });
+        const dAtk = getCombatAtk(state, aiId, def, { isAttacker: false, activeCombat: true });
+        if (aAtk > dAtk) {
+          const ranked = item.swapCols
+            .map((sc) => {
+              const cand = ps.monsters[sc]!;
+              const cAtk = getCombatAtk(state, aiId, cand, { isAttacker: false, activeCombat: true });
+              const score = cAtk >= aAtk ? 20 + (cAtk - aAtk) : (id === 76 && getCard(def.cardId).transformTargetCardId ? cAtk - dAtk + 2 : cAtk - dAtk - 1);
+              return { sc, score };
+            })
+            .sort((a, b) => b.score - a.score);
+          if (ranked[0] && ranked[0].score > 0) {
+            return {
+              type: 'ACTIVATE_RESPONSE',
+              player: aiId,
+              handInstanceId: item.instance.instanceId,
+              chosenSwapCol: ranked[0].sc,
+            };
+          }
+        }
+      }
+    }
+    // #77 Metamorfose Repentina: transform attacked Miríades ally (with -1 combat ATK) if it saves or upgrades decisively
+    if (id === 77 && rw.event.attackColumn !== undefined) {
+      const col = rw.event.attackColumn;
+      const def = ps.monsters[col];
+      const atk = opp.monsters[col];
+      if (def && atk) {
+        const targetId = getCard(def.cardId).transformTargetCardId;
+        if (targetId !== undefined) {
+          const bigBase = getCard(targetId).baseAtk ?? 0;
+          const aAtk = getCombatAtk(state, oppId, atk, { isAttacker: true, defender: def, activeCombat: true });
+          const dAtk = getCombatAtk(state, aiId, def, { isAttacker: false, activeCombat: true });
+          const approxBigAtk = Math.max(0, bigBase + (def.persistentModifier?.value ?? 0) - 1);
+          if (aAtk >= dAtk && approxBigAtk >= aAtk) {
+            return { type: 'ACTIVATE_RESPONSE', player: aiId, handInstanceId: item.instance.instanceId };
+          }
+        }
+      }
+    }
+    // #91 Chamado de Volta: always save an allied Companhia monster from enemy effect destruction
+    if (id === 91) {
+      return { type: 'ACTIVATE_RESPONSE', player: aiId, handInstanceId: item.instance.instanceId };
+    }
+    // #104 Pétalas de Proteção: boost Seiva defender near Tree (+2 combat ATK / reduce loss)
+    if (id === 104 && rw.event.attackColumn !== undefined) {
+      const col = rw.event.attackColumn;
+      const def = ps.monsters[col];
+      const atk = opp.monsters[col];
+      if (def && atk) {
+        const dAtk = getCombatAtk(state, aiId, def, { isAttacker: false, activeCombat: true });
+        const aAtk = getCombatAtk(state, oppId, atk, { isAttacker: true, defender: def, activeCombat: true });
+        if (aAtk >= dAtk && dAtk + 2 >= aAtk) {
+          return { type: 'ACTIVATE_RESPONSE', player: aiId, handInstanceId: item.instance.instanceId };
+        }
+      }
+    }
+    // #105 Raiz Inabalável: cancel enemy forced Move on Seiva ally near grown Tree
+    if (id === 105) {
+      return { type: 'ACTIVATE_RESPONSE', player: aiId, handInstanceId: item.instance.instanceId };
     }
   }
 
@@ -289,7 +394,8 @@ function decideAiChoice(
       if (!oppFacing) return { type: 'RESOLVE_CHOICE', player: aiId, optionId: null };
       return { type: 'RESOLVE_CHOICE', player: aiId, optionId: ch.options[0].id };
     }
-    case 'coruja_order': {
+    case 'coruja_order':
+    case 'gralha_order': {
       // Prefer picking a monster if AI has fewer than 2 monsters on field, else higher rarity/ATK
       const needMonster = countAlliedMonsters(state, aiId) < 2;
       const score = (id: number) => {
@@ -298,6 +404,140 @@ function decideAiChoice(
       };
       const best = ch.options.slice().sort((a, b) => score(b.cardId!) - score(a.cardId!))[0];
       return { type: 'RESOLVE_CHOICE', player: aiId, optionId: best.id };
+    }
+    case 'transform_choice': {
+      // Always prefer transforming — prefer pulling from deck to preserve hand advantage
+      const fromDeck = ch.options.find((o) => o.id.includes('deck'));
+      return { type: 'RESOLVE_CHOICE', player: aiId, optionId: (fromDeck ?? ch.options[0]).id };
+    }
+    case 'deck_peek_pick': {
+      const score = (id?: number) => {
+        if (!id) return 0;
+        const c = getCard(id);
+        return (c.isHero ? 12 : 0) + (c.baseAtk ?? 3) + (c.transformTargetCardId ? 4 : 0) + (c.growthCounterMax ? 6 : 0);
+      };
+      const best = ch.options.slice().sort((a, b) => score(b.cardId) - score(a.cardId))[0];
+      return { type: 'RESOLVE_CHOICE', player: aiId, optionId: best.id };
+    }
+    case 'scry_top_one': {
+      // Keep Heroes, strong monsters (ATK >= 4), or trees on top; otherwise send to bottom
+      const topCardId = (ch.context?.cardId as number | undefined) ?? ch.options[0]?.cardId;
+      const topCard = topCardId ? getCard(topCardId) : undefined;
+      const keep =
+        !topCard ||
+        topCard.isHero ||
+        (topCard.baseAtk ?? 0) >= 4 ||
+        topCard.growthCounterMax !== undefined ||
+        topCard.category === 'response';
+      const preferred = ch.options.find((o) => (keep ? o.id.includes('top') : o.id.includes('bottom')));
+      return { type: 'RESOLVE_CHOICE', player: aiId, optionId: (preferred ?? ch.options[0]).id };
+    }
+    case 'quimera_debuff_1':
+    case 'quimera_debuff_2':
+    case 'dama_lua_debuff':
+    case 'grifo_correntes_lock': {
+      // Target strongest opposing monster
+      const ranked = ch.options.slice().sort((a, b) => {
+        const ma = a.col !== undefined ? opp.monsters[a.col] : null;
+        const mb = b.col !== undefined ? opp.monsters[b.col] : null;
+        return (mb ? getCurrentAtk(mb) : 0) - (ma ? getCurrentAtk(ma) : 0);
+      });
+      return { type: 'RESOLVE_CHOICE', player: aiId, optionId: ranked[0].id };
+    }
+    case 'quimera_swap':
+    case 'grifo_carga_swap':
+    case 'cavalo_bruma_swap': {
+      // Swap only if it improves matchup score (or mandatory)
+      let bestOpt: string | null = ch.optional ? null : ch.options[0].id;
+      let bestGain = ch.optional ? 0 : -Infinity;
+      for (const o of ch.options) {
+        const cA = o.col;
+        const cB = o.secondaryCol ?? (ch.context?.sourceCol as ColumnIndex | undefined);
+        if (cA === undefined || cB === undefined) continue;
+        const cur = matchupScore(ps.monsters[cA], opp.monsters[cA]) + matchupScore(ps.monsters[cB], opp.monsters[cB]);
+        const nxt = matchupScore(ps.monsters[cB], opp.monsters[cA]) + matchupScore(ps.monsters[cA], opp.monsters[cB]);
+        if (nxt - cur > bestGain) {
+          bestGain = nxt - cur;
+          bestOpt = o.id;
+        }
+      }
+      return { type: 'RESOLVE_CHOICE', player: aiId, optionId: bestOpt };
+    }
+    case 'raposa_sela_move': {
+      const fromCol = ch.context?.fromCol as ColumnIndex | undefined;
+      if (fromCol === undefined) return { type: 'RESOLVE_CHOICE', player: aiId, optionId: ch.optional ? null : ch.options[0].id };
+      const ally = ps.monsters[fromCol];
+      if (!ally) return { type: 'RESOLVE_CHOICE', player: aiId, optionId: ch.optional ? null : ch.options[0].id };
+      const cur = matchupScore(ally, opp.monsters[fromCol]);
+      let bestOpt: string | null = ch.optional ? null : ch.options[0].id;
+      let bestGain = ch.optional ? 0.5 : -Infinity;
+      for (const o of ch.options) {
+        if (o.col === undefined) continue;
+        const gain = matchupScore(ally, opp.monsters[o.col]) - cur;
+        if (gain > bestGain) {
+          bestGain = gain;
+          bestOpt = o.id;
+        }
+      }
+      return { type: 'RESOLVE_CHOICE', player: aiId, optionId: bestOpt };
+    }
+    case 'domadora_buff':
+    case 'patio_buff':
+    case 'move_protect_ally':
+    case 'combat_death_buff':
+    case 'remove_neg_mod': {
+      // Target strongest/most valuable allied monster
+      const ranked = ch.options.slice().sort((a, b) => {
+        const ma = a.col !== undefined ? ps.monsters[a.col] : null;
+        const mb = b.col !== undefined ? ps.monsters[b.col] : null;
+        const sa = ma ? getCurrentAtk(ma) + (ma.isReady ? 2 : 0) + (getCard(ma.cardId).isHero ? 4 : 0) : 0;
+        const sb = mb ? getCurrentAtk(mb) + (mb.isReady ? 2 : 0) + (getCard(mb.cardId).isHero ? 4 : 0) : 0;
+        return sb - sa;
+      });
+      return { type: 'RESOLVE_CHOICE', player: aiId, optionId: ranked[0].id };
+    }
+    case 'mestre_lacos_choice': {
+      // Prefer draw when hand <= 4 and deck >= 4, otherwise buff
+      const preferDraw = ps.hand.length <= 4 && ps.deck.length >= 4;
+      const picked = ch.options.find((o) => (preferDraw ? o.id.includes('draw') : o.id.includes('buff')));
+      return { type: 'RESOLVE_CHOICE', player: aiId, optionId: (picked ?? ch.options[0]).id };
+    }
+    case 'cao_rastro_take':
+    case 'asobio_summon_card':
+    case 'estabulo_summon':
+    case 'texugo_recover': {
+      const ranked = ch.options.slice().sort((a, b) => {
+        const ca = a.cardId ? getCard(a.cardId) : null;
+        const cb = b.cardId ? getCard(b.cardId) : null;
+        return ((cb?.baseAtk ?? 0) + (cb?.isHero ? 6 : 0)) - ((ca?.baseAtk ?? 0) + (ca?.isHero ? 6 : 0));
+      });
+      return { type: 'RESOLVE_CHOICE', player: aiId, optionId: ranked[0].id };
+    }
+    case 'salamandra_return_eq': {
+      // #85 Salamandra optionally returns an allied Equipment to hand for +1 next combat ATK; prefer keeping equipment unless weak/mandatory
+      const enemyOpt = ch.options.find((o) => o.player === oppId);
+      if (enemyOpt) return { type: 'RESOLVE_CHOICE', player: aiId, optionId: enemyOpt.id };
+      return { type: 'RESOLVE_CHOICE', player: aiId, optionId: ch.optional ? null : ch.options[0].id };
+    }
+    case 'tree_growth_pick': {
+      // Pick tree closest to stage 2 or 3 (below max 3)
+      const ranked = ch.options.slice().sort((a, b) => {
+        const sa = a.col !== undefined ? ps.spells[a.col]?.counters ?? 0 : 0;
+        const sb = b.col !== undefined ? ps.spells[b.col]?.counters ?? 0 : 0;
+        return sb - sa;
+      });
+      return { type: 'RESOLVE_CHOICE', player: aiId, optionId: ranked[0].id };
+    }
+    case 'coracao_column': {
+      // Pick column with strongest ready Seiva/allied monster
+      const ranked = ch.options.slice().sort((a, b) => {
+        const ma = a.col !== undefined ? ps.monsters[a.col] : null;
+        const mb = b.col !== undefined ? ps.monsters[b.col] : null;
+        const sa = ma ? getCurrentAtk(ma) + (ma.isReady ? 4 : 0) : 0;
+        const sb = mb ? getCurrentAtk(mb) + (mb.isReady ? 4 : 0) : 0;
+        return sb - sa;
+      });
+      return { type: 'RESOLVE_CHOICE', player: aiId, optionId: ranked[0].id };
     }
     default:
       return { type: 'RESOLVE_CHOICE', player: aiId, optionId: ch.options[0].id };
@@ -485,10 +725,29 @@ function decideAiActionPhase(state: GameState, aiId: PlayerId): GameAction {
         }
         break;
       }
-      case 22:
+      case 22: {
+        // #22 Pira de Cinzas: avoid placing if #14 Arauto da Cinza is on board with no other disposable permanent (would be destroyed at End Phase with 0 value)
+        const hasArauto = ps.monsters.some((m) => m !== null && m.cardId === 14);
+        const otherPermanentCount =
+          ps.spells.filter((s) => s !== null && getCard(s.cardId).countsAsPermanent).length +
+          ps.monsters.reduce(
+            (sum, m) =>
+              sum +
+              (m ? m.attachedEquipment.filter((eq) => getCard(eq.cardId).countsAsPermanent).length : 0),
+            0
+          );
+        if (hasArauto && otherPermanentCount === 0) {
+          break;
+        }
+        const freeCol = COLUMNS.find((c) => ps.spells[c] === null && !isSpellZoneLocked(state, aiId, c));
+        if (freeCol !== undefined) {
+          return { type: 'ACTIVATE_SPELL', player: aiId, handInstanceId: inst.instanceId, target: { col: freeCol } };
+        }
+        break;
+      }
       case 49:
       case 50: {
-        // Pira de Cinzas / Terreno Instável / Fosso de Espinhos (avoid placing if Arauto is about to eat it immediately with 0 value unless no choice)
+        // Terreno Instável / Fosso de Espinhos
         const freeCol = COLUMNS.find((c) => ps.spells[c] === null && !isSpellZoneLocked(state, aiId, c));
         if (freeCol !== undefined) {
           return { type: 'ACTIVATE_SPELL', player: aiId, handInstanceId: inst.instanceId, target: { col: freeCol } };
@@ -608,13 +867,90 @@ function decideAiActionPhase(state: GameState, aiId: PlayerId): GameAction {
         }
         break;
       }
+      // --- Expansão 126: Magias & Equipamento ---
+      case 74:
+      case 88:
+      case 102:
+      case 103:
+      case 110:
+      case 111:
+      case 119:
+      case 124:
+      case 125: {
+        // Place permanent spells in open spell zone (for Trees #102/#103 prefer middle cols 1/2 to cover more adjacent allies)
+        const prefOrder: ColumnIndex[] = def.id === 102 || def.id === 103 || def.id === 124 ? [1, 2, 0, 3] : [0, 1, 2, 3];
+        const freeCol = prefOrder.find((c) => ps.spells[c] === null && !isSpellZoneLocked(state, aiId, c));
+        if (freeCol !== undefined) {
+          return { type: 'ACTIVATE_SPELL', player: aiId, handInstanceId: inst.instanceId, target: { col: freeCol } };
+        }
+        break;
+      }
+      case 117:
+      case 126: {
+        // Sela de Couro Lunar (#117) & Seiva Restauradora (#126): target strongest unmodified ally
+        const targets = COLUMNS.filter((c) => ps.monsters[c] && ps.monsters[c]!.persistentModifier === null)
+          .sort((a, b) => getCurrentAtk(ps.monsters[b]!) - getCurrentAtk(ps.monsters[a]!));
+        if (targets.length > 0) {
+          return { type: 'ACTIVATE_SPELL', player: aiId, handInstanceId: inst.instanceId, target: { col: targets[0] } };
+        }
+        break;
+      }
+      case 75: {
+        // Chamado da Forma: transform eligible Miríades monster immediately
+        const col = COLUMNS.find((c) => {
+          const m = ps.monsters[c];
+          if (!m) return false;
+          const d = getCard(m.cardId);
+          return (
+            d.archetype === 'miriades' &&
+            d.transformTargetCardId !== undefined &&
+            isTransformConditionMet(state, aiId, m) &&
+            findTransformCandidates(state, aiId, d.transformTargetCardId).length > 0
+          );
+        });
+        if (col !== undefined) {
+          return { type: 'ACTIVATE_SPELL', player: aiId, handInstanceId: inst.instanceId, target: { col } };
+        }
+        break;
+      }
+      case 89: {
+        // Assobio de Reunião: refill column vacated by Companhia ally this turn
+        const col = (ps.companhiaLeftColsThisTurn ?? []).find(
+          (c) => ps.monsters[c] === null && !isColumnLockedForSummon(state, aiId, c)
+        );
+        if (col !== undefined) {
+          return { type: 'ACTIVATE_SPELL', player: aiId, handInstanceId: inst.instanceId, target: { col } };
+        }
+        break;
+      }
+      case 112: {
+        // Pó das Escamas: cleanse negative ATK modifier on strongest debuffed ally
+        const targets = COLUMNS.filter((c) => ps.monsters[c] && hasNegativeAtkModifier(ps.monsters[c]!))
+          .sort((a, b) => (getCard(ps.monsters[b]!.cardId).baseAtk ?? 0) - (getCard(ps.monsters[a]!.cardId).baseAtk ?? 0));
+        if (targets.length > 0) {
+          return { type: 'ACTIVATE_SPELL', player: aiId, handInstanceId: inst.instanceId, target: { col: targets[0] } };
+        }
+        break;
+      }
+      case 118: {
+        // Laço de Amparo: place leave-field heal on ally likely to trade/die
+        if (ps.pv <= 18) {
+          const targetCol =
+            COLUMNS.find((c) => ps.monsters[c] && opp.monsters[c] && getCurrentAtk(opp.monsters[c]!) >= getCurrentAtk(ps.monsters[c]!)) ??
+            COLUMNS.find((c) => ps.monsters[c] !== null);
+          if (targetCol !== undefined) {
+            return { type: 'ACTIVATE_SPELL', player: aiId, handInstanceId: inst.instanceId, target: { col: targetCol } };
+          }
+        }
+        break;
+      }
     }
   }
 
-  // D2. #46 Raposa Astuta: 1/turn adjacent Swap Position when it clearly improves combat matchups or unlocks lethal
+  // D2. #46 Raposa Astuta & #108 Cervo de Espelho: 1/turn adjacent Swap Position when it clearly improves combat matchups or unlocks lethal
   for (const col of COLUMNS) {
     const fox = ps.monsters[col];
-    if (!fox || fox.cardId !== 46 || fox.usedOncePerTurn) continue;
+    if (!fox || (fox.cardId !== 46 && fox.cardId !== 108) || fox.usedOncePerTurn) continue;
     let bestAdj: { targetCol: ColumnIndex; gain: number } | null = null;
     for (const adj of COLUMNS) {
       if (!isAdjacent(col, adj)) continue;
@@ -670,11 +1006,22 @@ function decideAiActionPhase(state: GameState, aiId: PlayerId): GameAction {
     }
   }
 
-  // F. Voluntary Move: first check lethal empty-lane shift, then dodge unfavourable matchup (only if unequipped)
+  // F. Voluntary Move: trigger #66 Pisco transform, check lethal empty-lane shift, then dodge unfavourable matchup
   if (!ps.bonusActionUsed && canControllerMoveAllies(state, aiId)) {
+    // Priority 0: #66 Pisco das Fendas voluntary move to unlock transformation into #70 Grifo das Correntes
+    if (findTransformCandidates(state, aiId, 70).length > 0) {
+      for (const c of COLUMNS) {
+        const m = ps.monsters[c];
+        if (!m || m.cardId !== 66 || m.cannotVoluntaryMoveThisTurn || m.attachedEquipment.length > 0) continue;
+        const adjEmpty = COLUMNS.find((d) => isAdjacent(c, d) && ps.monsters[d] === null);
+        if (adjEmpty !== undefined) {
+          return { type: 'VOLUNTARY_MOVE', player: aiId, fromCol: c, toCol: adjEmpty };
+        }
+      }
+    }
     for (const c of COLUMNS) {
       const m = ps.monsters[c];
-      if (!m || !m.isReady || m.attachedEquipment.length > 0 || (m.persistentModifier?.value ?? 0) > 0) continue;
+      if (!m || !m.isReady || m.cannotVoluntaryMoveThisTurn || m.attachedEquipment.length > 0 || (m.persistentModifier?.value ?? 0) > 0) continue;
       if (!opp.monsters[c]) continue;
       const baseDirect = Math.floor((getCard(m.cardId).baseAtk ?? 0) / 3);
       if (baseDirect >= opp.pv && baseDirect >= 1) {
@@ -687,7 +1034,7 @@ function decideAiActionPhase(state: GameState, aiId: PlayerId): GameAction {
     for (const c of COLUMNS) {
       const m = ps.monsters[c];
       const e = opp.monsters[c];
-      if (!m || !e || m.attachedEquipment.length > 0 || (m.persistentModifier?.value ?? 0) > 0) continue;
+      if (!m || !e || m.cannotVoluntaryMoveThisTurn || m.attachedEquipment.length > 0 || (m.persistentModifier?.value ?? 0) > 0) continue;
       if (getCurrentAtk(e) > getCurrentAtk(m) + 1) {
         const safer = COLUMNS.find((d) => isAdjacent(c, d) && ps.monsters[d] === null && !opp.monsters[d]);
         if (safer !== undefined) {

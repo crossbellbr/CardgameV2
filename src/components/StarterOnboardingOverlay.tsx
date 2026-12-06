@@ -21,7 +21,16 @@ const SIGNATURE_CARD_BY_DECK: Record<string, number> = {
   'starter-vigilia': 14,
   'starter-orun': 25,
   'starter-errante': 46,
+  'starter-miriades': 71,
+  'starter-companhia': 78,
+  'starter-seiva': 100,
 };
+
+const EXPANSION_STARTER_IDS = new Set([
+  'starter-miriades',
+  'starter-companhia',
+  'starter-seiva',
+]);
 
 export const StarterOnboardingOverlay: React.FC<StarterOnboardingOverlayProps> = ({
   customArtMap,
@@ -58,7 +67,7 @@ export const StarterOnboardingOverlay: React.FC<StarterOnboardingOverlayProps> =
               <p className="text-sm text-[#B7B0A2] mt-1.5 max-w-3xl leading-relaxed">
                 Somente as cartas do deck escolhido passam a compor sua{' '}
                 <span className="text-[#EFE6D2] font-medium">coleção inicial (18 cartas únicas · 30 cópias)</span>.
-                Os outros três decks iniciais continuam{' '}
+                Os demais {STARTER_DECKS.length - 1} decks iniciais continuam{' '}
                 <span className="text-[#D9B675] font-medium">gratuitos como decks prontos para jogar</span>, mas sem
                 conceder propriedade automática de suas cartas no construtor.
               </p>
@@ -77,8 +86,8 @@ export const StarterOnboardingOverlay: React.FC<StarterOnboardingOverlayProps> =
           </div>
         </div>
 
-        {/* 4 Starter Deck cards */}
-        <div className="p-5 sm:p-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {/* Starter Deck cards (4 base + 3 expansion experimental) */}
+        <div className="p-5 sm:p-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 max-h-[68vh] overflow-y-auto">
           {STARTER_DECKS.map((deck: DeckDefinition) => {
             const isSelected = deck.id === selectedId;
             const meta = ARCHETYPE_META[deck.archetypeFocus];
@@ -114,8 +123,13 @@ export const StarterOnboardingOverlay: React.FC<StarterOnboardingOverlayProps> =
                       <ArchetypeCrest archetype={deck.archetypeFocus} size={16} />
                     </div>
                     <div className="min-w-0">
-                      <div className="text-[10px] uppercase tracking-[0.14em] text-[#A89E8E] leading-none mb-0.5">
-                        {meta.shortLabel}
+                      <div className="text-[10px] uppercase tracking-[0.14em] text-[#A89E8E] leading-none mb-0.5 flex items-center gap-1.5">
+                        <span>{meta.shortLabel}</span>
+                        {EXPANSION_STARTER_IDS.has(deck.id) && (
+                          <span className="text-[8.5px] text-[#D2C4D9] font-semibold">
+                            · Expansão
+                          </span>
+                        )}
                       </div>
                       <h2 className="font-display text-[13px] font-bold text-[#EFE6D2] leading-tight">
                         {deck.name}

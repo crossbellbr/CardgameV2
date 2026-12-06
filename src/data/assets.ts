@@ -78,12 +78,19 @@ export const GENERATED_ASSETS = {
   cardJuramentoMonolito: '/src/assets/images/card_juramento_monolito_1796466055082.jpg',
   cardInstintoSobrevivencia: '/src/assets/images/card_instinto_sobrevivencia_1796466058887.jpg',
   cardEsquivaInstintiva: '/src/assets/images/card_esquiva_instintiva_1796466059352.jpg',
+  // Expansion Batch 1 — 6 Painted Cards (#64, #71, #78, #80, #100, #102 — 69/126 total, 57 pending)
+  cardFilhoteBrumalio: '/src/assets/images/card_filhote_brumalio_1796473033998.jpg',
+  heroQuimeraMuitasFormas: '/src/assets/images/hero_quimera_muitas_formas_1796473036564.jpg',
+  heroMestreLacos: '/src/assets/images/hero_mestre_lacos_1796473038295.jpg',
+  cardCorcelLuar: '/src/assets/images/card_corcel_luar_1796473041140.jpg',
+  heroCoracaoFloresta: '/src/assets/images/hero_coracao_floresta_1796473042581.jpg',
+  cardMudaArvoreMae: '/src/assets/images/card_muda_arvore_mae_1796473043071.jpg',
 } as const;
 
 /**
- * Integrated painted raster artwork indexed by official card ID (1..63).
- * All 63/63 cards have genuine static painted image files registered here (0 pending).
- * CARD_ART_MANIFEST tracks every card truthfully against this registry.
+ * Integrated painted raster artwork indexed by official card ID (1..126).
+ * Currently 69/126 cards have genuine static painted image files (all #01–#63 + 6 expansion cards).
+ * Remaining 57 expansion cards stay honestly marked as `pending_illustration` in CARD_ART_MANIFEST.
  */
 export const BUILTIN_CARD_ART: Partial<Record<number, string>> = {
   1: GENERATED_ASSETS.heroColosso,
@@ -149,6 +156,13 @@ export const BUILTIN_CARD_ART: Partial<Record<number, string>> = {
   61: GENERATED_ASSETS.cardInstintoSobrevivencia,
   62: GENERATED_ASSETS.cardEsquivaInstintiva,
   63: GENERATED_ASSETS.cardQuebraRocha,
+  // Expansão 126 — Lote 1 (2 por nova facção: 3 Heróis Lendários + 3 ícones)
+  64: GENERATED_ASSETS.cardFilhoteBrumalio,
+  71: GENERATED_ASSETS.heroQuimeraMuitasFormas,
+  78: GENERATED_ASSETS.heroMestreLacos,
+  80: GENERATED_ASSETS.cardCorcelLuar,
+  100: GENERATED_ASSETS.heroCoracaoFloresta,
+  102: GENERATED_ASSETS.cardMudaArvoreMae,
 };
 
 /** Balanced default upward-biased focal fallback for custom imported artwork. */
@@ -228,6 +242,13 @@ export const CARD_ART_CROP_CLASS: Partial<Record<number, string>> = {
   61: 'object-center',
   62: 'object-[50%_54%]',
   63: 'object-[50%_38%]',
+  // Expansão 126 — Lote 1 (#64, #71, #78, #80, #100, #102)
+  64: 'object-[50%_36%]',
+  71: 'object-[50%_26%]',
+  78: 'object-[50%_24%]',
+  80: 'object-[50%_34%]',
+  100: 'object-[50%_46%]',
+  102: 'object-[50%_42%]',
 };
 
 /**
@@ -253,7 +274,7 @@ export interface CardArtManifestEntry {
 }
 
 /**
- * Formal artwork manifest covering all 63 cards truthfully.
+ * Formal artwork manifest covering all 126 cards truthfully.
  * Never marks procedural SVG fallbacks as completed painted illustrations.
  */
 export const CARD_ART_MANIFEST: CardArtManifestEntry[] = CARDS.map((card) => {

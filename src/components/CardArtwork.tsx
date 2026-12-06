@@ -9,7 +9,7 @@ interface CardArtworkProps {
 }
 
 /**
- * Renders the static flat artwork plane for any card (01..63).
+ * Renders the static flat artwork plane for any card (01..126).
  * Priority: user imported image -> built-in painted raster image -> temporary procedural vector fallback.
  * Never animates internal artwork layers; the entire card moves as a single physical unit.
  */
@@ -139,6 +139,38 @@ const BespokeCardSvg: React.FC<{ card: CardDefinition; className?: string }> = (
         </g>
       )}
 
+      {card.archetype === 'miriades' && (
+        <g opacity="0.52">
+          {/* Drifting twilight mist ribbons & concentric metamorphosis halos */}
+          <path d="M-10 154 Q65 98 120 132 T250 108 V300 H-10 Z" fill="#1E1A24" opacity="0.5" />
+          <circle cx="120" cy="116" r="74" fill="none" stroke="#D2C4D9" strokeWidth="1" strokeOpacity="0.26" strokeDasharray="10 8" />
+          <path d="M18 92 C60 44, 180 44, 222 92" fill="none" stroke="#D2C4D9" strokeWidth="1.2" strokeOpacity="0.32" />
+          <path d="M0 218 Q72 178 120 198 T240 184 V300 H0 Z" fill="#141118" />
+        </g>
+      )}
+
+      {card.archetype === 'companhia' && (
+        <g opacity="0.5">
+          {/* Caravan timber archways, trail horizon & brass mooring lines */}
+          <line x1="28" y1="0" x2="28" y2="300" stroke="#365B59" strokeWidth="6" strokeOpacity="0.35" />
+          <line x1="212" y1="0" x2="212" y2="300" stroke="#365B59" strokeWidth="6" strokeOpacity="0.35" />
+          <path d="M0 220 Q120 186 240 220 V300 H0 Z" fill="#171515" />
+          <path d="M76 300 Q106 232 120 194 Q134 232 164 300" fill="none" stroke="#C99B59" strokeWidth="1.2" strokeOpacity="0.35" />
+          <circle cx="120" cy="112" r="58" fill="none" stroke="#C99B59" strokeWidth="0.9" strokeOpacity="0.28" />
+        </g>
+      )}
+
+      {card.archetype === 'seiva' && (
+        <g opacity="0.55">
+          {/* Vaulted ancient canopy boughs & sunken moss clearing */}
+          <path d="M0 0 Q54 78 24 198 L0 242 Z" fill="#131E17" />
+          <path d="M240 0 Q186 78 216 198 L240 242 Z" fill="#131E17" />
+          <path d="M0 78 Q120 12 240 78" fill="none" stroke="#C78BA7" strokeWidth="1.2" strokeOpacity="0.3" />
+          <path d="M0 224 Q60 194 120 206 T240 194 V300 H0 Z" fill="#111A14" />
+          <circle cx="120" cy="108" r="62" fill="none" stroke="#D9C98F" strokeWidth="0.9" strokeOpacity="0.26" strokeDasharray="6 6" />
+        </g>
+      )}
+
       {card.archetype === 'independent' && (
         <g opacity="0.45">
           {/* Pale moon halo & wild misted horizon — NO faction crest */}
@@ -150,7 +182,7 @@ const BespokeCardSvg: React.FC<{ card: CardDefinition; className?: string }> = (
       )}
 
       {/* Bespoke subject artwork mapped directly to each card's literal identity */}
-      <g>{renderCardSubject(card.id, accent, primary, shadow, `url(#${uid}-rim)`)}</g>
+      <g>{renderCardSubject(card.id, accent, primary, shadow, `url(#${uid}-rim)`, card)}</g>
 
       {/* Response cards carry the signature curved return energy ribbon inside art */}
       {card.category === 'response' && (
@@ -199,7 +231,8 @@ function renderCardSubject(
   accent: string,
   primary: string,
   shadow: string,
-  rim: string
+  rim: string,
+  card: CardDefinition
 ): React.ReactNode {
   switch (id) {
     // 01 Colosso da Bigorna (fallback if image fails)
@@ -927,9 +960,62 @@ function renderCardSubject(
           <polygon points="154,96 172,102 158,114" fill={accent} />
         </g>
       );
-    default:
+    default: {
+      // Distinct provisional dark-fantasy geometric emblem for pending expansion cards (#64–#126)
+      if (card.growthCounterMax !== undefined) {
+        return (
+          <g>
+            <path d="M120 250 V128 M120 206 L78 248 M120 206 L162 248 M120 164 L82 126 M120 164 L158 126" stroke={accent} strokeWidth="4" strokeLinecap="round" fill="none" />
+            <circle cx="120" cy="108" r="48" fill={shadow} stroke={accent} strokeWidth="2.2" />
+            {[0, 72, 144, 216, 288].map((deg) => (
+              <path key={deg} d="M120 76 C132 88, 132 104, 120 112 C108 104, 108 88, 120 76 Z" transform={`rotate(${deg} 120 108)`} fill="#C78BA7" opacity="0.72" />
+            ))}
+            {[90, 120, 150].map((x) => (
+              <circle key={x} cx={x} cy="256" r="5" fill="#D9C98F" stroke={primary} strokeWidth="1.5" />
+            ))}
+          </g>
+        );
+      }
+      if (card.archetype === 'miriades') {
+        const tilt = ((id % 5) - 2) * 8;
+        return (
+          <g transform={`rotate(${tilt} 120 144)`}>
+            <path d="M36 128 C64 68, 104 82, 120 132 C136 82, 176 68, 204 128 C188 184, 154 214, 120 236 C86 214, 52 184, 36 128 Z" fill={shadow} stroke={rim} strokeWidth="2.4" />
+            <polygon points="120,76 146,138 120,196 94,138" fill={primary} stroke={accent} strokeWidth="1.8" />
+            {card.transformTargetCardId !== undefined && (
+              <circle cx="120" cy="138" r="14" fill="none" stroke={accent} strokeWidth="2" strokeDasharray="5 3" />
+            )}
+          </g>
+        );
+      }
+      if (card.archetype === 'companhia') {
+        return (
+          <g>
+            <circle cx="96" cy="144" r="46" fill={shadow} stroke={accent} strokeWidth="2.8" />
+            <circle cx="144" cy="144" r="46" fill="none" stroke="#5EA19B" strokeWidth="2.8" />
+            <polygon points="120,92 148,144 120,196 92,144" fill={primary} fillOpacity="0.45" stroke={accent} strokeWidth="1.6" />
+            <circle cx="120" cy="144" r="7" fill={accent} />
+          </g>
+        );
+      }
+      if (card.archetype === 'seiva') {
+        return (
+          <g>
+            {[0, 60, 120, 180, 240, 300].map((deg) => (
+              <path key={deg} d="M120 136 C140 108, 140 80, 120 66 C100 80, 100 108, 120 136 Z" transform={`rotate(${deg} 120 136)`} fill={shadow} stroke={deg % 120 === 0 ? accent : '#D9C98F'} strokeWidth="1.8" />
+            ))}
+            <circle cx="120" cy="136" r="16" fill={primary} stroke="#D9C98F" strokeWidth="2" />
+            <path d="M120 152 V246 M120 202 L86 242 M120 202 L154 242" stroke="#D9C98F" strokeWidth="2.5" strokeLinecap="round" fill="none" />
+          </g>
+        );
+      }
       return (
-        <polygon points="120,74 176,150 120,226 64,150" fill={shadow} stroke={accent} strokeWidth="2" />
+        <g>
+          <polygon points="120,66 180,144 120,224 60,144" fill={shadow} stroke={rim} strokeWidth="2.2" />
+          <circle cx="120" cy="144" r={28 + (id % 3) * 8} fill="none" stroke={accent} strokeWidth="1.6" strokeDasharray="10 6" />
+          <polygon points="120,114 142,144 120,174 98,144" fill={primary} fillOpacity="0.55" stroke={accent} strokeWidth="1.5" />
+        </g>
       );
+    }
   }
 }

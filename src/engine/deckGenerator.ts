@@ -5,9 +5,18 @@ export type OpponentStrategy =
   | 'pure_ferruneos'
   | 'pure_vigilia'
   | 'pure_orun'
+  | 'pure_miriades'
+  | 'pure_companhia'
+  | 'pure_seiva'
   | 'dual_ferr_vig'
   | 'dual_ferr_orun'
   | 'dual_vig_orun'
+  | 'dual_mir_comp'
+  | 'dual_mir_seiva'
+  | 'dual_comp_seiva'
+  | 'dual_fer_comp'
+  | 'dual_orun_seiva'
+  | 'dual_vig_mir'
   | 'aggro_independent'
   | 'defensive_control'
   | 'tri_risk';
@@ -128,6 +137,70 @@ const STRATEGY_PROFILES: Record<OpponentStrategy, StrategyProfile> = {
       return s;
     },
   },
+  pure_miriades: {
+    label: 'Ninhada Mutável',
+    summary: 'Cadeias de transformação entre mão e deck guiadas pela Quimera das Muitas Formas.',
+    primary: 'miriades',
+    deckNames: ['Eco das Muitas Formas', 'Asas do Crepúsculo', 'Poço das Mudas'],
+    targetMonsters: 19,
+    targetEquipment: 0,
+    targetResponses: 4,
+    heroWeight: 1,
+    scoreCard: (c) => {
+      let s = 1;
+      if (c.archetype === 'miriades') s += 15;
+      else if (c.id >= 106 && c.id <= 112) s += 9;
+      else if (c.archetype === 'independent') s += 4;
+      else return 0.12;
+      if (c.id === 64 || c.id === 65 || c.id === 66 || c.id === 67) s += 7;
+      if (c.id === 68 || c.id === 69 || c.id === 70 || c.id === 71) s += 7;
+      if (c.id === 72 || c.id === 74 || c.id === 75 || c.id === 76 || c.id === 77) s += 5;
+      if (c.id === 108 || c.id === 110 || c.id === 111 || c.id === 112) s += 4;
+      return s;
+    },
+  },
+  pure_companhia: {
+    label: 'Caravana do Elo',
+    summary: 'Vínculos entre criaturas, saídas de campo táticas e o Mestre dos Laços.',
+    primary: 'companhia',
+    deckNames: ['Passo da Caravana', 'Anéis da Fronteira', 'Guarda do Pátio'],
+    targetMonsters: 18,
+    targetEquipment: 2,
+    targetResponses: 4,
+    heroWeight: 1,
+    scoreCard: (c) => {
+      let s = 1;
+      if (c.archetype === 'companhia') s += 15;
+      else if (c.id >= 113 && c.id <= 119) s += 9;
+      else if (c.archetype === 'independent') s += 4;
+      else return 0.12;
+      if (c.id === 78 || c.id === 79 || c.id === 80 || c.id === 81 || c.id === 84 || c.id === 86) s += 6;
+      if (c.id === 88 || c.id === 89 || c.id === 90 || c.id === 91 || c.id === 117 || c.id === 118) s += 5;
+      if (c.id === 37 || c.id === 46) s += 3;
+      return s;
+    },
+  },
+  pure_seiva: {
+    label: 'Bosque Vivo',
+    summary: 'Árvores permanentes com marcadores de crescimento, cura e florescimento.',
+    primary: 'seiva',
+    deckNames: ['Raízes do Alvorecer', 'Santuário do Pólen', 'Coração Verde'],
+    targetMonsters: 17,
+    targetEquipment: 0,
+    targetResponses: 4,
+    heroWeight: 1,
+    scoreCard: (c) => {
+      let s = 1;
+      if (c.archetype === 'seiva') s += 15;
+      else if (c.id >= 120 && c.id <= 126) s += 9;
+      else if (c.archetype === 'independent') s += 4;
+      else return 0.12;
+      if (c.id === 100 || c.id === 102 || c.id === 103 || c.id === 92 || c.id === 93 || c.id === 98 || c.id === 99) s += 7;
+      if (c.id === 94 || c.id === 95 || c.id === 96 || c.id === 97 || c.id === 104 || c.id === 105) s += 5;
+      if (c.id === 121 || c.id === 124 || c.id === 125 || c.id === 126) s += 4;
+      return s;
+    },
+  },
   dual_ferr_vig: {
     label: 'Aço e Fuligem',
     summary: 'Combina a base ofensiva de Ferrúneos com dano direto e disrupção da Vigília.',
@@ -183,6 +256,115 @@ const STRATEGY_PROFILES: Record<OpponentStrategy, StrategyProfile> = {
       if (c.id === 13 || c.id === 15 || c.id === 19 || c.id === 22 || c.id === 24 || c.id === 58) s += 5;
       if (c.id === 27 || c.id === 29 || c.id === 31 || c.id === 32 || c.id === 33 || c.id === 36) s += 5;
       if (c.id === 14 || c.id === 25) s += 4;
+      return s;
+    },
+  },
+  dual_mir_comp: {
+    label: 'Penas e Rédeas',
+    summary: 'Une transformações das Miríades com trocas e proteção da Companhia do Elo.',
+    primary: 'miriades',
+    secondary: 'companhia',
+    deckNames: ['Bando Domado', 'Trilha das Mudas', 'Laço de Névoa'],
+    targetMonsters: 19,
+    targetEquipment: 1,
+    targetResponses: 4,
+    heroWeight: 0.9,
+    scoreCard: (c) => {
+      if (c.archetype !== 'miriades' && c.archetype !== 'companhia' && c.archetype !== 'independent') return 0.1;
+      let s = c.archetype === 'independent' ? 4 : 11;
+      if ([64, 66, 68, 70, 71, 75, 76, 77, 108, 111].includes(c.id)) s += 5;
+      if ([78, 79, 80, 84, 88, 90, 91, 117].includes(c.id)) s += 5;
+      return s;
+    },
+  },
+  dual_mir_seiva: {
+    label: 'Casulo e Flor',
+    summary: 'Acelera florescimentos e metamorfoses entre Miríades e Círculo da Seiva.',
+    primary: 'miriades',
+    secondary: 'seiva',
+    deckNames: ['Clareira Mutável', 'Metamorfose Viva', 'Broto e Asa'],
+    targetMonsters: 18,
+    targetEquipment: 0,
+    targetResponses: 4,
+    heroWeight: 0.9,
+    scoreCard: (c) => {
+      if (c.archetype !== 'miriades' && c.archetype !== 'seiva' && c.archetype !== 'independent') return 0.1;
+      let s = c.archetype === 'independent' ? 4 : 11;
+      if ([64, 65, 68, 69, 71, 72, 74, 75, 111].includes(c.id)) s += 5;
+      if ([92, 93, 95, 98, 99, 100, 102, 103, 121].includes(c.id)) s += 5;
+      return s;
+    },
+  },
+  dual_comp_seiva: {
+    label: 'Guarda da Clareira',
+    summary: 'Protege árvores permanentes enquanto cria valor com vínculos e retornos.',
+    primary: 'companhia',
+    secondary: 'seiva',
+    deckNames: ['Estábulo do Bosque', 'Senda das Raízes', 'Caravana Verde'],
+    targetMonsters: 18,
+    targetEquipment: 1,
+    targetResponses: 4,
+    heroWeight: 0.9,
+    scoreCard: (c) => {
+      if (c.archetype !== 'companhia' && c.archetype !== 'seiva' && c.archetype !== 'independent') return 0.1;
+      let s = c.archetype === 'independent' ? 4 : 11;
+      if ([78, 80, 81, 83, 86, 88, 91, 118].includes(c.id)) s += 5;
+      if ([94, 96, 97, 100, 101, 102, 103, 104, 125].includes(c.id)) s += 5;
+      return s;
+    },
+  },
+  dual_fer_comp: {
+    label: 'Aço e Rédea',
+    summary: 'Equipamentos de Ferrúneos com proteção de movimento e sinergia da Companhia.',
+    primary: 'ferruneos',
+    secondary: 'companhia',
+    deckNames: ['Ferradura de Guerra', 'Comboio Blindado', 'Guarda do Pátio'],
+    targetMonsters: 17,
+    targetEquipment: 4,
+    targetResponses: 4,
+    heroWeight: 0.9,
+    scoreCard: (c) => {
+      if (c.archetype !== 'ferruneos' && c.archetype !== 'companhia' && c.archetype !== 'independent') return 0.1;
+      let s = c.archetype === 'independent' ? 4 : 11;
+      if ([1, 2, 4, 7, 8, 9, 55, 56].includes(c.id)) s += 5;
+      if ([78, 79, 80, 84, 85, 88, 91, 117].includes(c.id)) s += 5;
+      return s;
+    },
+  },
+  dual_orun_seiva: {
+    label: 'Pedra e Raiz',
+    summary: 'Muralha territorial combinando gigantes de Orun e cura do Círculo da Seiva.',
+    primary: 'orun',
+    secondary: 'seiva',
+    deckNames: ['Monólito Musgoso', 'Bosque de Basalto', 'Raiz Ancestral'],
+    targetMonsters: 17,
+    targetEquipment: 2,
+    targetResponses: 4,
+    heroWeight: 0.9,
+    scoreCard: (c) => {
+      if (c.archetype !== 'orun' && c.archetype !== 'seiva' && c.archetype !== 'independent') return 0.1;
+      let s = c.archetype === 'independent' ? 4 : 11;
+      if ([25, 26, 28, 30, 34, 59, 60].includes(c.id)) s += 5;
+      if ([96, 97, 100, 102, 103, 104, 105, 125].includes(c.id)) s += 5;
+      return s;
+    },
+  },
+  dual_vig_mir: {
+    label: 'Cinza e Bruma',
+    summary: 'Movimento tático da Vigília acelerando as transformações das Miríades.',
+    primary: 'vigilia',
+    secondary: 'miriades',
+    deckNames: ['Bando das Cinzas', 'Voo da Fuligem', 'Bruma Ardente'],
+    targetMonsters: 17,
+    targetEquipment: 0,
+    targetResponses: 4,
+    heroWeight: 0.9,
+    scoreCard: (c) => {
+      if (c.archetype !== 'vigilia' && c.archetype !== 'miriades' && c.archetype !== 'independent') return 0.1;
+      let s = c.archetype === 'independent' ? 4 : 11;
+      if ([14, 15, 16, 17, 19, 20, 57, 58].includes(c.id)) s += 5;
+      if ([65, 66, 69, 70, 71, 75, 76, 77, 108].includes(c.id)) s += 5;
+      if (c.isEquipment) s *= 0.25;
       return s;
     },
   },
@@ -261,6 +443,15 @@ const STANDARD_OPPONENT_NAMES: Array<{ name: string; title: string; arch?: Arche
   { name: 'Ilsa de Orun', title: 'Cronista da Primeira Era', arch: 'orun' },
   { name: 'Bram Rochaforte', title: 'Sentinela da Fenda', arch: 'orun' },
   { name: 'Vaelor Obsidiana', title: 'Portador dos Selos', arch: 'orun' },
+  { name: 'Sylva da Bruma', title: 'Tecelã de Formas', arch: 'miriades' },
+  { name: 'Kaelor Pluma-Cinza', title: 'Observador das Mudas', arch: 'miriades' },
+  { name: 'Mirella Eco', title: 'Guia da Ninhada', arch: 'miriades' },
+  { name: 'Caleb das Rédeas', title: 'Condutor da Caravana', arch: 'companhia' },
+  { name: 'Helena do Pátio', title: 'Domadora Veterana', arch: 'companhia' },
+  { name: 'Tomas Sela-Lunar', title: 'Batedor do Elo', arch: 'companhia' },
+  { name: 'Elara da Seiva', title: 'Guardiã dos Brotos', arch: 'seiva' },
+  { name: 'Fausto Raiz-Funda', title: 'Cultivador do Bosque', arch: 'seiva' },
+  { name: 'Yara do Pólen', title: 'Sacerdotisa da Clareira', arch: 'seiva' },
   { name: 'Lira da Fronteira', title: 'Caçadora de Névoa', arch: 'independent' },
   { name: 'Garrik Errante', title: 'Mercenário das Colunas', arch: 'independent' },
   { name: 'Mara do Vale Seco', title: 'Rastreadora Solitária', arch: 'independent' },
@@ -271,6 +462,9 @@ const BOSS_OPPONENT_NAMES: Array<{ name: string; title: string; arch?: Archetype
   { name: 'Grão-Mestre Ignar', title: 'Senhor da Fornalha Oca', arch: 'ferruneos' },
   { name: 'Matriarca Solene', title: 'Primeira Chama da Vigília', arch: 'vigilia' },
   { name: 'Arconte Korrath', title: 'Voz do Monólito Vivo', arch: 'orun' },
+  { name: 'Soberana Vespera', title: 'Dama das Muitas Formas', arch: 'miriades' },
+  { name: 'Marechal Alaric', title: 'Primeiro Mestre do Elo', arch: 'companhia' },
+  { name: 'Anciã Silvana', title: 'Custódia da Árvore-Mãe', arch: 'seiva' },
   { name: 'O Espectro do Zênite', title: 'Guardião da Estrela Oca', arch: 'independent' },
 ];
 
@@ -288,16 +482,25 @@ function weightedPick<T>(items: T[], weights: number[], rng: () => number): T {
 
 function pickRandomStrategy(difficulty: OpponentDifficulty, rng: () => number): OpponentStrategy {
   const weights: Record<OpponentStrategy, number> = {
-    pure_ferruneos: 16,
-    pure_vigilia: 16,
-    pure_orun: 16,
-    dual_ferr_vig: 12,
-    dual_ferr_orun: 12,
-    dual_vig_orun: 12,
-    aggro_independent: difficulty <= 2 ? 15 : 10,
-    defensive_control: difficulty >= 3 ? 13 : 8,
-    // Rare risky tri-archetype mix (~5-7%)
-    tri_risk: difficulty >= 4 ? 7 : 4,
+    pure_ferruneos: 12,
+    pure_vigilia: 12,
+    pure_orun: 12,
+    pure_miriades: 12,
+    pure_companhia: 12,
+    pure_seiva: 12,
+    dual_ferr_vig: 7,
+    dual_ferr_orun: 7,
+    dual_vig_orun: 7,
+    dual_mir_comp: 7,
+    dual_mir_seiva: 7,
+    dual_comp_seiva: 7,
+    dual_fer_comp: 6,
+    dual_orun_seiva: 6,
+    dual_vig_mir: 6,
+    aggro_independent: difficulty <= 2 ? 12 : 8,
+    defensive_control: difficulty >= 3 ? 10 : 6,
+    // Rare risky multi-archetype mix
+    tri_risk: difficulty >= 4 ? 5 : 3,
   };
   return weightedPick(
     ALL_OPPONENT_STRATEGIES,
@@ -339,8 +542,36 @@ function buildValid30CardList(
     if (card.id === 35 && (counts.get(25) ?? 0) === 0) return 0.01;
     // Avoid dead Reparo de Campo (#11) if strategy runs almost no equipment
     if (card.id === 11 && profile.targetEquipment === 0) return 0.05;
+    // Boost paired transformation forms so decks don't run orphaned hatchlings
+    const transformPairs: Array<[number, number]> = [
+      [64, 68],
+      [65, 69],
+      [66, 70],
+      [67, 71],
+      [92, 98],
+      [93, 99],
+    ];
+    let pairBoost = 1;
+    for (const [smallId, bigId] of transformPairs) {
+      if (card.id === bigId && (counts.get(smallId) ?? 0) > 0 && (counts.get(bigId) ?? 0) === 0) {
+        pairBoost = 2.8;
+      }
+      if (card.id === smallId && (counts.get(bigId) ?? 0) > 0 && (counts.get(smallId) ?? 0) === 0) {
+        pairBoost = 2.4;
+      }
+    }
+    // Avoid #67 Criatura de Névoa without #71 Quimera das Muitas Formas
+    if (card.id === 67 && (counts.get(71) ?? 0) === 0) return 0.25;
+    // Pair trees (#102, #103) strongly with Seiva growth synergies
+    const treeCount = (counts.get(102) ?? 0) + (counts.get(103) ?? 0);
+    if ((card.id === 102 || card.id === 103) && (profile.primary === 'seiva' || profile.secondary === 'seiva') && treeCount < 3) {
+      pairBoost *= 2.2;
+    }
+    if ([92, 93, 94, 97, 101, 121].includes(card.id) && treeCount === 0 && profile.primary !== 'seiva' && profile.secondary !== 'seiva') {
+      pairBoost *= 0.35;
+    }
 
-    let base = profile.scoreCard(card);
+    let base = profile.scoreCard(card) * pairBoost;
     if (difficulty >= 4) {
       if (card.rarity === 'rare' || card.rarity === 'epic') base *= 1.25;
       if (card.id === 2 || card.id === 41 || card.id === 44) base *= 1.2;
@@ -461,7 +692,7 @@ function buildValid30CardList(
 }
 
 /**
- * Generates a fresh, legal 30-card opponent deck directly from the full 63-card catalog,
+ * Generates a fresh, legal 30-card opponent deck directly from the full 126-card catalog,
  * completely independent of the player's owned collection.
  */
 export function generateOpponentDeck(options: GenerateOpponentOptions = {}): GeneratedOpponent {

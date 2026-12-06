@@ -111,7 +111,7 @@ export const ArtStudioView: React.FC<ArtStudioViewProps> = ({
           </button>
           <div>
             <h1 className="font-display text-xl font-bold text-[#F4EFE4]">
-              Ateliê de Arte · Manifesto das 63 Cartas
+              Ateliê de Arte · Manifesto das {CARD_ART_MANIFEST.length} Cartas
             </h1>
             <p className="text-xs text-[#9C9588]">
               Registro oficial de ilustrações pintadas integradas, cartas pendentes (vetorial provisória) e prompts de direção visual
@@ -148,7 +148,7 @@ export const ArtStudioView: React.FC<ArtStudioViewProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5 text-xs">
-          {(['all', 'ferruneos', 'vigilia', 'orun', 'independent'] as const).map((a) => (
+          {(['all', 'ferruneos', 'vigilia', 'orun', 'miriades', 'companhia', 'seiva', 'independent'] as const).map((a) => (
             <button
               key={a}
               type="button"

@@ -75,13 +75,21 @@ export interface RoguelikeBattleResolution {
 const STAGE_LABELS: Record<1 | 2 | 3 | 4 | 5, string[]> = {
   1: ['Portão das Cinzas'],
   2: ['Corredor de Ferro', 'Fenda Fumegante', 'Senda da Névoa'],
-  3: ['Forja Abandonada', 'Altar de Carvão', 'Arco de Basalto'],
-  4: ['Câmara dos Selos', 'Bastião Interior'],
+  3: ['Forja Abandonada', 'Clareira da Seiva', 'Arco de Basalto'],
+  4: ['Câmara dos Selos', 'Bastião do Elo'],
   5: ['Coração da Estrela Oca'],
 };
 
 const VALID_STRATEGIES = new Set<string>(ALL_OPPONENT_STRATEGIES);
-const VALID_ARCHETYPES = new Set<string>(['ferruneos', 'vigilia', 'orun', 'independent']);
+const VALID_ARCHETYPES = new Set<string>([
+  'ferruneos',
+  'vigilia',
+  'orun',
+  'miriades',
+  'companhia',
+  'seiva',
+  'independent',
+]);
 
 /**
  * Creates a fresh finite 5-stage branching Roguelike run ("Jornada da Estrela Oca").

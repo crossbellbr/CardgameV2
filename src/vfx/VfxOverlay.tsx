@@ -43,6 +43,10 @@ interface ActiveSvgEffect {
     | 'hero-colosso'
     | 'hero-arauto'
     | 'hero-tita'
+    | 'hero-quimera'
+    | 'hero-mestre'
+    | 'hero-coracao'
+    | 'transform'
     | 'attack'
     | 'impact'
     | 'destroy'
@@ -148,9 +152,13 @@ export const VfxOverlay = React.forwardRef<VfxOverlayHandle, VfxOverlayProps>(
     const reducedRef = useRef(reducedMotion);
     const onMetricsRef = useRef(onMetrics);
 
+    const METRICS_THROTTLE_MS = 150;
+    const hadSvgEffectsRef = useRef<boolean>(false);
+    const canvasActiveRef = useRef<boolean>(false);
+    const lastMetricsAtRef = useRef<number>(0);
+
     const [renderEffects, setRenderEffects] = useState<ActiveSvgEffect[]>([]);
     const [canvasActive, setCanvasActive] = useState(false);
-    const [particleCount, setParticleCount] = useState(0);
     const [bounds, setBounds] = useState<{ w: number; h: number }>({ w: 1280, h: 720 });
 
     pausedRef.current = paused;
@@ -250,6 +258,26 @@ export const VfxOverlay = React.forwardRef<VfxOverlayHandle, VfxOverlayProps>(
       }
     };
 
+    const hexToRgba = (hex: string, a: number): string => {
+      if (!hex.startsWith('#')) return hex;
+      const clean = hex.slice(1);
+      const full = clean.length === 3
+        ? clean[0] + clean[0] + clean[1] + clean[1] + clean[2] + clean[2]
+        : clean;
+      const num = parseInt(full, 16);
+      if (Number.isNaN(num)) return `rgba(242,180,91,${a})`;
+      const r = (num >> 16) & 255;
+      const g = (num >> 8) & 255;
+      const b = num & 255;
+      return `rgba(${r},${g},${b},${clamp01(a).toFixed(3)})`;
+    };
+
+    const syncDomParticleCount = (count: number) => {
+      const val = String(count);
+      containerRef.current?.setAttribute('data-particle-count', val);
+      canvasRef.current?.setAttribute('data-particle-count', val);
+    };
+
     const drawCanvas = () => {
       const canvas = canvasRef.current;
       if (!canvas) return;
@@ -264,71 +292,159 @@ export const VfxOverlay = React.forwardRef<VfxOverlayHandle, VfxOverlayProps>(
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
       const pool = poolRef.current;
+
+      // Pass 1: Soft atmospheric smoke / dust / mineral flecks (source-over)
+      ctx.globalCompositeOperation = 'source-over';
       for (let i = 0; i < pool.length; i++) {
         const p = pool[i];
         if (!p.alive) continue;
-        const alpha = clamp01(1 - p.life / p.maxLife);
-        ctx.save();
-        ctx.globalAlpha = alpha * 0.92;
-        ctx.translate(p.x, p.y);
-        ctx.rotate(p.rot);
-        ctx.fillStyle = p.color;
-        ctx.strokeStyle = p.color;
+        if (p.shape === 'spark' || p.shape === 'ember' || p.shape === 'diamond') continue;
 
-        switch (p.shape) {
-          case 'spark':
-            ctx.lineWidth = Math.max(1.2, p.size * 0.38);
-            ctx.beginPath();
-            ctx.moveTo(-p.size * 1.9, 0);
-            ctx.lineTo(p.size * 1.9, 0);
-            ctx.stroke();
-            break;
-          case 'ember':
-            ctx.beginPath();
-            ctx.arc(0, 0, p.size * 0.65, 0, Math.PI * 2);
-            ctx.fill();
-            break;
-          case 'ash':
-            ctx.fillRect(-p.size * 0.9, -p.size * 0.35, p.size * 1.8, p.size * 0.7);
-            break;
-          case 'polygon':
-            ctx.beginPath();
-            ctx.moveTo(0, -p.size);
-            ctx.lineTo(p.size * 0.85, -p.size * 0.2);
-            ctx.lineTo(p.size * 0.5, p.size * 0.9);
-            ctx.lineTo(-p.size * 0.75, p.size * 0.6);
-            ctx.lineTo(-p.size * 0.8, -p.size * 0.45);
-            ctx.closePath();
-            ctx.fill();
-            break;
-          case 'shard':
-            ctx.beginPath();
-            ctx.moveTo(-p.size * 1.3, -p.size * 0.45);
-            ctx.lineTo(p.size * 1.4, 0);
-            ctx.lineTo(-p.size * 0.35, p.size * 0.95);
-            ctx.closePath();
-            ctx.fill();
-            break;
-          case 'diamond':
-            ctx.beginPath();
-            ctx.moveTo(0, -p.size);
-            ctx.lineTo(p.size * 0.7, 0);
-            ctx.lineTo(0, p.size);
-            ctx.lineTo(-p.size * 0.7, 0);
-            ctx.closePath();
-            ctx.fill();
-            break;
-          case 'smoke': {
-            const grow = 1 + (p.life / p.maxLife) * 1.45;
-            ctx.globalAlpha = alpha * 0.36;
-            ctx.beginPath();
-            ctx.arc(0, 0, p.size * grow, 0, Math.PI * 2);
-            ctx.fill();
-            break;
-          }
+        const lifeT = clamp01(p.life / p.maxLife);
+        const fade = Math.pow(1 - lifeT, 1.35);
+
+        if (p.shape === 'smoke') {
+          const radius = Math.max(2, p.size * (0.95 + lifeT * 1.85));
+          const grad = ctx.createRadialGradient(p.x, p.y, radius * 0.08, p.x, p.y, radius);
+          grad.addColorStop(0, hexToRgba(p.color, fade * 0.34));
+          grad.addColorStop(0.55, hexToRgba(p.color, fade * 0.16));
+          grad.addColorStop(1, hexToRgba(p.color, 0));
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, radius, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (p.shape === 'ash') {
+          const r = Math.max(1.2, p.size * (0.85 + lifeT * 0.55));
+          const grad = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r * 1.6);
+          grad.addColorStop(0, hexToRgba(p.color, fade * 0.62));
+          grad.addColorStop(0.55, hexToRgba(p.color, fade * 0.25));
+          grad.addColorStop(1, hexToRgba(p.color, 0));
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, r * 1.6, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          // Soft tapered mineral/metal dust sliver (replaces chunky flat polygon/shard)
+          const speed = Math.hypot(p.vx, p.vy);
+          const tail = Math.min(18, Math.max(p.size * 1.2, speed * 0.055));
+          const ang = speed > 6 ? Math.atan2(p.vy, p.vx) : p.rot;
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(ang);
+          const grad = ctx.createLinearGradient(-tail, 0, p.size * 0.9, 0);
+          grad.addColorStop(0, hexToRgba(p.color, 0));
+          grad.addColorStop(0.65, hexToRgba(p.color, fade * 0.48));
+          grad.addColorStop(1, hexToRgba('#F6ECDA', fade * 0.72));
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, (tail + p.size) * 0.5, Math.max(0.9, p.size * 0.28), 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
         }
-        ctx.restore();
       }
+
+      // Pass 2: Additive luminous sparks, embers & energy motes (globalCompositeOperation = 'lighter')
+      ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < pool.length; i++) {
+        const p = pool[i];
+        if (!p.alive) continue;
+        if (p.shape !== 'spark' && p.shape !== 'ember' && p.shape !== 'diamond') continue;
+
+        const lifeT = clamp01(p.life / p.maxLife);
+        const fade = Math.pow(1 - lifeT, 1.18);
+        const speed = Math.hypot(p.vx, p.vy);
+        const velAngle = speed > 4 ? Math.atan2(p.vy, p.vx) : p.rot;
+
+        if (p.shape === 'spark') {
+          const tailLen = Math.min(34, Math.max(p.size * 2.2, speed * 0.115));
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(velAngle);
+
+          const tailGrad = ctx.createLinearGradient(-tailLen, 0, p.size * 0.7, 0);
+          tailGrad.addColorStop(0, hexToRgba(p.color, 0));
+          tailGrad.addColorStop(0.55, hexToRgba(p.color, fade * 0.65));
+          tailGrad.addColorStop(1, hexToRgba('#FFF4DF', fade * 0.95));
+
+          ctx.strokeStyle = tailGrad;
+          ctx.lineWidth = Math.max(1.1, p.size * 0.42 * (1 - lifeT * 0.35));
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(-tailLen, 0);
+          ctx.lineTo(p.size * 0.5, 0);
+          ctx.stroke();
+
+          // Soft additive halo at spark tip
+          const tipR = Math.max(2, p.size * 1.35);
+          const tipGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, tipR);
+          tipGrad.addColorStop(0, hexToRgba('#FFF6E5', fade * 0.85));
+          tipGrad.addColorStop(0.45, hexToRgba(p.color, fade * 0.35));
+          tipGrad.addColorStop(1, hexToRgba(p.color, 0));
+          ctx.fillStyle = tipGrad;
+          ctx.beginPath();
+          ctx.arc(0, 0, tipR, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        } else if (p.shape === 'ember') {
+          const tailLen = Math.min(20, Math.max(p.size * 1.4, speed * 0.075));
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(velAngle);
+
+          if (speed > 12) {
+            const trail = ctx.createLinearGradient(-tailLen, 0, 0, 0);
+            trail.addColorStop(0, hexToRgba(p.color, 0));
+            trail.addColorStop(1, hexToRgba(p.color, fade * 0.55));
+            ctx.strokeStyle = trail;
+            ctx.lineWidth = Math.max(1, p.size * 0.52 * (1 - lifeT * 0.4));
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(-tailLen, 0);
+            ctx.lineTo(0, 0);
+            ctx.stroke();
+          }
+
+          const haloR = Math.max(2.2, p.size * (1.8 - lifeT * 0.45));
+          const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, haloR);
+          grad.addColorStop(0, hexToRgba('#FFF1D6', fade * 0.9));
+          grad.addColorStop(0.38, hexToRgba(p.color, fade * 0.58));
+          grad.addColorStop(1, hexToRgba(p.color, 0));
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(0, 0, haloR, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        } else {
+          // diamond -> luminous soft astral gleam with velocity streak
+          const tailLen = Math.min(22, Math.max(p.size * 1.5, speed * 0.08));
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(velAngle);
+          const streak = ctx.createLinearGradient(-tailLen, 0, p.size * 1.2, 0);
+          streak.addColorStop(0, hexToRgba(p.color, 0));
+          streak.addColorStop(0.6, hexToRgba(p.color, fade * 0.52));
+          streak.addColorStop(1, hexToRgba('#FFFFFF', fade * 0.78));
+          ctx.strokeStyle = streak;
+          ctx.lineWidth = Math.max(1, p.size * 0.36);
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(-tailLen, 0);
+          ctx.lineTo(p.size * 0.9, 0);
+          ctx.stroke();
+
+          const r = Math.max(2, p.size * 1.55);
+          const g = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
+          g.addColorStop(0, hexToRgba('#FFFFFF', fade * 0.8));
+          g.addColorStop(0.45, hexToRgba(p.color, fade * 0.42));
+          g.addColorStop(1, hexToRgba(p.color, 0));
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(0, 0, r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+      ctx.globalCompositeOperation = 'source-over';
     };
 
     const stopLoopIfIdle = (aliveParticles: number) => {
@@ -338,9 +454,16 @@ export const VfxOverlay = React.forwardRef<VfxOverlayHandle, VfxOverlayProps>(
           rafRef.current = null;
         }
         drawCanvas();
-        setCanvasActive(false);
-        setParticleCount(0);
-        setRenderEffects([]);
+        syncDomParticleCount(0);
+        if (canvasActiveRef.current) {
+          canvasActiveRef.current = false;
+          setCanvasActive(false);
+        }
+        if (hadSvgEffectsRef.current) {
+          hadSvgEffectsRef.current = false;
+          setRenderEffects([]);
+        }
+        lastMetricsAtRef.current = performance.now();
         onMetricsRef.current?.({
           canvasActive: false,
           activeParticles: 0,
@@ -359,7 +482,7 @@ export const VfxOverlay = React.forwardRef<VfxOverlayHandle, VfxOverlayProps>(
 
       const dt = pausedRef.current ? 0 : rawDt * speedRef.current;
 
-      // Update pooled particles
+      // Update pooled particles imperatively (zero React setState when only Canvas 2D is active)
       const pool = poolRef.current;
       let aliveParticles = 0;
       for (let i = 0; i < pool.length; i++) {
@@ -382,7 +505,7 @@ export const VfxOverlay = React.forwardRef<VfxOverlayHandle, VfxOverlayProps>(
       }
 
       // Update SVG active effects
-      if (dt > 0) {
+      if (dt > 0 && effectsRef.current.length > 0) {
         const dtMs = dt * 1000;
         const next: ActiveSvgEffect[] = [];
         for (const fx of effectsRef.current) {
@@ -400,22 +523,49 @@ export const VfxOverlay = React.forwardRef<VfxOverlayHandle, VfxOverlayProps>(
         return;
       }
 
-      setParticleCount(aliveParticles);
-      setRenderEffects(effectsRef.current.map((e) => ({ ...e })));
-      onMetricsRef.current?.({
-        canvasActive: true,
-        activeParticles: aliveParticles,
-        activeEffects: effectsRef.current.length,
-        lastDurationMs: lastDurationRef.current,
-      });
+      // Only trigger React renders while SVG effects are actually active (plus one clear on drop to 0)
+      const svgCount = effectsRef.current.length;
+      if (svgCount > 0) {
+        hadSvgEffectsRef.current = true;
+        setRenderEffects(effectsRef.current.map((e) => ({ ...e })));
+      } else if (hadSvgEffectsRef.current) {
+        hadSvgEffectsRef.current = false;
+        setRenderEffects([]);
+      }
+
+      // Throttle metrics callback & DOM attribute sync (~150 ms)
+      if (now - lastMetricsAtRef.current >= METRICS_THROTTLE_MS) {
+        lastMetricsAtRef.current = now;
+        syncDomParticleCount(aliveParticles);
+        onMetricsRef.current?.({
+          canvasActive: true,
+          activeParticles: aliveParticles,
+          activeEffects: svgCount,
+          lastDurationMs: lastDurationRef.current,
+        });
+      }
 
       rafRef.current = requestAnimationFrame(tick);
     };
 
     const ensureLoop = () => {
+      const now = performance.now();
       if (rafRef.current === null) {
-        lastFrameRef.current = performance.now();
-        setCanvasActive(true);
+        lastFrameRef.current = now;
+        if (!canvasActiveRef.current) {
+          canvasActiveRef.current = true;
+          setCanvasActive(true);
+        }
+        let aliveParticles = 0;
+        for (const p of poolRef.current) if (p.alive) aliveParticles++;
+        syncDomParticleCount(aliveParticles);
+        lastMetricsAtRef.current = now;
+        onMetricsRef.current?.({
+          canvasActive: true,
+          activeParticles: aliveParticles,
+          activeEffects: effectsRef.current.length,
+          lastDurationMs: lastDurationRef.current,
+        });
         rafRef.current = requestAnimationFrame(tick);
       }
     };
@@ -457,6 +607,12 @@ export const VfxOverlay = React.forwardRef<VfxOverlayHandle, VfxOverlayProps>(
                 ? 'hero-arauto'
                 : event.heroAnimation === 'tita-de-obsidiana'
                 ? 'hero-tita'
+                : event.heroAnimation === 'quimera-das-muitas-formas'
+                ? 'hero-quimera'
+                : event.heroAnimation === 'mestre-dos-lacos'
+                ? 'hero-mestre'
+                : event.heroAnimation === 'coracao-da-floresta'
+                ? 'hero-coracao'
                 : 'hero-colosso';
             pushEffect({
               id,
@@ -496,6 +652,42 @@ export const VfxOverlay = React.forwardRef<VfxOverlayHandle, VfxOverlayProps>(
                 spreadX: 38,
                 spreadY: 12,
               });
+            } else if (heroKind === 'hero-quimera') {
+              spawnParticles(target.x, target.y, 28, '#D2C4D9', '#51405F', 'diamond', {
+                speedMin: 55,
+                speedMax: 205,
+                gravity: -35,
+                lifeMin: 0.85,
+                lifeMax: 1.65,
+                sizeMin: 3,
+                sizeMax: 6.5,
+                spreadX: 40,
+                spreadY: 28,
+              });
+            } else if (heroKind === 'hero-mestre') {
+              spawnParticles(target.x, target.y, 28, '#C99B59', '#365B59', 'spark', {
+                speedMin: 60,
+                speedMax: 195,
+                gravity: 40,
+                lifeMin: 0.75,
+                lifeMax: 1.5,
+                sizeMin: 2.8,
+                sizeMax: 5.8,
+                spreadX: 36,
+                spreadY: 20,
+              });
+            } else if (heroKind === 'hero-coracao') {
+              spawnParticles(target.x, target.y, 28, '#C78BA7', '#D9C98F', 'ember', {
+                speedMin: 35,
+                speedMax: 150,
+                gravity: -55,
+                lifeMin: 0.95,
+                lifeMax: 1.8,
+                sizeMin: 2.8,
+                sizeMax: 6,
+                spreadX: 42,
+                spreadY: 24,
+              });
             } else {
               spawnParticles(target.x, target.y, 28, '#81A7A0', '#4A555E', 'polygon', {
                 speedMin: 55,
@@ -509,6 +701,60 @@ export const VfxOverlay = React.forwardRef<VfxOverlayHandle, VfxOverlayProps>(
                 spreadY: 22,
               });
             }
+            break;
+          }
+
+          case 'monster-transformed': {
+            pushEffect({
+              id,
+              kind: 'transform',
+              rarity: event.rarity,
+              archetype: event.archetype,
+              responseVisual: 'return',
+              source,
+              target,
+              elapsed: 0,
+              duration: Math.max(950, rParams.durationMs),
+            });
+            spawnParticles(
+              target.x,
+              target.y,
+              Math.min(24, rParams.particleCount + 4),
+              pal.primary,
+              event.archetype === 'seiva' ? '#D9C98F' : pal.secondary,
+              'diamond',
+              {
+                speedMin: 45,
+                speedMax: 165,
+                gravity: -45,
+                lifeMin: 0.45,
+                lifeMax: 0.95,
+                spreadX: 28,
+                spreadY: 32,
+              }
+            );
+            break;
+          }
+
+          case 'card-returned': {
+            pushEffect({
+              id,
+              kind: 'move',
+              rarity: event.rarity,
+              archetype: event.archetype,
+              responseVisual: 'return',
+              source,
+              target,
+              elapsed: 0,
+              duration: FEEDBACK_DURATIONS_MS.swap,
+            });
+            spawnParticles(source.x, source.y, 9, pal.primary, pal.secondary, 'diamond', {
+              speedMin: 30,
+              speedMax: 95,
+              gravity: -30,
+              lifeMin: 0.28,
+              lifeMax: 0.48,
+            });
             break;
           }
 
@@ -727,89 +973,41 @@ export const VfxOverlay = React.forwardRef<VfxOverlayHandle, VfxOverlayProps>(
               elapsed: 0,
               duration: FEEDBACK_DURATIONS_MS.destroy,
             });
-            // Material-authentic breakup per archetype (bounded within MAX_SIMULTANEOUS_PARTICLES = 90)
-            if (event.archetype === 'ferruneos') {
-              spawnParticles(target.x, target.y, 9, '#5A626A', '#A85E32', 'polygon', {
-                speedMin: 70,
-                speedMax: 190,
-                gravity: 210,
-                lifeMin: 0.34,
+            // Atmospheric dissolution particles tailored to each archetype (bounded within MAX_SIMULTANEOUS_PARTICLES = 90)
+            spawnParticles(target.x, target.y, 7, pal.smoke, pal.dark, 'smoke', {
+              speedMin: 18,
+              speedMax: 72,
+              gravity: event.archetype === 'vigilia' || event.archetype === 'seiva' ? -40 : 12,
+              lifeMin: 0.36,
+              lifeMax: 0.68,
+              sizeMin: 10,
+              sizeMax: 18,
+              spreadX: 22,
+              spreadY: 26,
+            });
+            spawnParticles(
+              target.x,
+              target.y,
+              12,
+              pal.primary,
+              pal.secondary,
+              event.archetype === 'vigilia' || event.archetype === 'seiva'
+                ? 'ember'
+                : event.archetype === 'ferruneos' || event.archetype === 'companhia'
+                ? 'spark'
+                : 'diamond',
+              {
+                speedMin: 68,
+                speedMax: 215,
+                gravity: event.archetype === 'vigilia' ? -75 : event.archetype === 'orun' ? 120 : 55,
+                lifeMin: 0.28,
                 lifeMax: 0.58,
-                sizeMin: 4.2,
-                sizeMax: 7.8,
-                spreadX: 22,
-                spreadY: 28,
-              });
-              spawnParticles(target.x, target.y, 8, '#F2B45B', '#E58A43', 'spark', {
-                speedMin: 90,
-                speedMax: 225,
-                gravity: 130,
-                lifeMin: 0.24,
-                lifeMax: 0.46,
                 sizeMin: 2.2,
-                sizeMax: 4.4,
-                spreadX: 16,
-                spreadY: 20,
-              });
-            } else if (event.archetype === 'vigilia') {
-              spawnParticles(target.x, target.y, 9, '#E58A43', '#9E3D2E', 'ember', {
-                speedMin: 35,
-                speedMax: 135,
-                gravity: -95,
-                lifeMin: 0.38,
-                lifeMax: 0.68,
-                sizeMin: 2.5,
-                sizeMax: 5,
-                spreadX: 24,
-                spreadY: 28,
-              });
-              spawnParticles(target.x, target.y, 6, '#3C363B', '#6A6267', 'smoke', {
-                speedMin: 22,
-                speedMax: 72,
-                gravity: -45,
-                lifeMin: 0.42,
-                lifeMax: 0.72,
-                sizeMin: 8,
-                sizeMax: 15,
-                spreadX: 20,
-                spreadY: 22,
-              });
-            } else if (event.archetype === 'orun') {
-              spawnParticles(target.x, target.y, 10, '#28333B', '#4F5960', 'polygon', {
-                speedMin: 55,
-                speedMax: 170,
-                gravity: 240,
-                lifeMin: 0.36,
-                lifeMax: 0.62,
-                sizeMin: 5,
-                sizeMax: 8.5,
-                spreadX: 24,
-                spreadY: 30,
-              });
-              spawnParticles(target.x, target.y, 6, '#81A7A0', '#B8D4CE', 'diamond', {
-                speedMin: 50,
-                speedMax: 145,
-                gravity: 40,
-                lifeMin: 0.3,
-                lifeMax: 0.52,
-                sizeMin: 2.8,
-                sizeMax: 5.2,
+                sizeMax: 4.8,
                 spreadX: 18,
                 spreadY: 22,
-              });
-            } else {
-              spawnParticles(target.x, target.y, 12, '#A8B0B2', '#4D5258', 'shard', {
-                speedMin: 60,
-                speedMax: 185,
-                gravity: 175,
-                lifeMin: 0.34,
-                lifeMax: 0.56,
-                sizeMin: 4,
-                sizeMax: 7.5,
-                spreadX: 22,
-                spreadY: 28,
-              });
-            }
+              }
+            );
             break;
           }
 
@@ -825,23 +1023,34 @@ export const VfxOverlay = React.forwardRef<VfxOverlayHandle, VfxOverlayProps>(
               elapsed: 0,
               duration: FEEDBACK_DURATIONS_MS.tie,
             });
-            spawnParticles(source.x, source.y, 9, '#C98A7A', '#565D66', 'polygon', {
-              speedMin: 60,
-              speedMax: 175,
-              gravity: 165,
+            const midX = (source.x + target.x) * 0.5;
+            const midY = (source.y + target.y) * 0.5;
+            spawnParticles(source.x, source.y, 5, '#4A3C3F', '#2E2628', 'smoke', {
+              speedMin: 20,
+              speedMax: 68,
+              gravity: -15,
               lifeMin: 0.34,
-              lifeMax: 0.58,
-              sizeMin: 4,
-              sizeMax: 7.5,
+              lifeMax: 0.62,
+              sizeMin: 9,
+              sizeMax: 16,
             });
-            spawnParticles(target.x, target.y, 10, '#C98A7A', '#6E747D', 'shard', {
-              speedMin: 55,
-              speedMax: 170,
-              gravity: 150,
-              lifeMin: 0.35,
-              lifeMax: 0.6,
-              sizeMin: 4,
-              sizeMax: 7.5,
+            spawnParticles(target.x, target.y, 5, '#4A3C3F', '#2E2628', 'smoke', {
+              speedMin: 20,
+              speedMax: 68,
+              gravity: -15,
+              lifeMin: 0.34,
+              lifeMax: 0.62,
+              sizeMin: 9,
+              sizeMax: 16,
+            });
+            spawnParticles(midX, midY, 12, '#F2B45B', '#E06D58', 'spark', {
+              speedMin: 85,
+              speedMax: 220,
+              gravity: 65,
+              lifeMin: 0.26,
+              lifeMax: 0.52,
+              sizeMin: 2.2,
+              sizeMax: 4.6,
             });
             break;
           }
@@ -993,15 +1202,15 @@ export const VfxOverlay = React.forwardRef<VfxOverlayHandle, VfxOverlayProps>(
         ref={containerRef}
         data-testid="vfx-overlay"
         data-canvas-active={canvasActive ? 'true' : 'false'}
-        data-particle-count={String(particleCount)}
+        data-particle-count="0"
         className={`pointer-events-none absolute inset-0 overflow-hidden z-40 ${className}`}
         aria-hidden="true"
       >
-        {/* Canvas 2D pooled geometric particle plane */}
+        {/* Canvas 2D pooled additive particle & atmospheric smoke plane */}
         <canvas
           ref={canvasRef}
           data-canvas-active={canvasActive ? 'true' : 'false'}
-          data-particle-count={String(particleCount)}
+          data-particle-count="0"
           className="absolute inset-0 w-full h-full"
         />
 
@@ -1023,6 +1232,61 @@ export const VfxOverlay = React.forwardRef<VfxOverlayHandle, VfxOverlayProps>(
 
 VfxOverlay.displayName = 'VfxOverlay';
 
+function sanitizeSvgId(raw: string): string {
+  return raw.replace(/[^a-zA-Z0-9_-]/g, '');
+}
+
+/**
+ * Translucent atmospheric shockwave built with a soft <radialGradient> (transparent center
+ * so card ATK and text stay crisp) plus a thin luminous rim with easeOutCubic decay.
+ */
+function renderShockwave(
+  id: string,
+  radius: number,
+  progress: number,
+  primary: string,
+  core: string,
+  opts?: { rimWidth?: number; bodyOpacity?: number; innerRipple?: boolean; fadeOverride?: number }
+): React.ReactNode {
+  const t = clamp01(progress);
+  const fade = opts?.fadeOverride !== undefined ? clamp01(opts.fadeOverride) : clamp01(1 - Math.pow(t, 1.45));
+  const rimW = (opts?.rimWidth ?? 2.6) * (0.28 + fade * 0.72);
+  const bodyOp = (opts?.bodyOpacity ?? 0.42) * fade;
+  const r = Math.max(2, radius);
+  const innerR = Math.max(1, r * 0.74);
+
+  return (
+    <g>
+      <defs>
+        <radialGradient id={id} cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor={core} stopOpacity="0" />
+          <stop offset="52%" stopColor={primary} stopOpacity={(bodyOp * 0.16).toFixed(3)} />
+          <stop offset="80%" stopColor={primary} stopOpacity={(bodyOp * 0.78).toFixed(3)} />
+          <stop offset="93%" stopColor={core} stopOpacity={(bodyOp * 0.96).toFixed(3)} />
+          <stop offset="100%" stopColor={primary} stopOpacity="0" />
+        </radialGradient>
+      </defs>
+      <circle r={r} fill={`url(#${id})`} />
+      <circle
+        r={r * 0.93}
+        fill="none"
+        stroke={core}
+        strokeWidth={rimW}
+        opacity={fade * 0.88}
+      />
+      {opts?.innerRipple !== false && (
+        <circle
+          r={innerR}
+          fill="none"
+          stroke={primary}
+          strokeWidth={Math.max(0.8, rimW * 0.58)}
+          opacity={fade * 0.56}
+        />
+      )}
+    </g>
+  );
+}
+
 function renderSvgEffect(fx: ActiveSvgEffect): React.ReactNode {
   const p = clamp01(fx.elapsed / fx.duration);
   const fadeOut = p > 0.68 ? clamp01(1 - (p - 0.68) / 0.32) : 1;
@@ -1032,18 +1296,37 @@ function renderSvgEffect(fx: ActiveSvgEffect): React.ReactNode {
   const rParams = RARITY_VFX_PARAMS[fx.rarity];
   const { x: tx, y: ty } = fx.target;
   const { x: sx, y: sy } = fx.source;
+  const uid = sanitizeSvgId(fx.id);
 
   switch (fx.kind) {
     // 1. MONSTER SUMMONING SEAL (distinct by archetype + integrated 5-tier rarity layers)
     case 'monster': {
       const scale = 0.52 + easeOutBack(Math.min(1, p * 1.9)) * 0.56;
-      const wave2 = p > 0.18 ? easeOutCubic((p - 0.18) / 0.82) : 0;
+      const wave2 = p > 0.14 ? easeOutCubic((p - 0.14) / 0.86) : 0;
       const rot = p * (fx.archetype === 'ferruneos' ? 28 : fx.archetype === 'vigilia' ? -36 : 16);
       const rBase = 52;
+      const glowId = `mon-glow-${uid}`;
       return (
         <g key={fx.id} transform={`translate(${tx}, ${ty})`} opacity={alpha}>
-          {/* Soft dark vignette contrast plate */}
-          <ellipse rx={rBase * scale * 1.05} ry={rBase * scale * 0.85} fill={pal.glow} opacity={0.35 * fadeOut} />
+          <defs>
+            <radialGradient id={glowId} cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stopColor={pal.primary} stopOpacity="0.02" />
+              <stop offset="68%" stopColor={pal.primary} stopOpacity="0.2" />
+              <stop offset="100%" stopColor={pal.secondary} stopOpacity="0" />
+            </radialGradient>
+          </defs>
+          {/* Soft translucent contrast halo (leaves card text/ATK clear) */}
+          <circle r={rBase * scale * 1.25} fill={`url(#${glowId})`} opacity={fadeOut} />
+          {wave2 > 0 &&
+            (fx.rarity === 'rare' || fx.rarity === 'epic' || fx.rarity === 'legendary') &&
+            renderShockwave(
+              `mon-sw-${uid}`,
+              rBase * (0.68 + wave2 * (fx.rarity === 'legendary' ? 1.25 : 0.95)),
+              wave2,
+              rParams.ringColor,
+              rParams.secondaryColor,
+              { rimWidth: fx.rarity === 'legendary' ? 2.4 : 1.7, bodyOpacity: 0.24 }
+            )}
 
           {/* Archetype structural base seal */}
           <g transform={`scale(${scale}) rotate(${rot})`}>
@@ -1085,6 +1368,39 @@ function renderSvgEffect(fx: ActiveSvgEffect): React.ReactNode {
                   strokeWidth={rParams.strokeWidth + 0.3}
                 />
                 <path d="M0,-56 L0,-34 M48,-24 L29,-14 M-48,-24 L-29,-14 M38,44 L22,26 M-38,44 L-22,26" stroke={rParams.ringColor} strokeWidth={1.3} />
+              </>
+            )}
+            {fx.archetype === 'miriades' && (
+              <>
+                <path
+                  d={`M ${-rBase} -6 C ${-rBase * 0.45} ${-rBase}, ${rBase * 0.45} ${-rBase}, ${rBase} -6 C ${rBase * 0.45} ${rBase * 0.88}, ${-rBase * 0.45} ${rBase * 0.88}, ${-rBase} -6 Z`}
+                  fill="none"
+                  stroke={pal.primary}
+                  strokeWidth={rParams.strokeWidth}
+                />
+                <circle r={rBase * 0.62} fill="none" stroke={pal.secondary} strokeWidth={1.6} strokeDasharray="14 7" />
+              </>
+            )}
+            {fx.archetype === 'companhia' && (
+              <>
+                <circle cx={-12} cy={0} r={rBase * 0.72} fill="none" stroke={pal.primary} strokeWidth={rParams.strokeWidth} />
+                <circle cx={12} cy={0} r={rBase * 0.72} fill="none" stroke="#5EA19B" strokeWidth={rParams.strokeWidth} />
+                <circle r={8} fill="none" stroke={pal.primary} strokeWidth={1.4} />
+              </>
+            )}
+            {fx.archetype === 'seiva' && (
+              <>
+                {[0, 60, 120, 180, 240, 300].map((deg) => (
+                  <path
+                    key={deg}
+                    d={`M 0 ${-rBase * 0.3} Q 14 ${-rBase * 0.75} 0 ${-rBase} Q -14 ${-rBase * 0.75} 0 ${-rBase * 0.3}`}
+                    transform={`rotate(${deg})`}
+                    fill="none"
+                    stroke={deg % 120 === 0 ? pal.primary : '#D9C98F'}
+                    strokeWidth={1.4}
+                  />
+                ))}
+                <circle r={rBase * 0.42} fill="none" stroke={pal.secondary} strokeWidth={1.8} />
               </>
             )}
             {fx.archetype === 'independent' && (
@@ -1208,25 +1524,22 @@ function renderSvgEffect(fx: ActiveSvgEffect): React.ReactNode {
             </g>
           )}
 
-          {/* Target impact ripple + rarity finishes */}
+          {/* Target translucent impact shockwave + rarity finishes */}
           {impactP > 0 && (
             <g transform={`translate(${tx}, ${ty})`}>
-              <circle r={16 + impactP * 44} fill="none" stroke={pal.primary} strokeWidth={2.4 * (1 - impactP * 0.6)} opacity={1 - impactP} />
-              {fx.rarity !== 'common' && (
-                <polygon
-                  points="0,-34 34,0 0,34 -34,0"
-                  transform={`scale(${0.45 + impactP * 0.85}) rotate(${impactP * 35})`}
-                  fill="none"
-                  stroke={rParams.ringColor}
-                  strokeWidth={1.6}
-                  opacity={1 - impactP}
-                />
+              {renderShockwave(
+                `spell-sw-${uid}`,
+                20 + impactP * (fx.rarity === 'legendary' ? 76 : fx.rarity === 'epic' ? 62 : 48),
+                impactP,
+                pal.primary,
+                rParams.secondaryColor,
+                { rimWidth: 2.2, bodyOpacity: 0.28 }
               )}
               {(fx.rarity === 'epic' || fx.rarity === 'legendary') && (
-                <circle r={10 + impactP * 64} fill="none" stroke={rParams.secondaryColor} strokeWidth={1.5} strokeDasharray="10 6" opacity={(1 - impactP) * 0.9} />
+                <circle r={12 + impactP * 68} fill="none" stroke={rParams.ringColor} strokeWidth={1.3 * (1 - impactP)} opacity={(1 - impactP) * 0.72} />
               )}
               {fx.rarity === 'legendary' && (
-                <circle r={4 + impactP * 82} fill="none" stroke="#F2B45B" strokeWidth={1.2} opacity={(1 - impactP) * 0.75} />
+                <circle r={6 + impactP * 88} fill="none" stroke="#FCE0A8" strokeWidth={1.1 * (1 - impactP)} opacity={(1 - impactP) * 0.6} />
               )}
             </g>
           )}
@@ -1405,17 +1718,19 @@ function renderSvgEffect(fx: ActiveSvgEffect): React.ReactNode {
             opacity={converge * dissolve}
           />
 
-          {/* Heavy concentric forge ring shockwaves */}
+          {/* Heavy concentric translucent forge shockwaves */}
           {shock > 0 && (
             <>
-              <circle r={42 + shock * 118} fill="none" stroke="#F2B45B" strokeWidth={4 * (1 - shock)} opacity={1 - shock} />
-              <polygon
-                points="0,-64 56,-32 56,32 0,64 -56,32 -56,-32"
-                transform={`scale(${0.8 + shock * 1.4})`}
+              {renderShockwave(`hero-col-sw-${uid}`, 44 + shock * 128, shock, '#F2B45B', '#FFF0D2', {
+                rimWidth: 3.4,
+                bodyOpacity: 0.34,
+              })}
+              <circle
+                r={58 + shock * 86}
                 fill="none"
                 stroke="#A85E32"
-                strokeWidth={2.2 * (1 - shock)}
-                opacity={(1 - shock) * 0.9}
+                strokeWidth={1.8 * (1 - shock)}
+                opacity={(1 - shock) * 0.65}
               />
             </>
           )}
@@ -1492,16 +1807,23 @@ function renderSvgEffect(fx: ActiveSvgEffect): React.ReactNode {
             />
           </g>
 
-          {/* Controlled diagonal flame wave */}
+          {/* Controlled translucent ember shockwave */}
           {colP > 0 && (
-            <path
-              d="M -78 24 C -24 -48, 24 -48, 78 24"
-              fill="none"
-              stroke="#F2B45B"
-              strokeWidth={3 * (1 - colP * 0.4)}
-              transform={`scale(${0.7 + colP * 0.9})`}
-              opacity={1 - colP * 0.85}
-            />
+            <>
+              {renderShockwave(`hero-ara-sw-${uid}`, 40 + colP * 118, colP, '#E58A43', '#FFE4C2', {
+                rimWidth: 2.8,
+                bodyOpacity: 0.3,
+              })}
+              <path
+                d="M -78 24 C -24 -48, 24 -48, 78 24"
+                fill="none"
+                stroke="#FCE0A8"
+                strokeWidth={2.4 * (1 - colP * 0.45)}
+                strokeLinecap="round"
+                transform={`scale(${0.7 + colP * 0.9})`}
+                opacity={1 - colP * 0.85}
+              />
+            </>
           )}
         </g>
       );
@@ -1578,30 +1900,204 @@ function renderSvgEffect(fx: ActiveSvgEffect): React.ReactNode {
               />
             ))}
 
-          {/* Mineral pressure wave */}
+          {/* Mineral translucent pressure shockwave */}
           {waveP > 0 && (
-            <polygon
-              points="0,-78 68,-38 68,38 0,78 -68,38 -68,-38"
-              transform={`scale(${0.9 + waveP * 1.45})`}
-              fill="none"
-              stroke="#81A7A0"
-              strokeWidth={3.2 * (1 - waveP)}
-              opacity={1 - waveP}
-            />
+            <>
+              {renderShockwave(`hero-tita-sw-${uid}`, 48 + waveP * 126, waveP, '#81A7A0', '#DFF2EE', {
+                rimWidth: 3.1,
+                bodyOpacity: 0.32,
+              })}
+              <circle
+                r={64 + waveP * 78}
+                fill="none"
+                stroke="#4D7F90"
+                strokeWidth={1.6 * (1 - waveP)}
+                opacity={(1 - waveP) * 0.65}
+              />
+            </>
           )}
         </g>
       );
     }
 
-    // 5. SHARED FUNCTIONAL FEEDBACKS — Archetype-authentic 2D combat craft (Direção Visual §8)
+    // 4D. EXCLUSIVE HERO: QUIMERA DAS MUITAS FORMAS (2.2s, converging organic wing/horn arcs around whole card)
+    case 'hero-quimera': {
+      const conv = easeOutCubic(clamp01(p / 0.44));
+      const bloom = p > 0.4 ? easeOutCubic((p - 0.4) / 0.56) : 0;
+      const dissolve = p > 0.74 ? clamp01(1 - (p - 0.74) / 0.26) : 1;
+      const dist = (1 - conv) * 96;
+      return (
+        <g key={fx.id} transform={`translate(${tx}, ${ty})`} opacity={dissolve}>
+          <ellipse rx={78 + bloom * 48} ry={92 + bloom * 38} fill="rgba(81,64,95,0.28)" opacity={dissolve} />
+          {/* Converging twin wing/horn silhouettes */}
+          <path
+            d={`M ${-22 - dist} 18 C ${-88 - dist} -68, ${-118 - dist} -14, ${-46 - dist} 52`}
+            fill="none"
+            stroke="#D2C4D9"
+            strokeWidth={3}
+            strokeLinecap="round"
+          />
+          <path
+            d={`M ${22 + dist} 18 C ${88 + dist} -68, ${118 + dist} -14, ${46 + dist} 52`}
+            fill="none"
+            stroke="#D2C4D9"
+            strokeWidth={3}
+            strokeLinecap="round"
+          />
+          <g transform={`rotate(${p * 42}) scale(${0.65 + conv * 0.52})`}>
+            <polygon points="0,-76 58,-18 42,64 -42,64 -58,-18" fill="none" stroke="#9B82B0" strokeWidth={1.8} strokeDasharray="16 8" />
+          </g>
+          <g transform={`rotate(${-p * 34}) scale(${0.55 + conv * 0.45})`}>
+            <circle r={62} fill="none" stroke="#D2C4D9" strokeWidth={2.2} strokeDasharray="24 10" />
+          </g>
+          {bloom > 0 &&
+            renderShockwave(`hero-qui-sw-${uid}`, 46 + bloom * 116, bloom, '#D2C4D9', '#F4ECFA', {
+              rimWidth: 2.8,
+              bodyOpacity: 0.3,
+            })}
+        </g>
+      );
+    }
+
+    // 4E. EXCLUSIVE HERO: MESTRE DOS LAÇOS (2.2s, trail lines & interlocking brass/teal bond rings)
+    case 'hero-mestre': {
+      const bind = easeOutBack(clamp01(p / 0.48));
+      const pulse = p > 0.46 ? easeOutCubic((p - 0.46) / 0.5) : 0;
+      const dissolve = p > 0.74 ? clamp01(1 - (p - 0.74) / 0.26) : 1;
+      const sep = (1 - clamp01(p / 0.42)) * 78;
+      return (
+        <g key={fx.id} transform={`translate(${tx}, ${ty})`} opacity={dissolve}>
+          {/* Ground trail arcs converging to card */}
+          {[-140, 140].map((ox) => (
+            <path
+              key={ox}
+              d={`M ${ox} 64 Q ${ox * 0.58} 18 ${ox * 0.25} 0`}
+              fill="none"
+              stroke="#C99B59"
+              strokeWidth={1.9}
+              strokeLinecap="round"
+              opacity={0.65}
+            />
+          ))}
+          <g transform={`scale(${0.65 + bind * 0.35})`}>
+            <circle cx={-26 - sep} cy={0} r={54} fill="none" stroke="#C99B59" strokeWidth={2.8} />
+            <circle cx={26 + sep} cy={0} r={54} fill="none" stroke="#5EA19B" strokeWidth={2.8} />
+            <circle r={66} fill="none" stroke="#E6C286" strokeWidth={1.3} opacity={0.55} />
+          </g>
+          {pulse > 0 &&
+            renderShockwave(`hero-mes-sw-${uid}`, 44 + pulse * 112, pulse, '#C99B59', '#FAECD4', {
+              rimWidth: 2.8,
+              bodyOpacity: 0.3,
+            })}
+        </g>
+      );
+    }
+
+    // 4F. EXCLUSIVE HERO: CORAÇÃO DA FLORESTA (2.2s, expanding vector roots & opening rose petals)
+    case 'hero-coracao': {
+      const rootP = easeOutCubic(clamp01(p / 0.42));
+      const petalP = p > 0.25 ? easeOutBack(clamp01((p - 0.25) / 0.45)) : 0;
+      const pollenP = p > 0.5 ? easeOutCubic((p - 0.5) / 0.48) : 0;
+      const dissolve = p > 0.74 ? clamp01(1 - (p - 0.74) / 0.26) : 1;
+      const roots = [
+        'M 0 18 Q -42 52 -118 76',
+        'M 0 18 Q 42 52 118 76',
+        'M 0 0 Q -68 -12 -124 -48',
+        'M 0 0 Q 68 -12 124 -48',
+        'M 0 -22 Q -24 -76 -16 -122',
+        'M 0 -22 Q 24 -76 16 -122',
+      ];
+      return (
+        <g key={fx.id} transform={`translate(${tx}, ${ty})`} opacity={dissolve}>
+          {roots.map((d, i) => (
+            <path
+              key={i}
+              d={d}
+              fill="none"
+              stroke={i < 2 ? '#4C7A5C' : '#31533D'}
+              strokeWidth={3.2}
+              strokeLinecap="round"
+              pathLength={100}
+              strokeDasharray={`${rootP * 100} 105`}
+            />
+          ))}
+          {petalP > 0 && (
+            <g transform={`scale(${0.4 + petalP * 0.72}) rotate(${p * 22})`}>
+              {[0, 45, 90, 135, 180, 225, 270, 315].map((deg) => (
+                <path
+                  key={deg}
+                  d="M 0 -28 C 22 -52, 24 -80, 0 -92 C -24 -80, -22 -52, 0 -28 Z"
+                  transform={`rotate(${deg})`}
+                  fill="rgba(199,139,167,0.12)"
+                  stroke={deg % 90 === 0 ? '#C78BA7' : '#D9C98F'}
+                  strokeWidth={1.6}
+                />
+              ))}
+            </g>
+          )}
+          {pollenP > 0 &&
+            renderShockwave(`hero-cor-sw-${uid}`, 48 + pollenP * 112, pollenP, '#C78BA7', '#F7E3EC', {
+              rimWidth: 2.6,
+              bodyOpacity: 0.28,
+            })}
+        </g>
+      );
+    }
+
+    // 4G. WHOLE-CARD TRANSFORMATION VEIL (organic translucent metamorphosis wave)
+    case 'transform': {
+      const expand = easeOutCubic(p);
+      const rot = p * 85;
+      return (
+        <g key={fx.id} transform={`translate(${tx}, ${ty})`} opacity={alpha}>
+          {renderShockwave(`tr-sw-${uid}`, 32 + expand * 72, expand, pal.primary, pal.core, {
+            rimWidth: 2.3,
+            bodyOpacity: 0.28,
+          })}
+          <g transform={`rotate(${rot}) scale(${0.62 + expand * 0.52})`}>
+            <circle r={48} fill="none" stroke={pal.primary} strokeWidth={1.8} strokeDasharray="28 14" strokeLinecap="round" opacity={0.8} />
+          </g>
+          <g transform={`rotate(${-rot * 1.15}) scale(${0.48 + expand * 0.64})`}>
+            <circle r={36} fill="none" stroke={pal.core} strokeWidth={1.4} strokeDasharray="16 12" strokeLinecap="round" opacity={0.72} />
+          </g>
+        </g>
+      );
+    }
+
+    // 5. SHARED FUNCTIONAL FEEDBACKS — Translucent shockwaves & refined gradient slashes (zero flat polygons)
     case 'attack': {
       const t = easeOutCubic(p);
       const dx = tx - sx;
       const dy = ty - sy;
       const dist = Math.max(1, Math.hypot(dx, dy));
       const deg = (Math.atan2(dy, dx) * 180) / Math.PI;
-      const fade = p > 0.72 ? clamp01(1 - (p - 0.72) / 0.28) : 1;
-      const headDist = dist * t;
+      const fade = p > 0.64 ? clamp01(1 - (p - 0.64) / 0.36) : 1;
+      const headDist = dist * Math.min(1, t * 1.06);
+      const arcCurve =
+        fx.archetype === 'vigilia'
+          ? -24
+          : fx.archetype === 'orun'
+          ? -10
+          : fx.archetype === 'miriades'
+          ? 22
+          : -18;
+      const beamGradId = `atk-beam-${uid}`;
+      const coreGradId = `atk-core-${uid}`;
+      const headGradId = `atk-head-${uid}`;
+      const slashD =
+        fx.archetype === 'vigilia'
+          ? `M 0 0 C ${dist * 0.32} ${arcCurve}, ${dist * 0.68} ${-arcCurve * 0.8}, ${dist} 0`
+          : `M 0 0 Q ${dist * 0.5} ${arcCurve} ${dist} 0`;
+      const slashSweep = Math.min(100, t * 118);
+      const tailOffset = p > 0.38 ? ((p - 0.38) / 0.62) * 72 : 0;
+      const tipWaveP = p > 0.48 ? easeOutCubic((p - 0.48) / 0.52) : 0;
+
+      // Approximate head y along quadratic curve for luminous tip glow
+      const u = Math.min(1, headDist / dist);
+      const headY =
+        fx.archetype === 'vigilia'
+          ? 3 * (1 - u) * (1 - u) * u * arcCurve + 3 * (1 - u) * u * u * (-arcCurve * 0.8)
+          : 2 * (1 - u) * u * arcCurve;
 
       return (
         <g
@@ -1609,121 +2105,96 @@ function renderSvgEffect(fx: ActiveSvgEffect): React.ReactNode {
           transform={`translate(${sx}, ${sy}) rotate(${deg})`}
           opacity={fade}
         >
-          {/* Tapered dark-fantasy kinetic slipstream corridor */}
-          <polygon
-            points={`0,-3 ${headDist},${-11 * (1 - t * 0.25)} ${headDist + 14},0 ${headDist},${11 * (1 - t * 0.25)} 0,3`}
-            fill={pal.secondary}
-            opacity={0.22 * fade}
+          <defs>
+            <linearGradient id={beamGradId} x1="0" y1="0" x2={dist} y2="0" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stopColor={pal.secondary} stopOpacity="0" />
+              <stop offset="48%" stopColor={pal.primary} stopOpacity="0.68" />
+              <stop offset="92%" stopColor={pal.core} stopOpacity="0.95" />
+              <stop offset="100%" stopColor={pal.core} stopOpacity="0" />
+            </linearGradient>
+            <linearGradient id={coreGradId} x1="0" y1="0" x2={dist} y2="0" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stopColor={pal.core} stopOpacity="0" />
+              <stop offset="55%" stopColor={pal.core} stopOpacity="0.88" />
+              <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0.96" />
+            </linearGradient>
+            <radialGradient id={headGradId} cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.92" />
+              <stop offset="42%" stopColor={pal.primary} stopOpacity="0.55" />
+              <stop offset="100%" stopColor={pal.secondary} stopOpacity="0" />
+            </radialGradient>
+          </defs>
+
+          {/* Soft atmospheric wake aura */}
+          <path
+            d={slashD}
+            fill="none"
+            stroke={`url(#${beamGradId})`}
+            strokeWidth={13 * (1 - p * 0.45)}
+            strokeLinecap="round"
+            pathLength={100}
+            strokeDasharray={`${Math.max(4, slashSweep - tailOffset)} 140`}
+            strokeDashoffset={-tailOffset}
+            opacity={0.34}
+          />
+          {/* Primary curved slash arc */}
+          <path
+            d={slashD}
+            fill="none"
+            stroke={`url(#${beamGradId})`}
+            strokeWidth={4.6 * (1 - p * 0.35)}
+            strokeLinecap="round"
+            pathLength={100}
+            strokeDasharray={`${Math.max(4, slashSweep - tailOffset)} 140`}
+            strokeDashoffset={-tailOffset}
+          />
+          {/* Thin incandescent inner edge */}
+          <path
+            d={slashD}
+            fill="none"
+            stroke={`url(#${coreGradId})`}
+            strokeWidth={1.8 * (1 - p * 0.25)}
+            strokeLinecap="round"
+            pathLength={100}
+            strokeDasharray={`${Math.max(3, slashSweep - tailOffset - 4)} 140`}
+            strokeDashoffset={-tailOffset}
+          />
+          {/* Soft companion counter-arc gleam */}
+          <path
+            d={`M ${dist * 0.12} 0 Q ${dist * 0.56} ${-arcCurve * 0.45} ${dist} 0`}
+            fill="none"
+            stroke={pal.primary}
+            strokeWidth={1.3 * (1 - p * 0.4)}
+            strokeLinecap="round"
+            pathLength={100}
+            strokeDasharray={`${Math.max(2, slashSweep * 0.85 - tailOffset)} 140`}
+            strokeDashoffset={-tailOffset}
+            opacity={0.45}
           />
 
-          {fx.archetype === 'ferruneos' && (
-            <>
-              {/* Double-beveled forged cleave arc */}
-              <path
-                d={`M 0 -4 Q ${dist * 0.48} -24 ${dist} 0`}
-                fill="none"
-                stroke="#A85E32"
-                strokeWidth={5.5 * (1 - p * 0.35)}
-                strokeLinecap="round"
-                pathLength={100}
-                strokeDasharray={`${Math.min(100, t * 115)} 120`}
-                opacity={0.75}
-              />
-              <path
-                d={`M 0 -2 Q ${dist * 0.5} -16 ${dist} 0`}
-                fill="none"
-                stroke="#FCE0A8"
-                strokeWidth={2.6 * (1 - p * 0.25)}
-                strokeLinecap="round"
-                pathLength={100}
-                strokeDasharray={`${Math.min(100, t * 110)} 120`}
-              />
-              <polygon
-                points={`${headDist - 22},-8 ${headDist + 10},0 ${headDist - 22},8 ${headDist - 12},0`}
-                fill="#F2B45B"
-                stroke="#FCE0A8"
-                strokeWidth={1}
-              />
-            </>
+          {/* Soft luminous leading crest (no flat polygon head) */}
+          {p < 0.82 && (
+            <ellipse
+              cx={headDist}
+              cy={headY}
+              rx={16 * (1 - p * 0.35)}
+              ry={7 * (1 - p * 0.35)}
+              fill={`url(#${headGradId})`}
+              opacity={fade * 0.92}
+            />
           )}
 
-          {fx.archetype === 'vigilia' && (
-            <>
-              {/* Scorched curving ash-and-ember lash */}
+          {/* Contact prelude crescent wave at target tip */}
+          {tipWaveP > 0 && (
+            <g transform={`translate(${dist}, 0)`}>
               <path
-                d={`M 0 0 C ${dist * 0.3} -28, ${dist * 0.7} 26, ${dist} 0`}
+                d={`M ${-8 - tipWaveP * 6} ${-16 - tipWaveP * 18} Q ${10 + tipWaveP * 12} 0 ${-8 - tipWaveP * 6} ${16 + tipWaveP * 18}`}
                 fill="none"
-                stroke="#494047"
-                strokeWidth={7 * (1 - p * 0.3)}
+                stroke={pal.core}
+                strokeWidth={2.2 * (1 - tipWaveP)}
                 strokeLinecap="round"
-                pathLength={100}
-                strokeDasharray={`${t * 105} 120`}
-                opacity={0.62}
+                opacity={(1 - tipWaveP) * 0.75}
               />
-              <path
-                d={`M 0 0 C ${dist * 0.32} -22, ${dist * 0.68} 20, ${dist} 0`}
-                fill="none"
-                stroke="#E58A43"
-                strokeWidth={3.1}
-                strokeLinecap="round"
-                pathLength={100}
-                strokeDasharray={`${t * 108} 120`}
-              />
-              <path
-                d={`M ${Math.max(0, headDist - 38)} -7 Q ${headDist - 8} 0 ${headDist + 8} 0 Q ${headDist - 8} 0 ${Math.max(0, headDist - 38)} 7`}
-                fill="none"
-                stroke="#FCE0A8"
-                strokeWidth={1.6}
-              />
-            </>
-          )}
-
-          {fx.archetype === 'orun' && (
-            <>
-              {/* Heavy monolithic basalt seismic wedge */}
-              <path
-                d={`M 0 0 L ${dist * 0.34} -6 L ${dist * 0.68} 5 L ${dist} 0`}
-                fill="none"
-                stroke="#3A474F"
-                strokeWidth={8 * (1 - p * 0.3)}
-                pathLength={100}
-                strokeDasharray={`${t * 105} 120`}
-                opacity={0.68}
-              />
-              <path
-                d={`M 0 0 L ${dist * 0.34} -6 L ${dist * 0.68} 5 L ${dist} 0`}
-                fill="none"
-                stroke="#81A7A0"
-                strokeWidth={2.6}
-                pathLength={100}
-                strokeDasharray={`${t * 105} 120`}
-              />
-              <polygon
-                points={`${headDist - 26},-13 ${headDist + 10},0 ${headDist - 26},13 ${headDist - 18},0`}
-                fill="#1D272E"
-                stroke="#81A7A0"
-                strokeWidth={1.8}
-              />
-            </>
-          )}
-
-          {fx.archetype === 'independent' && (
-            <>
-              {/* Crisp steel-parchment crescent strike */}
-              <path
-                d={`M 0 2 Q ${dist * 0.5} -18 ${dist} 0`}
-                fill="none"
-                stroke="#AEB6B7"
-                strokeWidth={4.2 * (1 - p * 0.3)}
-                strokeLinecap="round"
-                pathLength={100}
-                strokeDasharray={`${t * 108} 120`}
-              />
-              <polygon
-                points={`${headDist - 20},-7 ${headDist + 9},0 ${headDist - 20},7 ${headDist - 10},0`}
-                fill="#EFE6D2"
-              />
-            </>
+            </g>
           )}
         </g>
       );
@@ -1731,285 +2202,325 @@ function renderSvgEffect(fx: ActiveSvgEffect): React.ReactNode {
 
     case 'impact': {
       const t = easeOutCubic(p);
-      const tSlow = easeOutCubic(clamp01(p * 1.15));
-      const coreFade = p < 0.2 ? 1 : clamp01(1 - (p - 0.2) / 0.65);
+      const tSlow = easeOutCubic(clamp01(p * 0.88));
+      const fade = clamp01(1 - Math.pow(p, 1.45));
+      const coreFade = p < 0.22 ? 1 : clamp01(1 - (p - 0.22) / 0.56);
       const deg = (Math.atan2(ty - sy, tx - sx) * 180) / Math.PI;
-      const gradId = `shock-grad-${fx.id.replace(/[^a-zA-Z0-9_-]/g, '')}`;
+      const coreId = `imp-core-${uid}`;
       return (
-        <g key={fx.id} transform={`translate(${tx}, ${ty})`} opacity={clamp01(1 - t * 0.96)}>
+        <g key={fx.id} transform={`translate(${tx}, ${ty})`}>
           <defs>
-            <radialGradient id={gradId} cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor="#F4E6CE" stopOpacity={coreFade * 0.42} />
-              <stop offset="52%" stopColor={pal.primary} stopOpacity={(1 - t) * 0.22} />
-              <stop offset="82%" stopColor={pal.secondary} stopOpacity={(1 - t) * 0.34} />
+            <radialGradient id={coreId} cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stopColor="#FFFFFF" stopOpacity={(coreFade * 0.76).toFixed(3)} />
+              <stop offset="45%" stopColor={pal.primary} stopOpacity={(coreFade * 0.38).toFixed(3)} />
               <stop offset="100%" stopColor={pal.secondary} stopOpacity="0" />
             </radialGradient>
           </defs>
 
-          {/* Soft atmospheric air-displacement wave */}
-          <circle r={16 + t * 56} fill={`url(#${gradId})`} />
+          {/* Translucent radial shockwave (clear center keeps ATK/text readable) */}
+          {renderShockwave(`imp-sw-${uid}`, 18 + t * 66, p, pal.primary, pal.core, {
+            rimWidth: 3.0,
+            bodyOpacity: 0.44,
+            fadeOverride: fade,
+          })}
 
-          {/* Directional compressed pressure crescent */}
+          {/* Secondary slower pressure ripple */}
+          <circle
+            r={12 + tSlow * 44}
+            fill="none"
+            stroke={pal.core}
+            strokeWidth={1.6 * fade}
+            opacity={0.62 * fade}
+          />
+
+          {/* Directional curved impact slash gleam */}
           <g transform={`rotate(${deg})`}>
-            <ellipse
-              cx={8 + t * 18}
-              cy={0}
-              rx={Math.max(4, 12 + t * 18)}
-              ry={18 + t * 38}
+            <path
+              d={`M ${-6 - t * 8} ${-22 - t * 24} Q ${14 + t * 20} 0 ${-6 - t * 8} ${22 + t * 24}`}
               fill="none"
-              stroke="#ECE0CC"
-              strokeWidth={2.2 * (1 - t)}
-              opacity={(1 - t) * 0.48}
+              stroke={pal.core}
+              strokeWidth={2.6 * fade}
+              strokeLinecap="round"
+              opacity={fade * 0.74}
             />
           </g>
 
-          {/* Concentric translucent shockwave ripples (zero cartoon stars/speed lines) */}
-          <circle
-            r={12 + t * 54}
-            fill="none"
-            stroke={pal.primary}
-            strokeWidth={3.2 * (1 - t)}
-            opacity={0.78 * (1 - t)}
-          />
-          <circle
-            r={8 + tSlow * 38}
-            fill="none"
-            stroke="#F5E6CA"
-            strokeWidth={1.6 * (1 - tSlow)}
-            opacity={0.62 * (1 - tSlow)}
-          />
-          <circle
-            r={5 + t * 24}
-            fill="none"
-            stroke={pal.secondary}
-            strokeWidth={1.2 * (1 - t)}
-            opacity={0.5 * (1 - t)}
-          />
-
-          {/* Compact circular impact core */}
-          <circle r={11 * coreFade + 2} fill="#F7EAD4" opacity={coreFade * 0.65} />
+          {/* Compact soft impact flash */}
+          <circle r={17 * coreFade + 4} fill={`url(#${coreId})`} />
         </g>
       );
     }
 
     case 'destroy': {
       const t = easeOutCubic(p);
-      const fade = clamp01(1 - t);
-      const spread = t * 28;
+      const p2 = p > 0.14 ? (p - 0.14) / 0.86 : 0;
+      const t2 = easeOutCubic(p2);
+      const fade = clamp01(1 - Math.pow(p, 1.4));
+      const fade2 = clamp01(1 - Math.pow(p2, 1.35));
+      const veilId = `des-veil-${uid}`;
       return (
-        <g key={fx.id} transform={`translate(${tx}, ${ty})`} opacity={fade}>
-          {fx.archetype === 'ferruneos' && (
-            <>
-              {/* Heated riveted steel plates shearing apart */}
-              <polygon
-                points="-34,-46 -2,-46 -8,-4 -34,6"
-                transform={`translate(${-spread * 0.8}, ${-spread * 0.5}) rotate(${-t * 18})`}
-                fill="#262E34"
-                stroke="#F2B45B"
-                strokeWidth={1.8}
-              />
-              <polygon
-                points="4,-46 34,-46 34,-2 8,8"
-                transform={`translate(${spread * 0.9}, ${-spread * 0.4}) rotate(${t * 22})`}
-                fill="#262E34"
-                stroke="#A85E32"
-                strokeWidth={1.8}
-              />
-              <polygon
-                points="-34,12 2,2 -6,46 -34,46"
-                transform={`translate(${-spread * 0.65}, ${spread * 0.85}) rotate(${t * 14})`}
-                fill="#1D2328"
-                stroke="#A85E32"
-                strokeWidth={1.6}
-              />
-              <polygon
-                points="6,10 34,4 34,46 0,46"
-                transform={`translate(${spread * 0.75}, ${spread * 0.8}) rotate(${-t * 16})`}
-                fill="#1D2328"
-                stroke="#F2B45B"
-                strokeWidth={1.6}
-              />
-              <path
-                d="M -32 8 L 32 -6 M -2 -46 L 4 46"
-                stroke="#FCE0A8"
-                strokeWidth={2.4 * fade}
-              />
-            </>
+        <g key={fx.id} transform={`translate(${tx}, ${ty})`}>
+          <defs>
+            <radialGradient id={veilId} cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stopColor={pal.core} stopOpacity={(fade * 0.14).toFixed(3)} />
+              <stop offset="48%" stopColor={pal.smoke} stopOpacity={(fade * 0.34).toFixed(3)} />
+              <stop offset="78%" stopColor={pal.primary} stopOpacity={(fade * 0.32).toFixed(3)} />
+              <stop offset="100%" stopColor={pal.dark} stopOpacity="0" />
+            </radialGradient>
+          </defs>
+
+          {/* Soft atmospheric dissolution cloud */}
+          <ellipse
+            rx={32 + t * 48}
+            ry={42 + t * 46}
+            fill={`url(#${veilId})`}
+          />
+
+          {/* Primary translucent expanding shockwave */}
+          {renderShockwave(`des-sw-${uid}`, 24 + t * 72, p, pal.primary, pal.core, {
+            rimWidth: 3.0,
+            bodyOpacity: 0.46,
+            fadeOverride: fade,
+          })}
+
+          {/* Secondary trailing atmospheric rim arc */}
+          {p2 > 0 && (
+            <circle
+              r={18 + t2 * 54}
+              fill="none"
+              stroke={pal.primary}
+              strokeWidth={1.9 * fade2}
+              opacity={fade2 * 0.72}
+            />
           )}
 
-          {fx.archetype === 'vigilia' && (
-            <>
-              {/* Billowing ash ribbons and scorched card contour */}
-              <rect
-                x={-34}
-                y={-46}
-                width={68}
-                height={92}
-                fill="#1A1517"
-                fillOpacity={0.35 * fade}
-                stroke="#E58A43"
-                strokeWidth={2}
-                strokeDasharray="12 8"
-                transform={`scale(${1 - t * 0.14})`}
-              />
-              <path
-                d={`M -28 ${32 - t * 52} C -8 ${8 - t * 56}, 12 ${18 - t * 48}, 28 ${-12 - t * 58}`}
-                fill="none"
-                stroke="#C98A7A"
-                strokeWidth={4 * fade}
-                strokeLinecap="round"
-              />
-              <path
-                d={`M -18 ${42 - t * 62} C 10 ${14 - t * 60}, -14 ${-10 - t * 68}, 18 ${-38 - t * 64}`}
-                fill="none"
-                stroke="#E58A43"
-                strokeWidth={2.5 * fade}
-                strokeLinecap="round"
-              />
-              <circle r={18 + t * 34} fill="none" stroke="#9E3D2E" strokeWidth={2.2 * fade} strokeDasharray="18 10" />
-            </>
-          )}
+          {/* Twin curved energy dissipation wisps (harmonized with exiting card tilt) */}
+          <path
+            d={`M ${-28 - t * 18} ${20 - t * 30} Q ${-4} ${-8 - t * 24} ${24 + t * 18} ${-22 - t * 34}`}
+            fill="none"
+            stroke={pal.core}
+            strokeWidth={2.4 * fade}
+            strokeLinecap="round"
+            opacity={fade * 0.84}
+          />
+          <path
+            d={`M ${-22 - t * 20} ${-18 + t * 18} Q ${4} ${10 + t * 14} ${28 + t * 16} ${26 + t * 24}`}
+            fill="none"
+            stroke={pal.primary}
+            strokeWidth={2.0 * fade}
+            strokeLinecap="round"
+            opacity={fade * 0.72}
+          />
 
-          {fx.archetype === 'orun' && (
-            <>
-              {/* Cleaved angular obsidian slabs & mineral-teal fault lines */}
-              <polygon
-                points="-36,-48 6,-48 -14,-6 -36,-14"
-                transform={`translate(${-spread * 0.75}, ${-spread * 0.35}) rotate(${-t * 14})`}
-                fill="#182026"
-                stroke="#81A7A0"
-                strokeWidth={1.8}
-              />
-              <polygon
-                points="10,-48 36,-48 36,12 0,2"
-                transform={`translate(${spread * 0.85}, ${-spread * 0.2}) rotate(${t * 17})`}
-                fill="#182026"
-                stroke="#81A7A0"
-                strokeWidth={1.8}
-              />
-              <polygon
-                points="-36,-6 4,10 -12,48 -36,48"
-                transform={`translate(${-spread * 0.6}, ${spread * 0.95}) rotate(${t * 11})`}
-                fill="#12181D"
-                stroke="#5A7270"
-                strokeWidth={1.6}
-              />
-              <polygon
-                points="8,14 36,18 36,48 -6,48"
-                transform={`translate(${spread * 0.65}, ${spread * 1.0}) rotate(${-t * 12})`}
-                fill="#12181D"
-                stroke="#81A7A0"
-                strokeWidth={1.6}
-              />
-              <path
-                d="M -30 -36 L -4 -2 L 32 34 M 24 -40 L -10 12 L -28 42"
-                stroke="#B8D8D2"
-                strokeWidth={2.2 * fade}
-                fill="none"
-              />
-            </>
-          )}
-
-          {fx.archetype === 'independent' && (
-            <>
-              {/* Sharp slate fracture shards */}
-              <polygon
-                points="-32,-44 4,-44 -10,0 -32,8"
-                transform={`translate(${-spread * 0.8}, ${-spread * 0.45}) rotate(${-t * 20})`}
-                fill="#24282E"
-                stroke="#D6C9A7"
-                strokeWidth={1.6}
-              />
-              <polygon
-                points="8,-44 32,-44 32,4 -4,-2"
-                transform={`translate(${spread * 0.8}, ${-spread * 0.35}) rotate(${t * 19})`}
-                fill="#24282E"
-                stroke="#AEB6B7"
-                strokeWidth={1.6}
-              />
-              <polygon
-                points="-30,14 30,10 18,46 -24,46"
-                transform={`translate(0, ${spread * 0.9}) rotate(${t * 8})`}
-                fill="#1A1D22"
-                stroke="#D6C9A7"
-                strokeWidth={1.5}
-              />
-            </>
-          )}
+          {/* Subtle dissolving card-contour glow frame */}
+          <rect
+            x={-34}
+            y={-48}
+            width={68}
+            height={96}
+            rx={4}
+            fill="none"
+            stroke={pal.primary}
+            strokeWidth={1.8 * fade}
+            transform={`scale(${1 + t * 0.2})`}
+            opacity={fade * 0.6}
+          />
         </g>
       );
     }
 
     case 'tie': {
       const t = easeOutCubic(p);
-      const fade = clamp01(1 - t);
+      const fade = clamp01(1 - Math.pow(p, 1.4));
       const mx = (sx + tx) * 0.5;
       const my = (sy + ty) * 0.5;
-      const spread = t * 20;
       return (
-        <g key={fx.id} opacity={fade}>
+        <g key={fx.id}>
+          {/* Twin translucent dissolution waves at both destroyed combatants */}
           {[
-            { x: sx, y: sy },
-            { x: tx, y: ty },
-          ].map((pt, i) => (
-            <g key={i} transform={`translate(${pt.x}, ${pt.y})`}>
-              <polygon
-                points="-32,-42 2,-42 -8,2 -32,10"
-                transform={`translate(${-spread}, ${-spread * 0.4}) rotate(${-t * 16})`}
-                fill="#231D1E"
+            { x: sx, y: sy, tag: 'a' },
+            { x: tx, y: ty, tag: 'b' },
+          ].map((pt) => (
+            <g key={pt.tag} transform={`translate(${pt.x}, ${pt.y})`}>
+              {renderShockwave(
+                `tie-${pt.tag}-${uid}`,
+                20 + t * 60,
+                p,
+                '#E06D58',
+                '#FCE0A8',
+                { rimWidth: 2.5, bodyOpacity: 0.38, innerRipple: false, fadeOverride: fade }
+              )}
+              <rect
+                x={-30}
+                y={-42}
+                width={60}
+                height={84}
+                rx={4}
+                fill="none"
                 stroke="#C98A7A"
-                strokeWidth={1.7}
-              />
-              <polygon
-                points="6,-42 32,-42 32,8 -2,-2"
-                transform={`translate(${spread}, ${-spread * 0.3}) rotate(${t * 16})`}
-                fill="#231D1E"
-                stroke="#E06D58"
-                strokeWidth={1.7}
-              />
-              <polygon
-                points="-28,14 28,12 20,42 -22,42"
-                transform={`translate(0, ${spread * 0.75})`}
-                fill="#1B1718"
-                stroke="#C98A7A"
-                strokeWidth={1.5}
+                strokeWidth={1.6 * fade}
+                transform={`scale(${1 + t * 0.18})`}
+                opacity={fade * 0.56}
               />
             </g>
           ))}
-          <circle cx={mx} cy={my} r={12 + t * 44} fill="none" stroke="#F2B45B" strokeWidth={2.8 * fade} />
-          <line x1={mx - 36 * t} y1={my} x2={mx + 36 * t} y2={my} stroke="#FCE0A8" strokeWidth={2.2 * fade} />
+
+          {/* Central mutual-clash translucent shockwave */}
+          <g transform={`translate(${mx}, ${my})`}>
+            {renderShockwave(`tie-mid-${uid}`, 20 + t * 64, p, '#F2B45B', '#FFF2D6', {
+              rimWidth: 3.1,
+              bodyOpacity: 0.46,
+              fadeOverride: fade,
+            })}
+            <path
+              d={`M ${-48 * t - 10} 0 Q 0 ${-10 * fade} ${48 * t + 10} 0`}
+              fill="none"
+              stroke="#FCE0A8"
+              strokeWidth={2.3 * fade}
+              strokeLinecap="round"
+              opacity={fade * 0.88}
+            />
+          </g>
         </g>
       );
     }
 
     case 'sacrifice': {
       const t = easeOutCubic(p);
+      const fade = clamp01(1 - Math.pow(p, 1.4));
+      const gradId = `sac-grad-${uid}`;
       return (
-        <g key={fx.id} transform={`translate(${tx}, ${ty})`} opacity={1 - t}>
-          <circle r={30 + t * 22} fill="none" stroke="#D6C9A7" strokeWidth={2.2} strokeDasharray="10 6" />
-          <path d={`M -20 ${10 - t * 48} L 0 ${-24 - t * 48} L 20 ${10 - t * 48}`} fill="none" stroke="#F2B45B" strokeWidth={2.4} />
+        <g key={fx.id} transform={`translate(${tx}, ${ty})`}>
+          <defs>
+            <linearGradient id={gradId} x1="0" y1="42" x2="0" y2="-68" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stopColor="#F2B45B" stopOpacity="0" />
+              <stop offset="45%" stopColor="#F2B45B" stopOpacity={(fade * 0.34).toFixed(3)} />
+              <stop offset="100%" stopColor="#FFF0D2" stopOpacity="0" />
+            </linearGradient>
+          </defs>
+          {/* Ascending translucent ritual column */}
+          <rect
+            x={-28 * (1 - t * 0.35)}
+            y={-60 - t * 30}
+            width={56 * (1 - t * 0.35)}
+            height={104}
+            rx={18}
+            fill={`url(#${gradId})`}
+          />
+          {renderShockwave(`sac-sw-${uid}`, 22 + t * 50, p, '#D6C9A7', '#FFF0D2', {
+            rimWidth: 2.2,
+            bodyOpacity: 0.34,
+            innerRipple: false,
+            fadeOverride: fade,
+          })}
+          {/* Gentle ascending double arc */}
+          <path
+            d={`M -22 ${12 - t * 48} Q 0 ${-10 - t * 52} 22 ${12 - t * 48}`}
+            fill="none"
+            stroke="#FCE0A8"
+            strokeWidth={2.2 * fade}
+            strokeLinecap="round"
+            opacity={fade * 0.88}
+          />
+          <path
+            d={`M -16 ${26 - t * 56} Q 0 ${8 - t * 60} 16 ${26 - t * 56}`}
+            fill="none"
+            stroke="#D6C9A7"
+            strokeWidth={1.6 * fade}
+            strokeLinecap="round"
+            opacity={fade * 0.72}
+          />
         </g>
       );
     }
 
     case 'move': {
       const t = easeOutCubic(p);
+      const fade = clamp01(1 - p * 0.92);
+      const gradId = `mov-grad-${uid}`;
+      const mx = (sx + tx) * 0.5;
+      const my = (sy + ty) * 0.5 - 12;
+      const pathD = `M ${sx} ${sy} Q ${mx} ${my} ${tx} ${ty}`;
       return (
-        <g key={fx.id} opacity={alpha}>
-          <line x1={sx} y1={sy} x2={tx} y2={ty} stroke={pal.primary} strokeWidth={3} strokeDasharray="10 6" opacity={0.85} />
-          <circle cx={sx + (tx - sx) * t} cy={sy + (ty - sy) * t} r={8} fill="none" stroke={pal.primary} strokeWidth={2.4} />
+        <g key={fx.id} opacity={fade}>
+          <defs>
+            <linearGradient id={gradId} x1={sx} y1={sy} x2={tx} y2={ty} gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stopColor={pal.secondary} stopOpacity="0" />
+              <stop offset="65%" stopColor={pal.primary} stopOpacity="0.58" />
+              <stop offset="100%" stopColor={pal.core} stopOpacity="0.88" />
+            </linearGradient>
+          </defs>
+          <path
+            d={pathD}
+            fill="none"
+            stroke={`url(#${gradId})`}
+            strokeWidth={8 * (1 - t * 0.45)}
+            strokeLinecap="round"
+            pathLength={100}
+            strokeDasharray={`${t * 100} 120`}
+            opacity={0.28}
+          />
+          <path
+            d={pathD}
+            fill="none"
+            stroke={`url(#${gradId})`}
+            strokeWidth={2.4 * (1 - t * 0.3)}
+            strokeLinecap="round"
+            pathLength={100}
+            strokeDasharray={`${t * 100} 120`}
+          />
+          {t > 0.45 && (
+            <g transform={`translate(${tx}, ${ty})`}>
+              <circle
+                r={12 + (t - 0.45) * 48}
+                fill="none"
+                stroke={pal.core}
+                strokeWidth={1.6 * (1 - t)}
+                opacity={(1 - t) * 0.72}
+              />
+            </g>
+          )}
         </g>
       );
     }
 
     case 'swap': {
       const t = easeOutCubic(p);
+      const fade = clamp01(1 - p * 0.9);
       const mx = (sx + tx) * 0.5;
       const my = (sy + ty) * 0.5;
+      const gA = `swp-a-${uid}`;
+      const gB = `swp-b-${uid}`;
       return (
-        <g key={fx.id} opacity={alpha}>
-          <path d={`M ${sx} ${sy} Q ${mx} ${my - 46} ${tx} ${ty}`} fill="none" stroke="#81A7A0" strokeWidth={2.8} pathLength={100} strokeDasharray={`${t * 100} 110`} />
-          <path d={`M ${tx} ${ty} Q ${mx} ${my + 46} ${sx} ${sy}`} fill="none" stroke="#F2B45B" strokeWidth={2.8} pathLength={100} strokeDasharray={`${t * 100} 110`} />
+        <g key={fx.id} opacity={fade}>
+          <defs>
+            <linearGradient id={gA} x1={sx} y1={sy} x2={tx} y2={ty} gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stopColor="#81A7A0" stopOpacity="0.08" />
+              <stop offset="100%" stopColor="#DFF2EE" stopOpacity="0.85" />
+            </linearGradient>
+            <linearGradient id={gB} x1={tx} y1={ty} x2={sx} y2={sy} gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stopColor="#F2B45B" stopOpacity="0.08" />
+              <stop offset="100%" stopColor="#FFF0D2" stopOpacity="0.85" />
+            </linearGradient>
+          </defs>
+          <path
+            d={`M ${sx} ${sy} Q ${mx} ${my - 40} ${tx} ${ty}`}
+            fill="none"
+            stroke={`url(#${gA})`}
+            strokeWidth={2.6 * (1 - t * 0.35)}
+            strokeLinecap="round"
+            pathLength={100}
+            strokeDasharray={`${t * 100} 115`}
+          />
+          <path
+            d={`M ${tx} ${ty} Q ${mx} ${my + 40} ${sx} ${sy}`}
+            fill="none"
+            stroke={`url(#${gB})`}
+            strokeWidth={2.6 * (1 - t * 0.35)}
+            strokeLinecap="round"
+            pathLength={100}
+            strokeDasharray={`${t * 100} 115`}
+          />
         </g>
       );
     }
@@ -2018,10 +2529,43 @@ function renderSvgEffect(fx: ActiveSvgEffect): React.ReactNode {
       const t = easeOutCubic(p);
       const mx = (sx + tx) * 0.5;
       const my = Math.min(sy, ty) - 42;
+      const gradId = `eq-grad-${uid}`;
       return (
         <g key={fx.id} opacity={alpha}>
-          <path d={`M ${sx} ${sy} Q ${mx} ${my} ${tx} ${ty}`} fill="none" stroke="#F2B45B" strokeWidth={2.4} pathLength={100} strokeDasharray={`${t * 100} 110`} />
-          <rect x={tx - 38} y={ty - 48} width={76} height={96} rx={4} fill="none" stroke="#F2B45B" strokeWidth={2.4} opacity={1 - t} />
+          <defs>
+            <linearGradient id={gradId} x1={sx} y1={sy} x2={tx} y2={ty} gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stopColor="#A85E32" stopOpacity="0.08" />
+              <stop offset="70%" stopColor="#F2B45B" stopOpacity="0.72" />
+              <stop offset="100%" stopColor="#FFF0D2" stopOpacity="0.95" />
+            </linearGradient>
+          </defs>
+          <path
+            d={`M ${sx} ${sy} Q ${mx} ${my} ${tx} ${ty}`}
+            fill="none"
+            stroke={`url(#${gradId})`}
+            strokeWidth={2.5}
+            strokeLinecap="round"
+            pathLength={100}
+            strokeDasharray={`${t * 100} 115`}
+          />
+          <g transform={`translate(${tx}, ${ty})`}>
+            {renderShockwave(`eq-sw-${uid}`, 16 + t * 44, t, '#F2B45B', '#FFF0D2', {
+              rimWidth: 1.9,
+              bodyOpacity: 0.24,
+              innerRipple: false,
+            })}
+            <rect
+              x={-34}
+              y={-46}
+              width={68}
+              height={92}
+              rx={4}
+              fill="none"
+              stroke="#FCE0A8"
+              strokeWidth={2 * (1 - t)}
+              opacity={1 - t}
+            />
+          </g>
         </g>
       );
     }
@@ -2055,9 +2599,28 @@ function renderSvgEffect(fx: ActiveSvgEffect): React.ReactNode {
 
     case 'streak': {
       const t = easeOutCubic(p);
+      const gradId = `stk-grad-${uid}`;
+      const hx = sx + (tx - sx) * t;
+      const hy = sy + (ty - sy) * t;
+      const mx = (sx + tx) * 0.5;
+      const my = (sy + ty) * 0.5 - 14;
       return (
-        <g key={fx.id} opacity={1 - t}>
-          <line x1={sx} y1={sy} x2={sx + (tx - sx) * t} y2={sy + (ty - sy) * t} stroke="#D6C9A7" strokeWidth={2} strokeDasharray="8 6" />
+        <g key={fx.id} opacity={clamp01(1 - t * 0.92)}>
+          <defs>
+            <linearGradient id={gradId} x1={sx} y1={sy} x2={hx} y2={hy} gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stopColor={pal.primary} stopOpacity="0" />
+              <stop offset="100%" stopColor={pal.core} stopOpacity="0.82" />
+            </linearGradient>
+          </defs>
+          <path
+            d={`M ${sx} ${sy} Q ${mx} ${my} ${tx} ${ty}`}
+            fill="none"
+            stroke={`url(#${gradId})`}
+            strokeWidth={2.1 * (1 - t * 0.4)}
+            strokeLinecap="round"
+            pathLength={100}
+            strokeDasharray={`${t * 100} 115`}
+          />
         </g>
       );
     }

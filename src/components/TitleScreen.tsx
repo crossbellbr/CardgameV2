@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { BookOpen, Compass, History, Layers, Package, Settings, Swords } from 'lucide-react';
-import { DeckDefinition } from '../data/cards';
+import { CARDS, DeckDefinition } from '../data/cards';
 import { GENERATED_ASSETS } from '../data/assets';
 import { AiOpponentMode } from '../utils/storage';
 import { HollowStarEmblem, PointsCoinIcon } from './GameIcons';
@@ -130,7 +130,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
         </span>
         <span className="text-[#8E877A]">·</span>
         <span className="title-text-shadow">
-          Coleção <strong className="text-[#F4EFE4] font-semibold">{ownedUniqueCount}/63</strong>
+          Coleção <strong className="text-[#F4EFE4] font-semibold">{ownedUniqueCount}/{CARDS.length}</strong>
         </span>
       </div>
 
@@ -249,10 +249,20 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
           <button
             type="button"
             onClick={onOpenPacks}
+            data-testid="title-packs-btn"
             className="inline-flex items-center justify-center gap-2 px-5 py-3.5 bg-[#15181F]/90 hover:bg-[#1E232D] border border-white/20 text-[#F1EBE0] font-medium text-sm transition-colors cursor-pointer"
           >
-            <Package size={15} />
+            <Package size={15} className={points >= 350 ? 'text-[#F2B45B]' : undefined} />
             <span>Pacotes</span>
+            {points >= 350 && (
+              <span
+                data-testid="packs-available-badge"
+                title={`Pontos suficientes para abrir ${Math.floor(points / 350)} Pacote(s) Geral`}
+                className="ml-0.5 px-1.5 py-0.5 text-[10px] font-bold leading-none tabular-nums bg-[#2C2012] border border-[#F2B45B]/75 text-[#FCE0A8]"
+              >
+                {Math.floor(points / 350)}
+              </span>
+            )}
           </button>
         </div>
       </main>

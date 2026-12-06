@@ -206,7 +206,15 @@ export const CollectionAndDecksView: React.FC<CollectionAndDecksViewProps> = ({
       return;
     }
     const cleanName = draftName.trim() || 'Deck sem nome';
-    const dominantArch = (['ferruneos', 'vigilia', 'orun', 'independent'] as Archetype[]).reduce(
+    const dominantArch = ([
+      'ferruneos',
+      'vigilia',
+      'orun',
+      'miriades',
+      'companhia',
+      'seiva',
+      'independent',
+    ] as Archetype[]).reduce(
       (best, curr) => (archDistribution[curr] > archDistribution[best] ? curr : best),
       'independent' as Archetype
     );
@@ -236,6 +244,9 @@ export const CollectionAndDecksView: React.FC<CollectionAndDecksViewProps> = ({
       ferruneos: 0,
       vigilia: 0,
       orun: 0,
+      miriades: 0,
+      companhia: 0,
+      seiva: 0,
       independent: 0,
     };
     for (const id of draftCards) counts[getCard(id).archetype]++;
@@ -265,7 +276,7 @@ export const CollectionAndDecksView: React.FC<CollectionAndDecksViewProps> = ({
                   : 'text-[#C8C0B0] hover:text-[#F4EFE4]'
               }`}
             >
-              Coleção (63)
+              Coleção ({CARDS.length})
             </button>
             <button
               type="button"
@@ -283,7 +294,7 @@ export const CollectionAndDecksView: React.FC<CollectionAndDecksViewProps> = ({
 
         <div className="flex items-center gap-4 text-xs tabular-nums text-[#C8C0B0]">
           <span>
-            Únicas: <strong className="text-[#F4EFE4]">{ownedUnique}/63</strong>
+            Únicas: <strong className="text-[#F4EFE4]">{ownedUnique}/{CARDS.length}</strong>
           </span>
           <span>·</span>
           <span>
@@ -315,6 +326,9 @@ export const CollectionAndDecksView: React.FC<CollectionAndDecksViewProps> = ({
           <option value="ferruneos">Ferrúneos</option>
           <option value="vigilia">Vigília de Véspera</option>
           <option value="orun">Despertos de Orun</option>
+          <option value="miriades">Miríades</option>
+          <option value="companhia">Companhia do Elo</option>
+          <option value="seiva">Círculo da Seiva</option>
           <option value="independent">Independentes</option>
         </select>
 
@@ -544,7 +558,15 @@ export const CollectionAndDecksView: React.FC<CollectionAndDecksViewProps> = ({
 
               {/* Archetype bar */}
               <div className="h-1.5 w-full bg-[#1B1F27] flex overflow-hidden">
-                {(['ferruneos', 'vigilia', 'orun', 'independent'] as Archetype[]).map((a) => {
+                {([
+                  'ferruneos',
+                  'vigilia',
+                  'orun',
+                  'miriades',
+                  'companhia',
+                  'seiva',
+                  'independent',
+                ] as Archetype[]).map((a) => {
                   const pct = draftCards.length > 0 ? (archDistribution[a] / draftCards.length) * 100 : 0;
                   if (pct <= 0) return null;
                   return (

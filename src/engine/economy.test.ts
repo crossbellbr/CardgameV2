@@ -23,56 +23,65 @@ import {
 import { CARD_ART_PROMPTS } from '../data/cardArtPrompts';
 import { BUILTIN_CARD_ART, BUILTIN_CARD_ART_COUNT } from '../data/assets';
 
-test('catalog integrity: 63 official cards, exact rarities, pools, parcels, and Hero ATK cap', () => {
-  assert.equal(CARDS.length, 63);
+test('catalog integrity: 126 official cards, exact rarities, pools, parcels, and Hero ATK cap', () => {
+  assert.equal(CARDS.length, 126);
   const ids = new Set(CARDS.map((c) => c.id));
-  assert.equal(ids.size, 63);
-  for (let i = 1; i <= 63; i++) {
+  assert.equal(ids.size, 126);
+  for (let i = 1; i <= 126; i++) {
     assert.ok(ids.has(i), `Missing card ID ${i}`);
     assert.ok(findCard(i)?.id === i);
     assert.ok(CARD_ART_PROMPTS[i]?.prompt.length > 50, `Missing art prompt for card ${i}`);
   }
   assert.equal(findCard(0), undefined);
-  assert.equal(findCard(64), undefined);
+  assert.equal(findCard(127), undefined);
   assert.equal(findCard(-5), undefined);
 
-  // Built-in painted artwork registry matches count (all 63/63 painted cards integrated)
+  // Built-in painted artwork registry matches count (63 base + 6 expansion painted = 69/126)
   assert.equal(BUILTIN_CARD_ART_COUNT, Object.keys(BUILTIN_CARD_ART).length);
-  assert.equal(BUILTIN_CARD_ART_COUNT, 63);
+  assert.equal(BUILTIN_CARD_ART_COUNT, 69);
 
-  // Exact Doc Complementar §12.1 rarity counts
+  // Exact base + expansion rarity counts (24 + 32 + 39 + 25 + 6 = 126)
   const rarityCounts: Record<string, number> = {};
   for (const c of CARDS) {
     rarityCounts[c.rarity] = (rarityCounts[c.rarity] ?? 0) + 1;
   }
-  assert.equal(rarityCounts.common, 13);
-  assert.equal(rarityCounts.uncommon, 18);
-  assert.equal(rarityCounts.rare, 16);
-  assert.equal(rarityCounts.epic, 13);
-  assert.equal(rarityCounts.legendary, 3);
+  assert.equal(rarityCounts.common, 24);
+  assert.equal(rarityCounts.uncommon, 32);
+  assert.equal(rarityCounts.rare, 39);
+  assert.equal(rarityCounts.epic, 25);
+  assert.equal(rarityCounts.legendary, 6);
 
-  // Exact pools §10
+  // Exact pools (6 playable archetypes × 14 + 42 independent = 126)
   assert.equal(ARCHETYPE_POOLS.ferruneos.length, 14);
   assert.equal(ARCHETYPE_POOLS.vigilia.length, 14);
   assert.equal(ARCHETYPE_POOLS.orun.length, 14);
-  assert.equal(ARCHETYPE_POOLS.independent.length, 21);
+  assert.equal(ARCHETYPE_POOLS.miriades.length, 14);
+  assert.equal(ARCHETYPE_POOLS.companhia.length, 14);
+  assert.equal(ARCHETYPE_POOLS.seiva.length, 14);
+  assert.equal(ARCHETYPE_POOLS.independent.length, 42);
 
-  // Exact disjoint independent parcels §10.1
+  // Exact disjoint independent parcels (6 × 7 = 42)
   const parcelUnion = new Set([
     ...ARCHETYPE_INDEPENDENT_PARCELS.ferruneos,
     ...ARCHETYPE_INDEPENDENT_PARCELS.vigilia,
     ...ARCHETYPE_INDEPENDENT_PARCELS.orun,
+    ...ARCHETYPE_INDEPENDENT_PARCELS.miriades,
+    ...ARCHETYPE_INDEPENDENT_PARCELS.companhia,
+    ...ARCHETYPE_INDEPENDENT_PARCELS.seiva,
   ]);
   assert.equal(ARCHETYPE_INDEPENDENT_PARCELS.ferruneos.length, 7);
   assert.equal(ARCHETYPE_INDEPENDENT_PARCELS.vigilia.length, 7);
   assert.equal(ARCHETYPE_INDEPENDENT_PARCELS.orun.length, 7);
-  assert.equal(parcelUnion.size, 21);
+  assert.equal(ARCHETYPE_INDEPENDENT_PARCELS.miriades.length, 7);
+  assert.equal(ARCHETYPE_INDEPENDENT_PARCELS.companhia.length, 7);
+  assert.equal(ARCHETYPE_INDEPENDENT_PARCELS.seiva.length, 7);
+  assert.equal(parcelUnion.size, 42);
 
-  // Only the 3 Heroes have base ATK >= 7 (GDD §9.5)
+  // Only the 6 Heroes have base ATK >= 7 (GDD §9.5)
   const heroes = CARDS.filter((c) => c.isHero);
   assert.deepEqual(
     heroes.map((h) => h.id).sort((a, b) => a - b),
-    [1, 14, 25]
+    [1, 14, 25, 71, 78, 100]
   );
   for (const c of CARDS) {
     if (!c.isHero && c.baseAtk !== null) {
@@ -84,15 +93,15 @@ test('catalog integrity: 63 official cards, exact rarities, pools, parcels, and 
   }
 });
 
-test('starter collection grants ONLY the chosen starter deck (18 unique / 30 copies, never 62/63)', () => {
-  assert.equal(STARTER_DECKS.length, 4);
+test('starter collection grants ONLY the chosen starter deck (30 copies, never full catalog)', () => {
+  assert.equal(STARTER_DECKS.length, 7);
 
   for (const starter of STARTER_DECKS) {
     assert.equal(isStarterDeckId(starter.id), true);
     const col = buildStarterCollection(starter.id);
     const uniqueCount = Object.keys(col).length;
     const totalCopies = Object.values(col).reduce((acc, n) => acc + n, 0);
-    assert.equal(uniqueCount, 18, `${starter.id} should grant exactly 18 unique cards`);
+    assert.ok(uniqueCount >= 15 && uniqueCount <= 22, `${starter.id} unique count ${uniqueCount} out of expected range`);
     assert.equal(totalCopies, 30, `${starter.id} should grant exactly 30 total copies`);
 
     // Respects copy limits (1 Hero / 2 non-Hero)
@@ -159,7 +168,7 @@ test('validateDeck enforces GDD rules and NEVER throws on malformed/invalid card
   assert.equal(validateDeck([...STARTER_DECKS[0].cards, 47]).valid, false);
 
   // Never throw on out-of-range, negative, float, NaN, null, string IDs
-  const malformed: unknown[] = [0, 64, -1, 1.5, Number.NaN, null, undefined, 'abc', {}, ...STARTER_DECKS[0].cards.slice(0, 21)];
+  const malformed: unknown[] = [0, 127, -1, 1.5, Number.NaN, null, undefined, 'abc', {}, ...STARTER_DECKS[0].cards.slice(0, 21)];
   const resBad = validateDeck(malformed);
   assert.equal(resBad.valid, false);
   assert.ok(resBad.errors.some((e) => e.includes('inválido')));
@@ -179,13 +188,16 @@ test('validateDeck enforces GDD rules and NEVER throws on malformed/invalid card
   assert.ok(spoofCheck.missingCards.length > 0);
 });
 
-test('all 5 pack types, Orun zero-common redistribution, duplicate conversion, and match rewards', () => {
-  assert.equal(PACK_SPECS.length, 5);
+test('all 8 pack types, Orun/Seiva zero-rarity redistribution, duplicate conversion, and match rewards', () => {
+  assert.equal(PACK_SPECS.length, 8);
   assert.equal(PACK_PRICES.general, 350);
   assert.equal(PACK_PRICES.independent, 600);
   assert.equal(PACK_PRICES.ferruneos, 700);
   assert.equal(PACK_PRICES.vigilia, 700);
   assert.equal(PACK_PRICES.orun, 700);
+  assert.equal(PACK_PRICES.miriades, 700);
+  assert.equal(PACK_PRICES.companhia, 700);
+  assert.equal(PACK_PRICES.seiva, 700);
 
   // Duplicate conversion table §14 (Hero = 300 overrides non-Hero legendary = 150)
   assert.equal(getDuplicateConversionPoints(getCard(5)), 15); // common
@@ -215,7 +227,16 @@ test('all 5 pack types, Orun zero-common redistribution, duplicate conversion, a
     return rngSeed / 4294967296;
   };
 
-  for (const packType of ['general', 'independent', 'ferruneos', 'vigilia', 'orun'] as const) {
+  for (const packType of [
+    'general',
+    'independent',
+    'ferruneos',
+    'vigilia',
+    'orun',
+    'miriades',
+    'companhia',
+    'seiva',
+  ] as const) {
     let pts = 30000;
     let col: Record<number, number> = {};
     for (let i = 0; i < 20; i++) {

@@ -1,6 +1,6 @@
 {
   "name": "Estrela Oca — Duelo de Colunas",
-  "description": "Jogo de cartas tático de fantasia sombria por colunas, sem mana, com 63 cartas, três arquétipos, IA local, coleção, pacotes e laboratório visual.",
+  "description": "Jogo de cartas tático de fantasia sombria por colunas, sem mana, com 126 cartas, seis arquétipos, transformações, IA local, coleção, pacotes e laboratório visual.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

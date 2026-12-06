@@ -10,6 +10,12 @@ const ARCHETYPE_DIRECTIVE: Record<CardDefinition['archetype'], string> = {
     'Vigilia de Vespera faction aesthetic: charcoal ash sky #494047, scarred burnt crimson #9E3D2E, warm ember amber #E58A43, drifting soot, weathered survivalist ruins, curled smoke.',
   orun:
     'Despertos de Orun faction aesthetic: fractured volcanic obsidian #202A31, weathered ancient monolith stone #50565A, subtle glowing mineral teal runes #81A7A0, mossy primordial roots.',
+  miriades:
+    'Miriades faction aesthetic: deep plum twilight #51405F, mother-of-pearl moonlight #D2C4D9, violet-charcoal shadows #292630, biological dark fantasy with natural fur, feathers, scales, horns, and repeating species markings.',
+  companhia:
+    'Companhia do Elo faction aesthetic: deep petrol-teal #365B59, worn saddle-amber leather #C99B59, dark leather shadows #302B2B, grounded dark-fantasy travel gear, knots, brass rings, straps, trails, and mutual creature companionship.',
+  seiva:
+    'Circulo da Seiva faction aesthetic: deep primeval forest green #31533D, muted petal-rose blossoms #C78BA7, warm golden pollen light #D9C98F, dark bark shadows #26372D, solemn botanical dark fantasy.',
   independent:
     'Independent unaligned aesthetic: natural ancient silver #AEB6B7, pale lantern light #D6C9A7, dark slate shadows #3D4148, no faction crest or uniform, raw wild dark fantasy mood.',
 };
@@ -78,6 +84,75 @@ const INDIVIDUAL_SUBJECTS: Record<number, string> = {
   61: 'Instant reaction scene: wild instinctive silver-bone ward curving sharply across an empty mist-filled lane to blunt an incoming strike.',
   62: 'Instant reaction scene: graceful curving silver-grey afterimage showing two silhouettes swapping lanes effortlessly right before an axe lands.',
   63: 'Cataclysmic vertical impact of a heavy weathered iron wedge splitting an enormous dark monolith cleanly in two, polygonal rock shards exploding outward.',
+  // Miríades (#64–#77)
+  64: 'Small curious mythical quadruped resting in a high rocky cliff nest above drifting clouds, thick stormy fur, large expressive ears, subtle natural blue-violet luminous markings along cheeks and shoulders, charming yet biological dark fantasy (not a cartoon mascot).',
+  65: 'Small mythical otter-or-lizard-like creature with rounded silhouette, translucent glass-like dorsal plates catching faint iridescent light, expressive eyes, natural organic facets (not sci-fi crystal).',
+  66: 'Small mythical lilac-grey plumed bird with short crest and sturdy talons perched on a leaning mossy branch overlooking a deep mist-filled mountain valley.',
+  67: 'Young solitary feline-bodied mythical creature with small folded wings and two subtle natural patterns of scales and feathers; looks like one coherent juvenile species rather than a patchwork collage.',
+  68: 'Colossal adult storm-quadruped repeating the exact ear shape and blue-violet luminous markings of the small cub, thick windswept mane laced with drifting storm clouds and subtle natural static arcs.',
+  69: 'Muscular elongated adult mythical lizard-otter repeating the exact patterns of its juvenile form, larger segmented translucent glass-like plates glowing dimly from within, calm alert eyes.',
+  70: 'Adult broad-winged griffin sweeping low through mountain wind currents, lilac-grey plumage and sharp talons, preserving the short crest and feather pattern of the small cloud-bird.',
+  71: 'Majestic single-headed coherent mythical chimera perched on weathered dark basalt crags, muscular feline body with broad wings, natural overlapping scale plates, repeating pearlescent biological markings (explicitly ONE head, not three-headed).',
+  72: 'Small intelligent long-plumed creature with slender snout and natural seed adornments perched on a stone outcrop calling across distant misty cliffs and treetops.',
+  73: 'Sturdy mythical guardian creature with natural carapace, mossy mane, and short curved horns standing watch before a sheltered cliffside burrow.',
+  74: 'Network of natural hidden burrows beneath twisted roots and layered crags, several discreet entrances, varied tracks of many species, soft twilight mist filtering through.',
+  75: 'Ribbons of pale pearlescent light-trails weaving through a dark forest connecting tiny crouching silhouettes to vast looming adult shadows among the trees.',
+  76: 'Instant reaction scene: two creatures of distinct mythical species gracefully swapping places among rocks and foliage as a predator shadow strikes the empty gap.',
+  77: 'Instant reaction scene: a single continuous painterly motion of a small silhouette surging rapidly into an adult beast with bursting fur, feathers, and organic mist (no comic panels).',
+  // Companhia do Elo (#78–#91)
+  78: 'Weathered calm beast-handler standing on a misty wilderness trail at dusk in worn travel leather and deep petrol-teal cloak, brass rings, straps, bone whistle, rolled maps, subtle calm presence of a pack-beast and owl carving nearby (no kingly pose).',
+  79: 'Focused wilderness tracker woman in short hooded cloak with bone whistle and rolled trail maps at her belt walking alongside a laden pack-creature along a curving stone road.',
+  80: 'Fantastical dark-coated equine mount stepping silently through low silvery mist on a moonlit stone road, pearlescent sheen in flowing mane, light leather and brass travel harness with tiny bell (no heavy plate armor).',
+  81: 'Small grey-plumed courier owl with keen amber eyes perched on a weathered waypost, tiny leather message pouch strapped cleanly across its chest.',
+  82: 'Fantastical tracking hound with long alert ears, slender muzzle, and faint luminous trail-dust clinging to its paws sniffing a stony mountain path.',
+  83: 'Compact armored wilderness boar with thick natural dorsal plates, curved tusks, and reinforced worn leather harness braced defensively across a narrow path.',
+  84: 'Noble utilitarian transport griffin with strong wings, expedition saddle harness, and securely strapped leather cargo pouches gliding low over rugged terrain.',
+  85: 'Small reddish-scaled salamander radiating gentle ember warmth curled beside a worn leather saddle and travel repair tools in dim twilight camp light.',
+  86: 'Small swift fox with broad plumed tail wearing light decorative leather straps and a tiny pouch darting cleanly between ancient flagstones.',
+  87: 'Enormous thick-furred pack bear fitted with balanced wooden cargo frame and worn leather saddlebags, serene calm eyes showing quiet immense strength.',
+  88: 'Atmospheric wilderness rest courtyard with empty wooden hitching posts, hanging leather saddles, stone water troughs, warm hearth glow, and varied animal tracks in damp earth.',
+  89: 'Carved wooden travel whistle resting atop a weathered trail map on dark timber, faint drifting sound ripples carrying across a shadowy mountain landscape.',
+  90: 'Instant reaction scene: a sturdy pack-creature stepping cleanly across a descending blow to shield a startled traveler on a misty road, dynamic and legible with zero gore.',
+  91: 'Instant reaction scene: a cloaked traveler gesturing warmly as a loyal mythical companion leaps safely back away from crumbling debris toward the outstretched hand.',
+  // Círculo da Seiva (#92–#105)
+  92: 'Delicate dark-fantasy fairy partially emerging from a translucent flower bud heavy with dew drops, wings still folded tightly, serene unchildlike botanical beauty.',
+  93: 'Small pale blue-lilac fairy sheltered inside a closed nocturnal blossom nestled among ancient roots, subtle silver markings echoing crescent moon phases.',
+  94: 'Vigilant winged botanical warden draped in a mantle of dried petals holding a woven vessel of pale golden pollen, translucent veined wings in moody woodland shadows.',
+  95: 'Small root-limbed woodland spirit carrying a woven pouch of ancient seeds, kneeling over cracked barren earth where a single vivid green shoot breaks upward.',
+  96: 'Low broad living mossy guardian creature draped in damp moss, ferns, and pale bark with a subtle quiet visage nestled between roots and dark forest stones.',
+  97: 'Mid-sized young arboreal ent guardian with fresh ridged bark, sturdy anchoring roots, and pale green shoots budding from its shoulders.',
+  98: 'Adult bloomed dew-fairy matching the exact markings of its bud form, wide translucent petal wings fully unfurled, luminous dew droplets suspended in soft forest light.',
+  99: 'Adult lunar blossom fairy matching its bud form, layered nocturnal petals, moon-leaf wings, cool silvery luminescence drifting through ancient shadowed boughs.',
+  100: 'Monumental ancient living tree entity whose gnarled trunk twists into a solemn gigantic wooden heart, sprawling mossy roots, muted petal-rose blossoms and golden pollen drifting in bark fissures (no cartoon face).',
+  101: 'Protective pale-wood forest guardian wearing a layered cloak of autumn-green leaves and a heavy satchel overflowing with glowing ancient seeds.',
+  102: 'Sturdy young mystical sapling sprouting from a giant cracked ancient seed in dark mossy loam, exposed curling roots and subtle warm golden growth ring at the collar.',
+  103: 'Ancient gnarled tree with sprawling exposed roots threading through two weathered stone ruins and bridging across wide dark soil lanes like living veins.',
+  104: 'Instant reaction scene: huge resilient veined petals lined with subtle thorns folding swiftly around a sheltered woodland creature to block an incoming impact.',
+  105: 'Instant reaction scene: massive gnarled forest root erupting from dark earth to grip and anchor a boulder firm amid howling storm winds, faint green fissure light.',
+  // Parcela independente de Miríades (#106–#112)
+  106: 'Clever weathered silver-feathered crow with dark beak perched beside a twig nest holding tiny found brass trinkets and dull glass shards in cold mist.',
+  107: 'Small fantastical stone-plated armadillo with short snout and alert eyes emerging from a shadowy subterranean stone gallery amid drifting dust.',
+  108: 'Slender mythical stag with frosted-glass antlers and pearlescent silver-grey coat reflecting faint misty forest silhouettes along its flanks.',
+  109: 'Dark-scaled amphibious marsh wyrm crowned with reed-like dorsal crests and pale eyes slipping silently above still misty swamp water.',
+  110: 'Weathered sturdy multi-species nest suspended tightly between high rocky crags and intertwined roots, woven from pale resilient natural fibers.',
+  111: 'Smooth circular natural stone well filled with dark still water reflecting both a small crouching silhouette and a vast towering shadow above.',
+  112: 'Close-up relic illustration of shed iridescent natural scales and pale organic dust resting on dark wet slate under soft lateral lantern light.',
+  // Parcela independente da Companhia do Elo (#113–#119)
+  113: 'Elegant wild unharnessed horse with blue-grey coat and misty trailing mane standing silently on a fog-draped dark road, no saddle or rider.',
+  114: 'Small stout badger fitted with asymmetric stitched leather saddlebags packed with tiny brass tools, corked vials, and rolled map scraps.',
+  115: 'Weathered grey trail wolf with pale paw markings pacing attentively along a narrow mossy footpath between tall ancient pines and boulders.',
+  116: 'Long-winged slate-grey messenger falcon banking over misty ruined stone towers, small waterproof leather mail pouch tucked beneath its wing.',
+  117: 'Close-up relic illustration of a handcrafted dark leather saddle adorned with tarnished silver buckles and pearlescent stitching resting on weathered timber.',
+  118: 'Small antique weathered bronze travel bell hanging from a worn leather strap tied with a faded cloth ribbon against shadowed stone.',
+  119: 'Open-arched stone travelers shelter carved smoothly into a mossy hillside, wide doorway showing hoofprints and timber tie-rails, no cages or bars.',
+  // Parcela independente do Círculo da Seiva (#120–#126)
+  120: 'Small wild woodland fawn whose budding antlers are draped softly with living green moss, tiny leaves, and pale lichens inside a shadowy glade.',
+  121: 'Delicate luminous twig-bodied forest firefly with tiny root-like legs hovering closely beside exposed damp tree roots in deep twilight.',
+  122: 'Sturdy botanical lily guardian with thick rigid outer petals and discrete dark thorns rising from mossy forest stone, solemn dark fantasy (not cartoonish).',
+  123: 'Delicate long-legged fantastical woodland spider perched amidst nearly invisible silk threads strung with glistening pale dew droplets between dark ferns.',
+  124: 'Damp shadowy forest clearing ringed with ancient mushrooms and low moss, pale drifting spores suspended cleanly in a thin diagonal shaft of light.',
+  125: 'Quiet natural spring welling gently beneath ancient twisted roots, subtle muted golden sheen across dark water surrounded by damp velvet moss.',
+  126: 'Small suspended drift of pale golden organic pollen catching soft lateral twilight rays above a broad dark veined woodland leaf.',
 };
 
 export interface CardArtPromptSpec {

@@ -47,12 +47,14 @@ import { validateDeck } from './economy';
 import { createMatch, dispatchAction, getCurrentAtk } from './engine';
 import { parseImportedSaveDetailed, SAVE_SCHEMA_VERSION } from '../utils/storage';
 
-test('§6: ONLY Monsters (32) have cardClass; all 31 Spells & Responses have cardClass === undefined', () => {
+test('§6: ONLY Monsters (74 total; 32 base) have cardClass; all 52 Spells & Responses have cardClass === undefined', () => {
   const monsters = CARDS.filter((c) => c.category === 'monster');
   const nonMonsters = CARDS.filter((c) => c.category !== 'monster');
 
-  assert.equal(monsters.length, 32);
-  assert.equal(nonMonsters.length, 31);
+  assert.equal(monsters.length, 74);
+  assert.equal(nonMonsters.length, 52);
+  assert.equal(monsters.filter((c) => c.id <= 63).length, 32);
+  assert.equal(nonMonsters.filter((c) => c.id <= 63).length, 31);
 
   for (const m of monsters) {
     assert.ok(
@@ -72,7 +74,7 @@ test('§6: ONLY Monsters (32) have cardClass; all 31 Spells & Responses have car
   }
 });
 
-test('§7: all 63 cards have clean non-empty effectText AND 63 unique non-empty flavorText sentences', () => {
+test('§7: all 126 cards have clean non-empty effectText AND 126 unique non-empty flavorText sentences', () => {
   const seenFlavor = new Set<string>();
   for (const c of CARDS) {
     assert.ok(c.effectText.trim().length >= 8, `Card #${c.id} effectText too short`);
@@ -83,16 +85,25 @@ test('§7: all 63 cards have clean non-empty effectText AND 63 unique non-empty 
     );
     seenFlavor.add(c.flavorText.trim());
   }
-  assert.equal(seenFlavor.size, 63);
+  assert.equal(seenFlavor.size, 126);
 });
 
-test('§2: CARD_ART_MANIFEST tracks all 63 cards accurately (63 painted on disk, 0 pending_illustration)', () => {
-  assert.equal(CARD_ART_MANIFEST.length, 63);
-  assert.equal(PAINTED_CARD_IDS.length, 63);
-  assert.equal(PENDING_CARD_IDS.length, 0);
+test('§2: CARD_ART_MANIFEST tracks all 126 cards accurately (69 painted on disk, 57 pending_illustration)', () => {
+  assert.equal(CARD_ART_MANIFEST.length, 126);
+  assert.equal(PAINTED_CARD_IDS.length, 69);
+  assert.equal(PENDING_CARD_IDS.length, 57);
+  const expectedPainted = [
+    ...Array.from({ length: 63 }, (_, i) => i + 1),
+    64,
+    71,
+    78,
+    80,
+    100,
+    102,
+  ];
   assert.deepEqual(
     [...PAINTED_CARD_IDS].sort((a, b) => a - b),
-    Array.from({ length: 63 }, (_, i) => i + 1)
+    expectedPainted
   );
 
   for (const entry of CARD_ART_MANIFEST) {
@@ -256,8 +267,8 @@ test('§9: decoupled duelUiState keeps selectedFieldCol intact while hovering/se
   assert.equal(sel.selectedFieldCol, null);
 });
 
-test('§10: generateOpponentDeck builds 45/45 valid 30-card decks across all 9 strategies & difficulties 1..5 independently of player collection', () => {
-  assert.equal(ALL_OPPONENT_STRATEGIES.length, 9);
+test('§10: generateOpponentDeck builds 90/90 valid 30-card decks across all 18 strategies & difficulties 1..5 independently of player collection', () => {
+  assert.equal(ALL_OPPONENT_STRATEGIES.length, 18);
   const signatures = new Set<string>();
   const difficulties: OpponentDifficulty[] = [1, 2, 3, 4, 5];
 
@@ -282,8 +293,8 @@ test('§10: generateOpponentDeck builds 45/45 valid 30-card decks across all 9 s
     }
   }
 
-  // Expect high variety (at least 38 distinct decks out of 45)
-  assert.ok(signatures.size >= 38, `Expected >= 38 unique decks, got ${signatures.size}`);
+  // Expect high variety (at least 70 distinct decks out of 90)
+  assert.ok(signatures.size >= 70, `Expected >= 70 unique decks, got ${signatures.size}`);
 });
 
 test('§11: Roguelike 5-stage branching DAG, progression, +100 idempotent bonus, failure termination, and v2->v3 save migration', () => {
@@ -437,14 +448,17 @@ test('§13: event-driven duelist dialogue maps resolved VisualEvents and stays s
   assert.equal(quiet, null);
 });
 
-test('Art framing: all 63 cards have valid per-card focal classes, edge-bleed scales preserved, and official flavorText', () => {
-  assert.equal(CARDS.length, 63);
+test('Art framing: all 69 painted cards have explicit focal classes, all 126 resolve validly with official flavorText', () => {
+  assert.equal(CARDS.length, 126);
   const validClassPattern = /^(?:scale-\[1\.\d{2}\]\s+)?object-(?:center|top|bottom|\[\d+%_\d+%\])$/;
+  const paintedSet = new Set(PAINTED_CARD_IDS);
   for (const card of CARDS) {
-    assert.ok(
-      CARD_ART_CROP_CLASS[card.id],
-      `Card #${card.code} (${card.name}) should have an explicit focal class in CARD_ART_CROP_CLASS`
-    );
+    if (paintedSet.has(card.id)) {
+      assert.ok(
+        CARD_ART_CROP_CLASS[card.id],
+        `Painted card #${card.code} (${card.name}) should have an explicit focal class in CARD_ART_CROP_CLASS`
+      );
+    }
     const resolved = getCardArtCropClass(card.id);
     assert.match(resolved, validClassPattern, `Invalid crop class for #${card.code}: ${resolved}`);
     // Custom imported artwork must always receive the neutral default crop fallback

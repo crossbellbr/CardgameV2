@@ -20,8 +20,17 @@
 - Nenhuma dessas 13 cartas pertence à pool de **Despertos de Orun** (`25–36, 59–60`), portanto os 3 espaços de arquétipo do *Pacote de Despertos de Orun* possuem 0 cartas Comuns elegíveis.
 - **Solução preservando a tabela oficial:** sem alterar a raridade de nenhuma carta, quando o sorteio de um pacote ocorre numa pool sem cartas de certa raridade, os pesos exatos das raridades **disponíveis** naquela pool são usados proporcionalmente (para Orun: `25:14:5:1` entre Incomum, Rara, Épica e Lendária). Isso está exibido com transparência na tabela de probabilidades antes da compra.
 
-## 4. Decks Iniciais (4 Decks — 30 cartas cada)
+## 4. Decks Iniciais (7 Decks — 30 cartas cada)
 1. **Forja da Primeira Linha** (Ferrúneos + Independentes · Herói: Colosso da Bigorna).
 2. **Guarda das Cinzas** (Vigília de Véspera + Independentes · Herói: Arauto da Cinza).
 3. **Bastião de Orun** (Despertos de Orun + Independentes · Herói: Titã de Obsidiana).
 4. **Senda Errante** (Híbrido Ferrúneos + Vigília + Independentes · Sem Herói).
+5. **Miríades** *(Expansão · Experimental)* — `#51405F` / `#D2C4D9` / `#292630` · Herói: `Quimera das Muitas Formas` (#71).
+6. **Companhia do Elo** *(Expansão · Experimental)* — `#365B59` / `#C99B59` / `#302B2B` · Herói: `Mestre dos Laços` (#78).
+7. **Círculo da Seiva** *(Expansão · Experimental)* — `#31533D` / `#C78BA7` / `#26372D` · Herói: `Coração da Floresta` (#100).
+
+## 5. Progresso das Ilustrações Pintadas (Catálogo de 126 Cartas)
+- **Base (`#01–#63`):** `63/63` ilustrações pintadas finais integradas em `src/assets/images/`.
+- **Expansão (`#64–#126`):** `6/63` ilustrações pintadas finais integradas (`#64`, `#71`, `#78`, `#80`, `#100`, `#102`); **`57` pendentes** marcadas como `pending_illustration` no `CARD_ART_MANIFEST`, com fallback vetorial provisório e prompts oficiais em `src/data/cardArtPrompts.ts`. Total geral: **`69/126` concluídas**.
+- **Animações:** sempre aplicadas à carta inteira como objeto único; nunca animar partes internas ou sprites da ilustração.
+

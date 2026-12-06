@@ -82,6 +82,9 @@ const VALID_ARCHETYPES: ReadonlySet<string> = new Set<Archetype>([
   'ferruneos',
   'vigilia',
   'orun',
+  'miriades',
+  'companhia',
+  'seiva',
   'independent',
 ]);
 
