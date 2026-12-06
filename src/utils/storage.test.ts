@@ -208,3 +208,28 @@ test('corrupted JSON and negative/missing mandatory fields return null cleanly',
   assert.equal(parseImportedSave(JSON.stringify({ version: 2, points: 100, collection: [] })), null);
   assert.equal(parseImportedSave(JSON.stringify({ version: 2, points: '100', collection: {} })), null);
 });
+
+test('animationSpeed supports normal, fast, and cinematic with safe fallback to normal', () => {
+  const base = createDefaultSave(STARTER_DECKS[0].id);
+
+  for (const speed of ['normal', 'fast', 'cinematic'] as const) {
+    const imported = parseImportedSaveDetailed(
+      JSON.stringify({ ...base, settings: { ...base.settings, animationSpeed: speed } })
+    );
+    assert.ok(imported);
+    assert.equal(imported.save.settings.animationSpeed, speed);
+  }
+
+  const invalid = parseImportedSaveDetailed(
+    JSON.stringify({ ...base, settings: { ...base.settings, animationSpeed: 'turbo' } })
+  );
+  assert.ok(invalid);
+  assert.equal(invalid.save.settings.animationSpeed, 'normal');
+
+  const missing = parseImportedSaveDetailed(
+    JSON.stringify({ ...base, settings: { audioEnabled: true, audioVolume: 0.5, reducedMotion: false } })
+  );
+  assert.ok(missing);
+  assert.equal(missing.save.settings.animationSpeed, 'normal');
+});
+

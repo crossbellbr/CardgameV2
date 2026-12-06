@@ -62,17 +62,34 @@ export const RARITY_VFX_PARAMS: Record<Rarity, RarityVfxParams> = {
 export const HERO_VFX_DURATION_MS = 2200;
 export const MAX_SIMULTANEOUS_PARTICLES = 90;
 
+export type AnimationSpeedMode = 'normal' | 'fast' | 'cinematic';
+
+export interface AnimationSpeedFactors {
+  playbackSpeed: number;
+  durationMult: number;
+}
+
+export const ANIMATION_SPEED_FACTORS: Record<AnimationSpeedMode, AnimationSpeedFactors> = {
+  fast: { playbackSpeed: 1.45, durationMult: 0.68 },
+  normal: { playbackSpeed: 1.0, durationMult: 1.0 },
+  cinematic: { playbackSpeed: 0.74, durationMult: 1.35 },
+};
+
+export function getAnimationSpeedFactors(speed: AnimationSpeedMode): AnimationSpeedFactors {
+  return ANIMATION_SPEED_FACTORS[speed] ?? ANIMATION_SPEED_FACTORS.normal;
+}
+
 export const FEEDBACK_DURATIONS_MS = {
-  attack: 420,
-  impact: 420,
+  attack: 340,
+  impact: 260,
   destroy: 540,
   tie: 620,
   sacrifice: 540,
-  move: 380,
-  swap: 440,
-  equip: 460,
+  move: 240,
+  swap: 280,
+  equip: 280,
   delta: 760,
-  cardStreak: 340,
+  cardStreak: 240,
 } as const;
 
 export interface ArchetypeVfxPalette {

@@ -354,26 +354,41 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             />
           </label>
 
-          <div className="flex items-center justify-between text-sm pt-2 border-t border-white/8">
-            <div>
-              <p className="text-[#F1EBE0]">Velocidade das animações e IA</p>
-              <p className="text-xs text-[#9C9588]">Controla o ritmo do duelo e dos efeitos 2D</p>
+          <div className="space-y-2.5 text-sm pt-2 border-t border-white/8">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="text-[#F1EBE0]">Velocidade das animações e IA</p>
+                <p className="text-xs text-[#9C9588]">Controla o ritmo do duelo, das transições e dos efeitos 2D</p>
+              </div>
             </div>
-            <div className="flex gap-1.5">
-              {(['normal', 'fast'] as const).map((spd) => (
-                <button
-                  key={spd}
-                  type="button"
-                  onClick={() => onUpdateSettings({ animationSpeed: spd })}
-                  className={`px-3 py-1.5 text-xs border cursor-pointer ${
-                    save.settings.animationSpeed === spd
-                      ? 'bg-[#2A2218] border-[#F2B45B] text-[#F2B45B]'
-                      : 'bg-[#191D24] border-white/15 text-[#A8A092]'
-                  }`}
-                >
-                  {spd === 'normal' ? 'Normal' : 'Rápida'}
-                </button>
-              ))}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2" role="group" aria-label="Velocidade das animações">
+              {(
+                [
+                  { id: 'normal', label: 'Normal', desc: 'Ritmo padrão equilibrado' },
+                  { id: 'fast', label: 'Rápido', desc: 'Transições ágeis (~1,45×)' },
+                  { id: 'cinematic', label: 'Cinemático', desc: 'Leitura pausada (~0,74×)' },
+                ] as const
+              ).map((opt) => {
+                const active = save.settings.animationSpeed === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => onUpdateSettings({ animationSpeed: opt.id })}
+                    className={`px-3 py-2 text-left border transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-[#2A2218] border-[#F2B45B] text-[#F2B45B]'
+                        : 'bg-[#191D24] border-white/15 text-[#D8D1C3] hover:border-white/30'
+                    }`}
+                  >
+                    <span className="block text-xs font-semibold leading-tight">{opt.label}</span>
+                    <span className={`block text-[11px] mt-0.5 leading-snug ${active ? 'text-[#E5C998]' : 'text-[#8F887B]'}`}>
+                      {opt.desc}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           </div>
 

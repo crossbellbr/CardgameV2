@@ -43,10 +43,12 @@ export interface PackTransactionLog {
   convertedPoints: number;
 }
 
+export type AnimationSpeed = 'normal' | 'fast' | 'cinematic';
+
 export interface UserSettings {
   audioEnabled: boolean;
   audioVolume: number; // 0..1
-  animationSpeed: 'normal' | 'fast';
+  animationSpeed: AnimationSpeed;
   reducedMotion: boolean;
 }
 
@@ -293,7 +295,12 @@ function sanitizeSaveWithWarnings(raw: unknown): ParsedSaveResult | null {
       typeof rawSettings.audioVolume === 'number' && Number.isFinite(rawSettings.audioVolume)
         ? Math.max(0, Math.min(1, rawSettings.audioVolume))
         : 0.45,
-    animationSpeed: rawSettings.animationSpeed === 'fast' ? 'fast' : 'normal',
+    animationSpeed:
+      rawSettings.animationSpeed === 'fast'
+        ? 'fast'
+        : rawSettings.animationSpeed === 'cinematic'
+        ? 'cinematic'
+        : 'normal',
     reducedMotion: Boolean(rawSettings.reducedMotion),
   };
 

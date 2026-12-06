@@ -131,6 +131,15 @@
   }
 }
 
+@keyframes cardReadyFloat {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
 @keyframes cardReadyCombatGlow {
   0%, 100% {
     box-shadow: 0 0 0 1px rgba(242, 180, 91, 0.55), 0 0 12px rgba(242, 180, 91, 0.22);
@@ -144,14 +153,14 @@
   0% {
     transform: translateY(0) scale(1) rotate(0deg);
   }
-  18% {
-    transform: translateY(5%) scale(0.97) rotate(-0.7deg);
+  16% {
+    transform: translateY(5.5%) scale(0.97) rotate(-0.7deg);
   }
-  46% {
+  42% {
     transform: translateY(-28%) scale(1.09) rotate(0.6deg);
   }
-  64% {
-    transform: translateY(-19%) scale(1.05) rotate(0.2deg);
+  62% {
+    transform: translateY(-16%) scale(1.045) rotate(0.2deg);
   }
   100% {
     transform: translateY(0) scale(1) rotate(0deg);
@@ -162,14 +171,14 @@
   0% {
     transform: translateY(0) scale(1) rotate(0deg);
   }
-  18% {
-    transform: translateY(-5%) scale(0.97) rotate(0.7deg);
+  16% {
+    transform: translateY(-5.5%) scale(0.97) rotate(0.7deg);
   }
-  46% {
+  42% {
     transform: translateY(28%) scale(1.09) rotate(-0.6deg);
   }
-  64% {
-    transform: translateY(19%) scale(1.05) rotate(-0.2deg);
+  62% {
+    transform: translateY(16%) scale(1.045) rotate(-0.2deg);
   }
   100% {
     transform: translateY(0) scale(1) rotate(0deg);
@@ -427,33 +436,38 @@
   animation: none;
 }
 
+.anim-ready-float {
+  animation: cardReadyFloat 2.6s ease-in-out infinite;
+  will-change: transform;
+}
+
 .anim-ready-combat {
   animation: cardReadyCombatGlow 1.9s ease-in-out infinite;
   border-radius: 4px;
 }
 
 .anim-lunge-up {
-  animation: cardLungeUp 420ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: cardLungeUp 340ms cubic-bezier(0.22, 1, 0.36, 1);
   z-index: 25;
 }
 
 .anim-lunge-down {
-  animation: cardLungeDown 420ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: cardLungeDown 340ms cubic-bezier(0.22, 1, 0.36, 1);
   z-index: 25;
 }
 
 .anim-victory-up {
-  animation: cardVictoryStrikeUp 440ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: cardVictoryStrikeUp 400ms cubic-bezier(0.22, 1, 0.36, 1);
   z-index: 26;
 }
 
 .anim-victory-down {
-  animation: cardVictoryStrikeDown 440ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: cardVictoryStrikeDown 400ms cubic-bezier(0.22, 1, 0.36, 1);
   z-index: 26;
 }
 
 .anim-impact {
-  animation: cardImpactRecoil 250ms cubic-bezier(0.16, 1, 0.3, 1);
+  animation: cardImpactRecoil 260ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .anim-destroy-exit {
@@ -467,7 +481,7 @@
 }
 
 .anim-fly-card {
-  animation: cardFlyArc var(--fly-dur, 310ms) cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: cardFlyArc var(--fly-dur, 240ms) cubic-bezier(0.22, 1, 0.36, 1) forwards;
   will-change: transform;
   pointer-events: none;
 }
@@ -874,6 +888,7 @@
 /* Reduced motion honors both OS preference and in-app setting (.reduced-motion class) */
 .reduced-motion .anim-idle-monster,
 .reduced-motion .anim-idle-spell,
+.reduced-motion .anim-ready-float,
 .reduced-motion .anim-ready-combat,
 .reduced-motion .anim-arena-shake-hit,
 .reduced-motion .anim-arena-shake-hero,
@@ -886,6 +901,7 @@
 .reduced-motion .art-lightbox-backdrop,
 .reduced-motion .art-lightbox-panel {
   animation: none !important;
+  will-change: auto !important;
 }
 .reduced-motion .card-rarity-sweep {
   display: none !important;
@@ -895,6 +911,7 @@
   .anim-summon,
   .anim-idle-monster,
   .anim-idle-spell,
+  .anim-ready-float,
   .anim-ready-combat,
   .anim-arena-shake-hit,
   .anim-arena-shake-hero,
@@ -919,6 +936,10 @@
   .art-lightbox-panel {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
+    will-change: auto !important;
+  }
+  .anim-ready-float {
+    animation: none !important;
   }
   .card-sheen-layer,
   .card-rarity-sweep {

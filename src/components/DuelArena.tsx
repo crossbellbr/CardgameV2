@@ -64,8 +64,10 @@ import {
   VitalityCoreIcon,
 } from './GameIcons';
 import { Point2D, VfxOverlay, VfxOverlayHandle } from '../vfx/VfxOverlay';
+import { FEEDBACK_DURATIONS_MS, getAnimationSpeedFactors } from '../vfx/vfxConfig';
 import { CardInspectModal } from './CardInspectModal';
 import { soundFx } from '../utils/audio';
+import { AnimationSpeed } from '../utils/storage';
 import { buildDialogueFromVisualEvent, DuelistDialogueLine } from '../engine/dialogue';
 import {
   createInitialDuelSelection,
@@ -92,7 +94,7 @@ interface DuelArenaProps {
   roguelikeContext?: DuelRoguelikeContext;
   customArtMap: Record<number, string>;
   audioEnabled: boolean;
-  animationSpeed: 'normal' | 'fast';
+  animationSpeed: AnimationSpeed;
   reducedMotion: boolean;
   onToggleAudio: () => void;
   onMatchFinished: (matchId: string, finalState: GameState) => void;
@@ -167,10 +169,13 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
   const selectedFieldCol = selection.selectedFieldCol;
   const [hoveredHandId, setHoveredHandId] = useState<string | null>(null);
   const [hoveredHandX, setHoveredHandX] = useState<number>(320);
-  const [zoneAnimMap, setZoneAnimMap] = useState<Record<string, string>>({});
+  const speedFactors = useMemo(() => getAnimationSpeedFactors(animationSpeed), [animationSpeed]);
+  const [zoneAnimMap, setZoneAnimMap] = useState<
+    Record<string, { cls: string; durationMs: number }>
+  >({});
   const zoneAnimTimersRef = useRef<Record<string, number>>({});
   const [exitingCards, setExitingCards] = useState<
-    Record<string, { cardId: number; key: string; mode: 'destroy' | 'sacrifice' }>
+    Record<string, { cardId: number; key: string; mode: 'destroy' | 'sacrifice'; durationMs: number }>
   >({});
   const exitTimersRef = useRef<Record<string, number>>({});
   const [flyingCards, setFlyingCards] = useState<
@@ -192,7 +197,11 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
     }>
   >([]);
   const flyTimersRef = useRef<Record<string, number>>({});
-  const [boardShake, setBoardShake] = useState<{ kind: 'hit' | 'hero'; seq: number } | null>(null);
+  const [boardShake, setBoardShake] = useState<{
+    kind: 'hit' | 'hero';
+    seq: number;
+    durationMs: number;
+  } | null>(null);
   const shakeTimerRef = useRef<number | null>(null);
   const shakeSeqRef = useRef<number>(0);
   const [phaseBanner, setPhaseBanner] = useState<{
@@ -260,6 +269,17 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
     setMode({ kind: 'idle' });
     setDragState(null);
     dragCandidateRef.current = null;
+    Object.values(zoneAnimTimersRef.current).forEach((t) => window.clearTimeout(t));
+    zoneAnimTimersRef.current = {};
+    Object.values(exitTimersRef.current).forEach((t) => window.clearTimeout(t));
+    exitTimersRef.current = {};
+    Object.values(flyTimersRef.current).forEach((t) => window.clearTimeout(t));
+    flyTimersRef.current = {};
+    if (shakeTimerRef.current !== null) {
+      window.clearTimeout(shakeTimerRef.current);
+      shakeTimerRef.current = null;
+    }
+    setZoneAnimMap({});
     setExitingCards({});
     setFlyingCards([]);
     setBoardShake(null);
@@ -274,6 +294,15 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
     reportedFinishRef.current = false;
     vfxRef.current?.clear();
   }, [matchId, initialState]);
+
+  // Clear any in-flight cards immediately if reducedMotion is enabled mid-flight (never leave opacity-0)
+  useEffect(() => {
+    if (!reducedMotion) return;
+    Object.values(flyTimersRef.current).forEach((t) => window.clearTimeout(t));
+    flyTimersRef.current = {};
+    setFlyingCards([]);
+    setBoardShake(null);
+  }, [reducedMotion]);
 
   // Brief non-blocking turn/phase transition banner (~650 ms, no backdrop-blur)
   useEffect(() => {
@@ -297,7 +326,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
       return;
     }
 
-    const durationMs = animationSpeed === 'fast' ? 480 : 650;
+    const durationMs = Math.round(650 * speedFactors.durationMult);
     if (phaseBannerTimerRef.current !== null) window.clearTimeout(phaseBannerTimerRef.current);
     setPhaseBanner({
       key: `${key}-${Date.now()}`,
@@ -309,7 +338,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
     phaseBannerTimerRef.current = window.setTimeout(() => {
       setPhaseBanner(null);
     }, durationMs + 40);
-  }, [game.turnNumber, game.activePlayer, game.phase, game.outcome, animationSpeed]);
+  }, [game.turnNumber, game.activePlayer, game.phase, game.outcome, speedFactors.durationMult]);
 
   // Reconcile stale field/hand selections only when those units/cards actually leave the game state
   useEffect(() => {
@@ -399,14 +428,16 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
       });
 
       // Trigger physical whole-card lunge / recoil / victory / FLIP flight / screen shake (§4)
+      const scaleMs = (baseMs: number) => Math.max(40, Math.round(baseMs * speedFactors.durationMult));
+
       if (!reducedMotion) {
         const triggerBoardShake = (kind: 'hit' | 'hero') => {
           const baseMs = kind === 'hero' ? 270 : 200;
-          const dur = animationSpeed === 'fast' ? Math.round(baseMs * 0.78) : baseMs;
+          const dur = scaleMs(baseMs);
           if (shakeTimerRef.current !== null) window.clearTimeout(shakeTimerRef.current);
           shakeSeqRef.current += 1;
-          setBoardShake({ kind, seq: shakeSeqRef.current });
-          shakeTimerRef.current = window.setTimeout(() => setBoardShake(null), dur);
+          setBoardShake({ kind, seq: shakeSeqRef.current, durationMs: dur });
+          shakeTimerRef.current = window.setTimeout(() => setBoardShake(null), dur + 16);
         };
 
         const measureZoneCardBox = (zoneKey: string) => {
@@ -442,8 +473,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
           const fromBox = measureZoneCardBox(fromKey);
           const toBox = measureZoneCardBox(toKey);
           if (!fromBox || !toBox) return;
-          const durationMs =
-            animationSpeed === 'fast' ? Math.round(baseDurationMs * 0.72) : baseDurationMs;
+          const durationMs = scaleMs(baseDurationMs);
           const curAtk = monsterState ? getCurrentAtk(monsterState) : null;
           const cmbAtk =
             monsterState && side
@@ -476,10 +506,11 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
           }, durationMs + 20);
         };
 
-        const triggerZoneAnim = (zoneKey: string, cls: string, durationMs: number) => {
+        const triggerZoneAnim = (zoneKey: string, cls: string, baseDurationMs: number) => {
           const prevTimer = zoneAnimTimersRef.current[zoneKey];
           if (prevTimer) window.clearTimeout(prevTimer);
-          setZoneAnimMap((prev) => ({ ...prev, [zoneKey]: cls }));
+          const durationMs = scaleMs(baseDurationMs);
+          setZoneAnimMap((prev) => ({ ...prev, [zoneKey]: { cls, durationMs } }));
           zoneAnimTimersRef.current[zoneKey] = window.setTimeout(() => {
             setZoneAnimMap((prev) => {
               if (!prev[zoneKey]) return prev;
@@ -487,7 +518,8 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
               delete next[zoneKey];
               return next;
             });
-          }, animationSpeed === 'fast' ? Math.round(durationMs * 0.7) : durationMs);
+            delete zoneAnimTimersRef.current[zoneKey];
+          }, durationMs + 16);
         };
 
         const triggerExitGhost = (
@@ -498,8 +530,12 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
         ) => {
           const prevTimer = exitTimersRef.current[zoneKey];
           if (prevTimer) window.clearTimeout(prevTimer);
-          setExitingCards((prev) => ({ ...prev, [zoneKey]: { cardId, key: eventId, mode: exitMode } }));
           const baseDur = exitMode === 'sacrifice' ? 460 : 400;
+          const durationMs = scaleMs(baseDur);
+          setExitingCards((prev) => ({
+            ...prev,
+            [zoneKey]: { cardId, key: eventId, mode: exitMode, durationMs },
+          }));
           exitTimersRef.current[zoneKey] = window.setTimeout(() => {
             setExitingCards((prev) => {
               if (prev[zoneKey]?.key !== eventId) return prev;
@@ -507,7 +543,8 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
               delete next[zoneKey];
               return next;
             });
-          }, animationSpeed === 'fast' ? Math.round(baseDur * 0.7) : baseDur);
+            delete exitTimersRef.current[zoneKey];
+          }, durationMs + 16);
         };
 
         if (
@@ -519,13 +556,13 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
           triggerZoneAnim(
             key,
             ev.source.player === 'player' ? 'anim-lunge-up' : 'anim-lunge-down',
-            420
+            FEEDBACK_DURATIONS_MS.attack
           );
         } else if (ev.eventType === 'impact') {
           triggerBoardShake('hit');
           if (ev.target?.zone === 'monster' && ev.target.col !== undefined) {
             const key = `${ev.target.player}-monster-${ev.target.col}`;
-            triggerZoneAnim(key, 'anim-impact', 250);
+            triggerZoneAnim(key, 'anim-impact', FEEDBACK_DURATIONS_MS.impact);
           }
         } else if (ev.eventType === 'hero-summoned') {
           triggerBoardShake('hero');
@@ -545,7 +582,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
             triggerZoneAnim(
               `${oppSide}-monster-${deadCol}`,
               oppSide === 'player' ? 'anim-victory-up' : 'anim-victory-down',
-              440
+              400
             );
           }
         } else if (
@@ -587,7 +624,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
             fromKey,
             toKey,
             ev.target.player === 'player' ? -10 : 10,
-            310,
+            FEEDBACK_DURATIONS_MS.move,
             destMonster,
             ev.target.player
           );
@@ -606,10 +643,28 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
           const nowAtB = game.players[side].monsters[colB];
           const nowAtA = game.players[side].monsters[colA];
           if (nowAtB) {
-            launchFlight(`${ev.eventId}-sw-a`, nowAtB.cardId, keyA, keyB, -24, 350, nowAtB, side);
+            launchFlight(
+              `${ev.eventId}-sw-a`,
+              nowAtB.cardId,
+              keyA,
+              keyB,
+              -24,
+              FEEDBACK_DURATIONS_MS.swap,
+              nowAtB,
+              side
+            );
           }
           if (nowAtA) {
-            launchFlight(`${ev.eventId}-sw-b`, nowAtA.cardId, keyB, keyA, 24, 350, nowAtA, side);
+            launchFlight(
+              `${ev.eventId}-sw-b`,
+              nowAtA.cardId,
+              keyB,
+              keyA,
+              24,
+              FEEDBACK_DURATIONS_MS.swap,
+              nowAtA,
+              side
+            );
           }
         }
       }
@@ -628,7 +683,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
         setActiveBubbles((prev) => ({ ...prev, [sp]: dlg }));
         bubbleTimersRef.current[sp] = window.setTimeout(() => {
           setActiveBubbles((prev) => (prev[sp]?.id === dlg.id ? { ...prev, [sp]: null } : prev));
-        }, animationSpeed === 'fast' ? 2600 : 3900);
+        }, scaleMs(3900));
       }
 
       // Audio cues
@@ -665,7 +720,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
           break;
       }
     }
-  }, [game.visualEvents, game.turnNumber, game.players, resolveZonePoint, reducedMotion, animationSpeed]);
+  }, [game.visualEvents, game.turnNumber, game.players, resolveZonePoint, reducedMotion, speedFactors.durationMult]);
 
   // Cleanup any pending animation / exit / flight / shake / banner / dialogue / click timers on unmount
   useEffect(() => {
@@ -757,7 +812,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
 
   useEffect(() => {
     if (!isAiTurnOrPrompt || showPause) return;
-    const delay = animationSpeed === 'fast' ? 280 : 480;
+    const delay = Math.max(180, Math.round(480 * speedFactors.durationMult));
     const timer = window.setTimeout(() => {
       const current = gameRef.current;
       if (current.outcome) return;
@@ -769,7 +824,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
       }
     }, delay);
     return () => window.clearTimeout(timer);
-  }, [isAiTurnOrPrompt, showPause, animationSpeed, game]);
+  }, [isAiTurnOrPrompt, showPause, speedFactors.durationMult, game]);
 
   const player = game.players.player;
   const ai = game.players.ai;
@@ -1452,12 +1507,37 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
     const activeAnim = zoneAnimMap[zoneKey];
     const exitGhost = !monster ? exitingCards[zoneKey] : undefined;
     const isHiddenByFlight = flyingCards.some((f) => f.destZoneKey === zoneKey);
-    const isCombatReadyHighlight =
+    const isReadyAllyTurn =
       side === 'player' &&
-      game.phase === 'combat' &&
+      !game.outcome &&
       game.activePlayer === 'player' &&
       Boolean(monster?.isReady && !monster.hasAttackedThisTurn);
+    const isReadyFloat = isReadyAllyTurn && !activeAnim && !isHiddenByFlight && !reducedMotion;
+    const isCombatReadyHighlight = isReadyAllyTurn && game.phase === 'combat' && !activeAnim;
     const isDismantleTarget = mode.kind === 'spell_target' && mode.cardId === 10 && side === 'ai';
+
+    // Discreet tactical hint on adjacent columns eligible for Mover or Trocar Posição when an allied monster is selected
+    const isAdjacentToSelected =
+      side === 'player' &&
+      selectedFieldCol !== null &&
+      isPlayerActionPhase &&
+      mode.kind === 'idle' &&
+      !legal &&
+      !isDragHover &&
+      isAdjacent(selectedFieldCol, col);
+    const adjacentHint: 'move' | 'swap' | null = isAdjacentToSelected
+      ? !monster && selectedFieldCanMove
+        ? 'move'
+        : monster &&
+          selectedFieldMonster &&
+          (selectedFieldMonster.cardId === 46 || selectedFieldMonster.cardId === 108) &&
+          !selectedFieldMonster.usedOncePerTurn
+        ? 'swap'
+        : null
+      : null;
+
+    const selectedZoneAccent =
+      isSelectedField && card ? ARCHETYPE_META[card.archetype].light : undefined;
 
     return (
       <div
@@ -1468,6 +1548,12 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
         data-zone-key={zoneKey}
         data-testid={`zone-${zoneKey}`}
         data-selected-field={isSelectedField ? 'true' : undefined}
+        data-adjacent-hint={adjacentHint ?? undefined}
+        style={
+          selectedZoneAccent && !isDragHover && !legal
+            ? { borderColor: `${selectedZoneAccent}99` }
+            : undefined
+        }
         onClick={() => handleZoneClick(side, 'monster', col)}
         onDoubleClick={() => {
           if (card && monster) {
@@ -1480,7 +1566,11 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
             : legal
             ? 'border-[#F2B45B] bg-[#2D2316]/85 ring-2 ring-[#F2B45B]/80 cursor-pointer'
             : isSelectedField
-            ? 'border-[#81A7A0] bg-[#162226]/86 ring-1 ring-[#81A7A0]/75 cursor-pointer'
+            ? 'border-white/40 bg-[#171C23]/88 cursor-pointer'
+            : adjacentHint === 'move'
+            ? 'border-[#81A7A0]/60 bg-[#121F23]/82 hover:border-[#81A7A0]/85'
+            : adjacentHint === 'swap'
+            ? 'border-[#81A7A0]/65 bg-[#132227]/84 hover:border-[#81A7A0]/90'
             : isActiveCombatCol
             ? 'border-[#E58A43]/65 bg-[#1B1716]/82'
             : locked
@@ -1494,47 +1584,67 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
               isHiddenByFlight ? 'opacity-0' : ''
             }`}
           >
-            {/* Canonical 5:7.1 centered whole-card frame — NEVER squeezed by attached equipment */}
+            {/* Dedicated float wrapper exclusively for allied ready creatures that haven't attacked */}
             <div
+              data-ready-float={isReadyFloat ? 'true' : undefined}
               className={`relative h-full aspect-[5/7.1] min-w-0 max-w-full shrink-0 ${
-                activeAnim ?? 'anim-summon'
-              } ${isCombatReadyHighlight && !reducedMotion ? 'anim-ready-combat' : ''}`}
+                isReadyFloat ? 'anim-ready-float' : ''
+              }`}
             >
-              <div className="absolute inset-0">
-                <GameCard
-                  card={card}
-                  size="board"
-                  customArtUrl={customArtMap[card.id]}
-                  currentAtk={currentAtk}
-                  combatAtkDelta={
-                    currentAtk !== null && combatAtk !== null ? combatAtk - currentAtk : 0
-                  }
-                  selected={isSelectedField}
-                  isReady={monster.isReady}
-                  isPreparing={!monster.isReady}
-                  isProtectedMove={protectedMove}
-                  isSuspendedMod={monster.suspendPositiveNextCombat}
-                  hasAttacked={monster.hasAttackedThisTurn}
-                  reducedMotion={reducedMotion}
-                />
-              </div>
+              {/* Canonical 5:7.1 centered whole-card frame — NEVER squeezed by attached equipment */}
+              <div
+                style={activeAnim ? { animationDuration: `${activeAnim.durationMs}ms` } : undefined}
+                className={`relative w-full h-full ${
+                  activeAnim ? activeAnim.cls : 'anim-summon'
+                } ${isCombatReadyHighlight && !reducedMotion ? 'anim-ready-combat' : ''}`}
+              >
+                <div className="absolute inset-0">
+                  <GameCard
+                    card={card}
+                    size="board"
+                    customArtUrl={customArtMap[card.id]}
+                    currentAtk={currentAtk}
+                    combatAtkDelta={
+                      currentAtk !== null && combatAtk !== null ? combatAtk - currentAtk : 0
+                    }
+                    selected={isSelectedField}
+                    isReady={monster.isReady}
+                    isPreparing={!monster.isReady}
+                    isProtectedMove={protectedMove}
+                    isSuspendedMod={monster.suspendPositiveNextCombat}
+                    hasAttacked={monster.hasAttackedThisTurn}
+                    reducedMotion={reducedMotion}
+                  />
+                </div>
 
-              {/* Raposa Astuta (#46) & Cervo de Espelho (#108) inline swap trigger */}
-              {isFoxReady && mode.kind === 'idle' && (
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setMode({ kind: 'fox_swap_pick', fromCol: col });
-                  }}
-                  aria-label={`Usar habilidade de ${card?.name ?? 'monstro'}: Trocar Posição`}
-                  className="absolute top-1 right-1 z-20 p-1 bg-[#1A2429]/95 border border-[#81A7A0] text-[#81A7A0] hover:text-[#F4EFE4] cursor-pointer"
-                  title={`Usar habilidade (${card?.name ?? 'Trocar'}): Trocar Posição com aliado adjacente`}
-                >
-                  <ArrowLeftRight size={10} />
-                </button>
-              )}
+                {/* Raposa Astuta (#46) & Cervo de Espelho (#108) inline swap trigger */}
+                {isFoxReady && mode.kind === 'idle' && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setMode({ kind: 'fox_swap_pick', fromCol: col });
+                    }}
+                    aria-label={`Usar habilidade de ${card?.name ?? 'monstro'}: Trocar Posição`}
+                    className="absolute top-1 right-1 z-20 p-1 bg-[#1A2429]/95 border border-[#81A7A0] text-[#81A7A0] hover:text-[#F4EFE4] cursor-pointer"
+                    title={`Usar habilidade (${card?.name ?? 'Trocar'}): Trocar Posição com aliado adjacente`}
+                  >
+                    <ArrowLeftRight size={10} />
+                  </button>
+                )}
+              </div>
             </div>
+
+            {/* Subtle swap eligibility indicator when an adjacent #46/#108 is selected */}
+            {adjacentHint === 'swap' && (
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute top-0.5 right-0.5 z-20 inline-flex items-center gap-0.5 px-1 py-[1px] bg-[#101C20]/92 border border-[#81A7A0]/70 text-[7.5px] font-semibold uppercase tracking-wider text-[#A9CDC6]"
+              >
+                <ArrowLeftRight size={8} />
+                <span>Trocar</span>
+              </span>
+            )}
 
             {/* Attached equipment rendered as compact bottom-edge plaques (never squeezes monster 5:7.1) */}
             {monster.attachedEquipment.length > 0 && (
@@ -1574,6 +1684,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
           <div className="pointer-events-none relative w-full h-full flex items-center justify-center p-0.5 min-h-0">
             <div
               key={exitGhost.key}
+              style={{ animationDuration: `${exitGhost.durationMs}ms` }}
               className={`relative h-full aspect-[5/7.1] min-w-0 max-w-full shrink-0 ${
                 exitGhost.mode === 'sacrifice' ? 'anim-sacrifice-exit' : 'anim-destroy-exit'
               }`}
@@ -1590,8 +1701,26 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
           </div>
         ) : (
           <div className="pointer-events-none flex flex-col items-center justify-center text-center px-1 gap-0.5">
-            <span className={`text-[9.5px] uppercase tracking-wider font-medium ${isDragHover ? 'text-[#FCE0A8]' : legal ? 'text-[#F2B45B]' : 'text-[#969084]'}`}>
-              {locked ? 'Bloqueada' : isDragHover ? 'Soltar aqui' : legal ? 'Selecionar' : 'Monstro'}
+            <span
+              className={`text-[9.5px] uppercase tracking-wider font-medium ${
+                isDragHover
+                  ? 'text-[#FCE0A8]'
+                  : legal
+                  ? 'text-[#F2B45B]'
+                  : adjacentHint === 'move'
+                  ? 'text-[#A9CDC6]'
+                  : 'text-[#969084]'
+              }`}
+            >
+              {locked
+                ? 'Bloqueada'
+                : isDragHover
+                ? 'Soltar aqui'
+                : legal
+                ? 'Selecionar'
+                : adjacentHint === 'move'
+                ? 'Mover'
+                : 'Monstro'}
             </span>
             <span className="text-[8.5px] text-[#6E6960] tabular-nums">Col. {col + 1}</span>
           </div>
@@ -1917,6 +2046,11 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
           {/* 16-zone grid: calibrated board-only screen shake wrapper (never applied to modals) */}
           <div
             data-shake={boardShake ? `${boardShake.kind}-${boardShake.seq}` : undefined}
+            style={
+              boardShake && !reducedMotion
+                ? { animationDuration: `${boardShake.durationMs}ms` }
+                : undefined
+            }
             className={`w-full max-w-[820px] xl:max-w-[980px] h-full mx-auto grid grid-rows-[minmax(0,1fr)_minmax(0,1fr)_28px_minmax(0,1fr)_minmax(0,1fr)] gap-1 ${
               boardShake && !reducedMotion
                 ? boardShake.kind === 'hero'
@@ -2370,7 +2504,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
             zoneRefs.current['player-hand'] = el;
           }}
           data-testid="player-hand"
-          className={`flex-1 min-w-0 h-full flex items-center overflow-x-auto px-2 py-1 border-x border-white/10 ${
+          className={`flex-1 min-w-0 h-full flex items-end overflow-x-auto overflow-y-hidden px-2.5 pt-4 pb-1.5 border-x border-white/10 ${
             player.hand.length >= 7
               ? '-space-x-2 xl:space-x-0 xl:gap-1.5 2xl:gap-2'
               : 'gap-1.5 xl:gap-2'
@@ -2423,7 +2557,9 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
                   onMouseLeave={() => {
                     setHoveredHandId((cur) => (cur === inst.instanceId ? null : cur));
                   }}
-                  className={`relative w-[89px] h-[126px] xl:w-[101px] xl:h-[144px] shrink-0 hover:z-30 focus-within:z-30 transition-opacity ${
+                  className={`relative w-[84px] h-[119px] xl:w-[95px] xl:h-[135px] shrink-0 hover:z-30 focus-within:z-30 transition-opacity ${
+                    isSelected ? 'z-30' : ''
+                  } ${
                     isBeingDragged ? 'opacity-25' : ''
                   }`}
                 >
@@ -2748,7 +2884,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
       <VfxOverlay
         ref={vfxRef}
         paused={showPause}
-        playbackSpeed={animationSpeed === 'fast' ? 1.5 : 1}
+        playbackSpeed={speedFactors.playbackSpeed}
         reducedMotion={reducedMotion}
       />
 

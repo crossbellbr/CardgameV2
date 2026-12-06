@@ -287,26 +287,43 @@ export const GameCard: React.FC<GameCardProps> = ({
       </svg>
     ) : null;
 
+  const isSelectedActive = Boolean(selected && !disabled);
+  const resolvedFrameStyle: React.CSSProperties = isSelectedActive
+    ? {
+        ...frameStyle,
+        borderColor: meta.light,
+        boxShadow: `0 0 0 2px ${meta.light}, 0 10px 22px rgba(0,0,0,0.72), 0 0 16px ${meta.light}44, inset 0 0 0 1px ${meta.light}88`,
+      }
+    : frameStyle;
+
   const selectionRing = disabled
     ? ''
     : selected
-    ? 'ring-2 ring-[#F2B45B] -translate-y-1.5 z-30'
+    ? reducedMotion
+      ? 'z-30'
+      : '-translate-y-2 scale-[1.03] z-30'
     : playable
-    ? 'ring-1 ring-[#F2B45B]/75 hover:-translate-y-1.5 hover:ring-[#F2B45B]'
+    ? reducedMotion
+      ? 'ring-1 ring-[#F2B45B]/75 hover:ring-[#F2B45B]'
+      : 'ring-1 ring-[#F2B45B]/75 hover:-translate-y-1.5 hover:ring-[#F2B45B]'
     : isInteractive
-    ? 'hover:-translate-y-0.5 hover:brightness-105'
+    ? reducedMotion
+      ? 'hover:brightness-105'
+      : 'hover:-translate-y-0.5 hover:brightness-105'
     : '';
 
   const content = (
     <div
       ref={frameRef}
-      style={frameStyle}
+      style={resolvedFrameStyle}
       data-card-id={card.id}
       data-card-size={size}
       data-card-rarity={card.rarity}
       data-card-locked={isLocked ? 'true' : 'false'}
       data-card-disabled={disabled ? 'true' : 'false'}
-      className={`relative flex flex-col w-full h-full overflow-hidden rounded-[5px] border-2 bg-[#14171C] text-left transition-transform duration-150 ease-out select-none ${selectionRing} ${
+      data-card-selected={isSelectedActive ? 'true' : undefined}
+      data-card-accent={meta.light}
+      className={`relative flex flex-col w-full h-full overflow-hidden rounded-[5px] border-2 bg-[#14171C] text-left transition-[transform,box-shadow,border-color] duration-[160ms] ease-[cubic-bezier(0.22,1,0.36,1)] select-none ${selectionRing} ${
         isLocked
           ? 'opacity-55 grayscale-[0.82] brightness-[0.82]'
           : dimmed || disabled
