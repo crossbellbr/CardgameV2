@@ -16,6 +16,7 @@ import { getCurrentAtk } from '../engine/engine';
 import { GameCard } from './GameCard';
 import { CardArtwork } from './CardArtwork';
 import { ArchetypeCrest, RaritySealIcon, ResponseReturnArrowIcon } from './GameIcons';
+import { getEquipmentAbilityMeta } from '../vfx/frente2Logic';
 
 interface CardInspectModalProps {
   card: CardDefinition | null;
@@ -23,6 +24,12 @@ interface CardInspectModalProps {
   combatAtk?: number | null;
   customArtUrl?: string;
   ownedCount?: number;
+  /** Optional host context when inspecting an equipment card attached on the duel board. */
+  equipmentContext?: {
+    hostCardName: string;
+    hostCol: number;
+    side: 'player' | 'ai';
+  } | null;
   /** Enables clicking the card's artwork area inside the inspection modal to open the full uncut illustration lightbox (Collection). */
   enableArtExpand?: boolean;
   reducedMotion?: boolean;
@@ -37,6 +44,7 @@ export const CardInspectModal: React.FC<CardInspectModalProps> = ({
   combatAtk,
   customArtUrl,
   ownedCount,
+  equipmentContext = null,
   enableArtExpand = false,
   reducedMotion = false,
   onClose,
@@ -123,6 +131,8 @@ export const CardInspectModal: React.FC<CardInspectModalProps> = ({
   const fullArtSrc = customArtUrl ?? BUILTIN_CARD_ART[card.id];
   const transformTarget = card.transformTargetCardId ? findCard(card.transformTargetCardId) : undefined;
   const evolvesFrom = CARDS.find((c) => c.transformTargetCardId === card.id);
+  const equipmentMeta =
+    card.isEquipment || card.subType === 'equipment' ? getEquipmentAbilityMeta(card.id) : null;
   const artSourceLabel = customArtUrl
     ? 'Arte personalizada (cache local)'
     : BUILTIN_CARD_ART[card.id]
@@ -255,6 +265,47 @@ export const CardInspectModal: React.FC<CardInspectModalProps> = ({
                   </blockquote>
                 )}
               </div>
+
+              {equipmentMeta && (
+                <div
+                  data-testid="equipment-ability-meta"
+                  data-equipment-kind={equipmentMeta.kind}
+                  data-manual-activatable="false"
+                  className="border-t border-white/10 pt-3 space-y-1.5 text-xs text-[#C8C0B0]"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="font-semibold uppercase tracking-wider text-[11px] text-[#A8A092]">
+                      Comportamento do Equipamento
+                    </h3>
+                    <span
+                      className={`px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider border ${
+                        equipmentMeta.kind === 'auto_trigger'
+                          ? 'bg-[#2A2218] text-[#F2B45B] border-[#F2B45B]/45'
+                          : 'bg-[#1D242B] text-[#B8D2DC] border-[#7FB2C2]/40'
+                      }`}
+                    >
+                      {equipmentMeta.badge}
+                    </span>
+                  </div>
+                  {equipmentContext && (
+                    <p>
+                      Anexado a:{' '}
+                      <strong className="text-[#F4EFE4]">{equipmentContext.hostCardName}</strong>{' '}
+                      <span className="text-[#9E9688]">
+                        (Col. {equipmentContext.hostCol + 1} ·{' '}
+                        {equipmentContext.side === 'player' ? 'Você' : 'Adversário'})
+                      </span>
+                    </p>
+                  )}
+                  <p className="text-[#E2DACB] leading-snug">{equipmentMeta.summary}</p>
+                  <p className="text-[11px] text-[#ABA394] leading-snug">
+                    <strong className="text-[#C8C0B0]">Condição:</strong> {equipmentMeta.condition}
+                  </p>
+                  <p className="text-[10.5px] text-[#8E877A] italic">
+                    Resolução automática — não possui botão de ativação manual nas regras.
+                  </p>
+                </div>
+              )}
 
               {fieldMonster && (
                 <div className="border-t border-white/10 pt-3 space-y-1.5 text-xs text-[#C8C0B0]">

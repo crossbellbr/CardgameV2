@@ -201,37 +201,251 @@
 
 @keyframes cardImpactRecoil {
   0% {
-    transform: translate(0, 0) scale(1) rotate(0deg);
+    transform: translate(0, 0) scale(1, 1) rotate(0deg);
   }
-  18% {
-    transform: translate(-9px, 7px) scale(0.95) rotate(-2.3deg);
+  16% {
+    transform: translate(-5px, 6px) scale(1.06, 0.91) rotate(-2.2deg);
   }
-  42% {
-    transform: translate(7px, -4px) scale(1.015) rotate(1.6deg);
+  38% {
+    transform: translate(4px, -3px) scale(0.985, 1.02) rotate(1.4deg);
   }
-  68% {
-    transform: translate(-3.5px, 2px) scale(0.99) rotate(-0.7deg);
+  66% {
+    transform: translate(-2px, 1.5px) scale(1.008, 0.994) rotate(-0.5deg);
   }
   100% {
-    transform: translate(0, 0) scale(1) rotate(0deg);
+    transform: translate(0, 0) scale(1, 1) rotate(0deg);
   }
 }
 
+/* Directional hit recoil for surviving cards (AI knocked up, player knocked down — stays in color, never fades) */
+@keyframes cardImpactRecoilUp {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1, 1) rotate(0deg);
+  }
+  16% {
+    transform: translate3d(2px, -11px, 0) scale(1.06, 0.91) rotate(2.3deg);
+  }
+  42% {
+    transform: translate3d(-2px, 2.5px, 0) scale(0.985, 1.02) rotate(-1.1deg);
+  }
+  70% {
+    transform: translate3d(1px, -1.5px, 0) scale(1.006, 0.995) rotate(0.4deg);
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale(1, 1) rotate(0deg);
+  }
+}
+
+@keyframes cardImpactRecoilDown {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1, 1) rotate(0deg);
+  }
+  16% {
+    transform: translate3d(-2px, 11px, 0) scale(1.06, 0.91) rotate(-2.3deg);
+  }
+  42% {
+    transform: translate3d(2px, -2.5px, 0) scale(0.985, 1.02) rotate(1.1deg);
+  }
+  70% {
+    transform: translate3d(-1px, 1.5px, 0) scale(1.006, 0.995) rotate(-0.4deg);
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale(1, 1) rotate(0deg);
+  }
+}
+
+/* Dramatic 7-stage fatal sequence (default 760ms): recoil snap -> high-contrast B&W freeze pause (22%..54%) -> collapse & fade */
 @keyframes cardKnockbackExit {
   0% {
     opacity: 1;
-    transform: translateY(0) scale(1) rotate(0deg);
-    filter: brightness(1);
+    transform: translate3d(0, 0, 0) scale(1, 1) rotate(0deg);
+    filter: grayscale(0) contrast(1) brightness(1);
   }
-  28% {
-    opacity: 0.9;
-    transform: translateY(9px) scale(0.95) rotate(-2.8deg);
-    filter: brightness(1.22) saturate(0.65);
+  11% {
+    opacity: 1;
+    transform: translate3d(-3px, 10px, 0) scale(1.06, 0.92) rotate(-2.4deg);
+    filter: grayscale(0.45) contrast(1.24) brightness(1.18);
+  }
+  22% {
+    opacity: 1;
+    transform: translate3d(1px, 7px, 0) scale(0.99) rotate(-1.8deg);
+    filter: grayscale(1) contrast(1.38) brightness(1.08);
+  }
+  38% {
+    opacity: 1;
+    transform: translate3d(-0.8px, 7.5px, 0) scale(0.988) rotate(-2.0deg);
+    filter: grayscale(1) contrast(1.42) brightness(1.03);
+  }
+  54% {
+    opacity: 1;
+    transform: translate3d(0.6px, 8px, 0) scale(0.985) rotate(-2.1deg);
+    filter: grayscale(1) contrast(1.42) brightness(1.0);
+  }
+  78% {
+    opacity: 0.48;
+    transform: translate3d(-2px, 19px, 0) scale(0.91) rotate(-3.9deg);
+    filter: grayscale(1) contrast(1.45) brightness(0.66);
   }
   100% {
     opacity: 0;
-    transform: translateY(26px) scale(0.84) rotate(-5.5deg);
-    filter: brightness(0.42) saturate(0.18);
+    transform: translate3d(-4px, 29px, 0) scale(0.84) rotate(-5.2deg);
+    filter: grayscale(1) contrast(1.46) brightness(0.42);
+  }
+}
+
+@keyframes cardKnockbackExitUp {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1, 1) rotate(0deg);
+    filter: grayscale(0) contrast(1) brightness(1);
+  }
+  11% {
+    opacity: 1;
+    transform: translate3d(3px, -10px, 0) scale(1.06, 0.92) rotate(2.4deg);
+    filter: grayscale(0.45) contrast(1.24) brightness(1.18);
+  }
+  22% {
+    opacity: 1;
+    transform: translate3d(-1px, -7px, 0) scale(0.99) rotate(1.8deg);
+    filter: grayscale(1) contrast(1.38) brightness(1.08);
+  }
+  38% {
+    opacity: 1;
+    transform: translate3d(0.8px, -7.5px, 0) scale(0.988) rotate(2.0deg);
+    filter: grayscale(1) contrast(1.42) brightness(1.03);
+  }
+  54% {
+    opacity: 1;
+    transform: translate3d(-0.6px, -8px, 0) scale(0.985) rotate(2.1deg);
+    filter: grayscale(1) contrast(1.42) brightness(1.0);
+  }
+  78% {
+    opacity: 0.48;
+    transform: translate3d(2px, -19px, 0) scale(0.91) rotate(3.9deg);
+    filter: grayscale(1) contrast(1.45) brightness(0.66);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(4px, -29px, 0) scale(0.84) rotate(5.2deg);
+    filter: grayscale(1) contrast(1.46) brightness(0.42);
+  }
+}
+
+/* Heavy landing for epic / legendary / hero summons (Frente 2 §C) */
+@keyframes cardSummonHeavy {
+  0% {
+    opacity: 0.35;
+    transform: translate3d(0, -16px, 0) scale(1.13);
+  }
+  52% {
+    opacity: 1;
+    transform: translate3d(0, 2px, 0) scale(1.035, 0.955);
+  }
+  78% {
+    opacity: 1;
+    transform: translate3d(0, -1.5px, 0) scale(0.994, 1.012);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1, 1);
+  }
+}
+
+/* Distance-ordered shockwave reaction on neighboring monsters & permanent spells */
+@keyframes cardBoardRipple {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+  }
+  36% {
+    transform: translate3d(var(--rip-px, 0px), calc(var(--rip-py, 0px) + var(--rip-lift, -4px)), 0)
+      scale(var(--rip-scale, 1.02))
+      rotate(var(--rip-tilt, 0deg));
+  }
+  72% {
+    transform: translate3d(calc(var(--rip-px, 0px) * -0.2), 1px, 0)
+      scale(0.994)
+      rotate(calc(var(--rip-tilt, 0deg) * -0.25));
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+  }
+}
+
+/* Real equipment card flight along smooth arc into host staircase slot (Frente 2 §D4) */
+@keyframes equipFlyAttach {
+  0% {
+    opacity: 0.92;
+    transform: translate3d(0px, 0px, 0) scale(var(--eq-scale-start, 1)) rotate(-3deg);
+  }
+  48% {
+    opacity: 1;
+    transform: translate3d(
+        calc(var(--eq-dx, 0px) * 0.5),
+        calc(var(--eq-dy, 0px) * 0.5 + var(--eq-arc-y, -26px)),
+        0
+      )
+      scale(calc((var(--eq-scale-start, 1) + var(--eq-scale-end, 0.72)) * 0.56))
+      rotate(2deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(var(--eq-dx, 0px), var(--eq-dy, 0px), 0)
+      scale(var(--eq-scale-end, 0.72))
+      rotate(0deg);
+  }
+}
+
+@keyframes equipHostReceive {
+  0% {
+    transform: scale(1);
+    filter: brightness(1);
+  }
+  42% {
+    transform: scale(1.032);
+    filter: brightness(1.16);
+  }
+  100% {
+    transform: scale(1);
+    filter: brightness(1);
+  }
+}
+
+/* Hybrid non-blocking card activation presenter (Frente 2 §E) */
+@keyframes activationCenterInOut {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.94);
+  }
+  14% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  82% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, -10px, 0) scale(0.985);
+  }
+}
+
+@keyframes activationSideInOut {
+  0% {
+    opacity: 0;
+    transform: translate3d(-14px, 0, 0) scale(0.96);
+  }
+  14% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  82% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-10px, 0, 0) scale(0.985);
   }
 }
 
@@ -466,17 +680,45 @@
   z-index: 26;
 }
 
-.anim-impact {
-  animation: cardImpactRecoil 260ms cubic-bezier(0.16, 1, 0.3, 1);
+.anim-summon-heavy {
+  animation: cardSummonHeavy 340ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
 }
 
-.anim-destroy-exit {
-  animation: cardKnockbackExit 390ms cubic-bezier(0.4, 0, 0.8, 1) forwards;
+.anim-board-ripple {
+  animation-name: cardBoardRipple;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  animation-fill-mode: both;
+  will-change: transform;
+}
+
+.anim-impact {
+  animation: cardImpactRecoil 280ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.anim-impact-up {
+  animation: cardImpactRecoilUp 280ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.anim-impact-down {
+  animation: cardImpactRecoilDown 280ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.anim-destroy-exit,
+.anim-destroy-exit-down {
+  animation: cardKnockbackExit 760ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity, filter;
+  pointer-events: none;
+}
+
+.anim-destroy-exit-up {
+  animation: cardKnockbackExitUp 760ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity, filter;
   pointer-events: none;
 }
 
 .anim-sacrifice-exit {
-  animation: cardSacrificeExit 450ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: cardSacrificeExit 540ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
   pointer-events: none;
 }
 
@@ -484,6 +726,27 @@
   animation: cardFlyArc var(--fly-dur, 240ms) cubic-bezier(0.22, 1, 0.36, 1) forwards;
   will-change: transform;
   pointer-events: none;
+}
+
+.anim-equip-fly {
+  animation: equipFlyAttach var(--eq-dur, 360ms) cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  transform-origin: center center;
+  will-change: transform, opacity;
+  pointer-events: none;
+}
+
+.anim-equip-receive {
+  animation: equipHostReceive 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.anim-activation-center {
+  animation: activationCenterInOut var(--act-dur, 1100ms) cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.anim-activation-side {
+  animation: activationSideInOut var(--act-dur, 880ms) cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
 }
 
 .anim-arena-shake-hit {
@@ -893,6 +1156,16 @@
 .reduced-motion .anim-arena-shake-hit,
 .reduced-motion .anim-arena-shake-hero,
 .reduced-motion .anim-fly-card,
+.reduced-motion .anim-equip-fly,
+.reduced-motion .anim-equip-receive,
+.reduced-motion .anim-summon-heavy,
+.reduced-motion .anim-board-ripple,
+.reduced-motion .anim-impact-up,
+.reduced-motion .anim-impact-down,
+.reduced-motion .anim-destroy-exit-up,
+.reduced-motion .anim-destroy-exit-down,
+.reduced-motion .anim-activation-center,
+.reduced-motion .anim-activation-side,
 .reduced-motion .anim-sacrifice-exit,
 .reduced-motion .anim-phase-banner,
 .reduced-motion .pack-reveal-halo,
@@ -909,6 +1182,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .anim-summon,
+  .anim-summon-heavy,
+  .anim-board-ripple,
   .anim-idle-monster,
   .anim-idle-spell,
   .anim-ready-float,
@@ -916,13 +1191,21 @@
   .anim-arena-shake-hit,
   .anim-arena-shake-hero,
   .anim-fly-card,
+  .anim-equip-fly,
+  .anim-equip-receive,
   .anim-lunge-up,
   .anim-lunge-down,
   .anim-victory-up,
   .anim-victory-down,
   .anim-impact,
+  .anim-impact-up,
+  .anim-impact-down,
   .anim-destroy-exit,
+  .anim-destroy-exit-up,
+  .anim-destroy-exit-down,
   .anim-sacrifice-exit,
+  .anim-activation-center,
+  .anim-activation-side,
   .anim-phase-banner,
   .pack-reveal-halo,
   .anim-atk-pulse,

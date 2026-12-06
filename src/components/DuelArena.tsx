@@ -24,6 +24,7 @@ import {
 } from '../data/cards';
 import { GENERATED_ASSETS } from '../data/assets';
 import {
+  AttachedEquipment,
   CardInstance,
   ColumnIndex,
   FieldMonster,
@@ -65,6 +66,20 @@ import {
 } from './GameIcons';
 import { Point2D, VfxOverlay, VfxOverlayHandle } from '../vfx/VfxOverlay';
 import { FEEDBACK_DURATIONS_MS, getAnimationSpeedFactors } from '../vfx/vfxConfig';
+import {
+  ActivationItem,
+  ActivationQueueState,
+  advanceActivationQueue,
+  classifyActivationEvent,
+  computeEquipmentStackLayout,
+  computeSummonRipplePlan,
+  createActivationQueue,
+  enqueueActivations,
+  getEffectiveActivationDurationMs,
+  getSummonRippleTier,
+  ZonePoint,
+} from '../vfx/frente2Logic';
+import { ActivationPresenter } from './ActivationPresenter';
 import { CardInspectModal } from './CardInspectModal';
 import { soundFx } from '../utils/audio';
 import { AnimationSpeed } from '../utils/storage';
@@ -175,9 +190,35 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
   >({});
   const zoneAnimTimersRef = useRef<Record<string, number>>({});
   const [exitingCards, setExitingCards] = useState<
-    Record<string, { cardId: number; key: string; mode: 'destroy' | 'sacrifice'; durationMs: number }>
+    Record<
+      string,
+      {
+        cardId: number;
+        key: string;
+        mode: 'destroy' | 'sacrifice';
+        durationMs: number;
+        direction: 'up' | 'down';
+      }
+    >
   >({});
   const exitTimersRef = useRef<Record<string, number>>({});
+  const [rippleAnimMap, setRippleAnimMap] = useState<
+    Record<
+      string,
+      {
+        seq: number;
+        delayMs: number;
+        durationMs: number;
+        liftPx: number;
+        pushX: number;
+        pushY: number;
+        tiltDeg: number;
+        scale: number;
+      }
+    >
+  >({});
+  const rippleTimersRef = useRef<Record<string, number>>({});
+  const rippleSeqRef = useRef<number>(0);
   const [flyingCards, setFlyingCards] = useState<
     Array<{
       id: string;
@@ -194,9 +235,44 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
       isReady?: boolean;
       currentAtk?: number | null;
       combatAtkDelta?: number;
+      attachedEquipment?: AttachedEquipment[];
     }>
   >([]);
   const flyTimersRef = useRef<Record<string, number>>({});
+  const [flyingEquips, setFlyingEquips] = useState<
+    Array<{
+      id: string;
+      instanceId?: string;
+      cardId: number;
+      left: number;
+      top: number;
+      width: number;
+      height: number;
+      dx: number;
+      dy: number;
+      arcY: number;
+      scaleStart: number;
+      scaleEnd: number;
+      durationMs: number;
+      destZoneKey: string;
+    }>
+  >([]);
+  const equipFlyTimersRef = useRef<Record<string, number>>({});
+  const [equipReceivingMap, setEquipReceivingMap] = useState<Record<string, number>>({});
+  const equipReceiveTimersRef = useRef<Record<string, number>>({});
+  const handCardRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const lastHandRectRef = useRef<{
+    cardId: number;
+    instanceId: string;
+    left: number;
+    top: number;
+    width: number;
+    height: number;
+  } | null>(null);
+  const [selectedEquipmentId, setSelectedEquipmentId] = useState<string | null>(null);
+  const [activationQueue, setActivationQueue] = useState<ActivationQueueState>(
+    createActivationQueue
+  );
   const [boardShake, setBoardShake] = useState<{
     kind: 'hit' | 'hero';
     seq: number;
@@ -225,6 +301,11 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
     card: CardDefinition;
     monster?: FieldMonster | null;
     combatAtk?: number | null;
+    equipmentContext?: {
+      hostCardName: string;
+      hostCol: number;
+      side: PlayerId;
+    } | null;
   } | null>(null);
   const [discardTab, setDiscardTab] = useState<PlayerId | null>(null);
   const [showPause, setShowPause] = useState(false);
@@ -275,13 +356,26 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
     exitTimersRef.current = {};
     Object.values(flyTimersRef.current).forEach((t) => window.clearTimeout(t));
     flyTimersRef.current = {};
+    Object.values(rippleTimersRef.current).forEach((t) => window.clearTimeout(t));
+    rippleTimersRef.current = {};
+    Object.values(equipFlyTimersRef.current).forEach((t) => window.clearTimeout(t));
+    equipFlyTimersRef.current = {};
+    Object.values(equipReceiveTimersRef.current).forEach((t) => window.clearTimeout(t));
+    equipReceiveTimersRef.current = {};
     if (shakeTimerRef.current !== null) {
       window.clearTimeout(shakeTimerRef.current);
       shakeTimerRef.current = null;
     }
     setZoneAnimMap({});
     setExitingCards({});
+    setRippleAnimMap({});
     setFlyingCards([]);
+    setFlyingEquips([]);
+    setEquipReceivingMap({});
+    setSelectedEquipmentId(null);
+    setModalInspectCard(null);
+    setActivationQueue(createActivationQueue());
+    lastHandRectRef.current = null;
     setBoardShake(null);
     setPhaseBanner(null);
     prevPhaseKeyRef.current = `${initialState.turnNumber}-${initialState.activePlayer}-${initialState.phase}`;
@@ -295,14 +389,48 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
     vfxRef.current?.clear();
   }, [matchId, initialState]);
 
-  // Clear any in-flight cards immediately if reducedMotion is enabled mid-flight (never leave opacity-0)
+  // Clear any in-flight cards/ripples immediately if reducedMotion is enabled mid-flight (never leave opacity-0)
   useEffect(() => {
     if (!reducedMotion) return;
     Object.values(flyTimersRef.current).forEach((t) => window.clearTimeout(t));
     flyTimersRef.current = {};
+    Object.values(equipFlyTimersRef.current).forEach((t) => window.clearTimeout(t));
+    equipFlyTimersRef.current = {};
+    Object.values(rippleTimersRef.current).forEach((t) => window.clearTimeout(t));
+    rippleTimersRef.current = {};
+    Object.values(equipReceiveTimersRef.current).forEach((t) => window.clearTimeout(t));
+    equipReceiveTimersRef.current = {};
     setFlyingCards([]);
+    setFlyingEquips([]);
+    setRippleAnimMap({});
+    setEquipReceivingMap({});
     setBoardShake(null);
   }, [reducedMotion]);
+
+  // Auto-advance FIFO activation presentation queue (pauses when pause menu is open)
+  const activeActivationDurationMs = useMemo(() => {
+    if (!activationQueue.active) return 0;
+    return getEffectiveActivationDurationMs(
+      activationQueue.active,
+      activationQueue.pending.length,
+      speedFactors.durationMult,
+      reducedMotion
+    );
+  }, [
+    activationQueue.active,
+    activationQueue.pending.length,
+    speedFactors.durationMult,
+    reducedMotion,
+  ]);
+
+  useEffect(() => {
+    if (!activationQueue.active || showPause) return;
+    const activeId = activationQueue.active.id;
+    const timer = window.setTimeout(() => {
+      setActivationQueue((q) => (q.active?.id === activeId ? advanceActivationQueue(q) : q));
+    }, activeActivationDurationMs);
+    return () => window.clearTimeout(timer);
+  }, [activationQueue.active, activeActivationDurationMs, showPause]);
 
   // Brief non-blocking turn/phase transition banner (~650 ms, no backdrop-blur)
   useEffect(() => {
@@ -415,19 +543,52 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
     const fresh = events.slice(processedVfxCountRef.current);
     processedVfxCountRef.current = events.length;
 
+    const triggeredFatalZones = new Set<string>();
+    const incomingActivations: ActivationItem[] = [];
+
     for (const ev of fresh) {
       const source = resolveZonePoint(ev.source);
       const target = resolveZonePoint(ev.target);
       const secondary = ev.secondaryTarget ? resolveZonePoint(ev.secondaryTarget) : undefined;
+
+      // Exact contact point on combat impact so the refraction wave blooms where the cards collide (Frente 2 §A1)
+      let vfxTarget = target;
+      if (
+        ev.eventType === 'impact' &&
+        ev.source?.zone === 'monster' &&
+        ev.target?.zone === 'monster' &&
+        ev.source.player !== ev.target.player
+      ) {
+        vfxTarget = {
+          x: target.x,
+          y: source.y + (target.y - source.y) * 0.72,
+        };
+      }
+
+      // Engine combat-tie events omit ev.source (only ev.target is populated) — pass target as source for clean single-zone VFX
+      const vfxSource = ev.eventType === 'combat-tie' && !ev.source ? target : source;
+
       vfxRef.current?.trigger({
         id: ev.eventId,
         event: ev,
-        source,
-        target,
+        source: vfxSource,
+        target: vfxTarget,
         secondary,
       });
 
-      // Trigger physical whole-card lunge / recoil / victory / FLIP flight / screen shake (§4)
+      // Classify real engine events into the non-blocking hybrid FIFO activation presenter (Frente 2 §E)
+      if (ev.cardId) {
+        const evCard = getCard(ev.cardId);
+        const item = classifyActivationEvent(
+          ev,
+          evCard,
+          game.players.player.name,
+          game.players.ai.name
+        );
+        if (item) incomingActivations.push(item);
+      }
+
+      // Trigger physical whole-card lunge / recoil / victory / FLIP flight / ripples / equipment arc / screen shake (§4)
       const scaleMs = (baseMs: number) => Math.max(40, Math.round(baseMs * speedFactors.durationMult));
 
       if (!reducedMotion) {
@@ -496,6 +657,10 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
               isReady: monsterState?.isReady,
               currentAtk: curAtk,
               combatAtkDelta: curAtk !== null && cmbAtk !== null ? cmbAtk - curAtk : 0,
+              attachedEquipment:
+                monsterState && monsterState.attachedEquipment.length > 0
+                  ? monsterState.attachedEquipment
+                  : undefined,
             },
           ]);
           const prevT = flyTimersRef.current[flightId];
@@ -504,6 +669,197 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
             setFlyingCards((prev) => prev.filter((f) => f.id !== flightId));
             delete flyTimersRef.current[flightId];
           }, durationMs + 20);
+        };
+
+        const launchEquipmentFlight = (
+          flightId: string,
+          cardId: number,
+          instanceId: string | undefined,
+          sourceRef: ZoneRef | undefined,
+          destSide: PlayerId,
+          destCol: ColumnIndex
+        ) => {
+          const arena = arenaRef.current;
+          const destZoneKey = `${destSide}-monster-${destCol}`;
+          const destEl = zoneRefs.current[destZoneKey];
+          if (!arena || !destEl) return;
+          const ar = arena.getBoundingClientRect();
+          const er = destEl.getBoundingClientRect();
+          const host = game.players[destSide].monsters[destCol];
+          const totalCount = Math.max(1, host?.attachedEquipment.length ?? 1);
+          const slotIdx =
+            host && instanceId
+              ? Math.max(
+                  0,
+                  host.attachedEquipment.findIndex((e) => e.instanceId === instanceId)
+                )
+              : totalCount - 1;
+          const eqLayout = computeEquipmentStackLayout(totalCount);
+          const slot = eqLayout.slots[slotIdx] ?? eqLayout.slots[eqLayout.slots.length - 1];
+          if (!slot) return;
+
+          const destH = Math.max(24, (er.height - 4) * (slot.heightPct / 100));
+          const destW = destH * (5 / 7.1);
+          const destCx = er.left - ar.left + er.width * 0.5 + slot.offsetX;
+          const destCy = er.top - ar.top + er.height * 0.5 + slot.offsetY;
+
+          // Use exact hand card box when player just played this equipment from hand; else fallback to hand/deck zone center
+          let fromBox: { left: number; top: number; width: number; height: number } | null = null;
+          if (
+            sourceRef?.zone === 'hand' &&
+            sourceRef.player === 'player' &&
+            lastHandRectRef.current &&
+            (lastHandRectRef.current.cardId === cardId ||
+              (instanceId && lastHandRectRef.current.instanceId === instanceId))
+          ) {
+            fromBox = {
+              left: lastHandRectRef.current.left,
+              top: lastHandRectRef.current.top,
+              width: lastHandRectRef.current.width,
+              height: lastHandRectRef.current.height,
+            };
+            lastHandRectRef.current = null;
+          } else {
+            const originPt = resolveZonePoint(
+              sourceRef ?? { player: destSide, zone: 'hand' }
+            );
+            const startW = Math.max(58, destW * 1.15);
+            const startH = startW * (7.1 / 5);
+            fromBox = {
+              left: originPt.x - startW * 0.5,
+              top: originPt.y - startH * 0.5,
+              width: startW,
+              height: startH,
+            };
+          }
+
+          const fromCx = fromBox.left + fromBox.width * 0.5;
+          const fromCy = fromBox.top + fromBox.height * 0.5;
+          const durationMs = scaleMs(FEEDBACK_DURATIONS_MS.equip);
+          const scaleEnd = Number((destH / Math.max(16, fromBox.height)).toFixed(3));
+          const arcY = destCy < fromCy ? -28 : 22;
+
+          setFlyingEquips((prev) => [
+            ...prev.filter((fe) => (instanceId ? fe.instanceId !== instanceId : fe.id !== flightId)),
+            {
+              id: flightId,
+              instanceId,
+              cardId,
+              left: fromBox.left,
+              top: fromBox.top,
+              width: fromBox.width,
+              height: fromBox.height,
+              dx: destCx - fromCx,
+              dy: destCy - fromCy,
+              arcY,
+              scaleStart: 1,
+              scaleEnd,
+              durationMs,
+              destZoneKey,
+            },
+          ]);
+
+          const prevEqT = equipFlyTimersRef.current[flightId];
+          if (prevEqT) window.clearTimeout(prevEqT);
+          equipFlyTimersRef.current[flightId] = window.setTimeout(() => {
+            setFlyingEquips((prev) => prev.filter((fe) => fe.id !== flightId));
+            delete equipFlyTimersRef.current[flightId];
+          }, durationMs + 22);
+
+          // Subtle docking pulse on host zone right as the equipment arrives
+          const prevRecT = equipReceiveTimersRef.current[destZoneKey];
+          if (prevRecT) window.clearTimeout(prevRecT);
+          equipReceiveTimersRef.current[destZoneKey] = window.setTimeout(() => {
+            setEquipReceivingMap((prev) => ({
+              ...prev,
+              [destZoneKey]: (prev[destZoneKey] ?? 0) + 1,
+            }));
+            equipReceiveTimersRef.current[destZoneKey] = window.setTimeout(() => {
+              setEquipReceivingMap((prev) => {
+                if (!(destZoneKey in prev)) return prev;
+                const next = { ...prev };
+                delete next[destZoneKey];
+                return next;
+              });
+              delete equipReceiveTimersRef.current[destZoneKey];
+            }, scaleMs(280) + 16);
+          }, Math.max(60, Math.round(durationMs * 0.72)));
+        };
+
+        const triggerSummonBoardRipple = (
+          originZoneKey: string,
+          originPt: Point2D,
+          rarity: typeof ev.rarity,
+          isHero: boolean
+        ) => {
+          const tier = getSummonRippleTier(rarity, isHero);
+          if (tier === 'none') return;
+          if (tier === 'strong' || tier === 'hero') {
+            triggerZoneAnim(originZoneKey, 'anim-summon-heavy', 350);
+          }
+
+          const occupied: ZonePoint[] = [];
+          (['player', 'ai'] as const).forEach((s) => {
+            COLUMNS.forEach((c) => {
+              if (game.players[s].monsters[c]) {
+                const zk = `${s}-monster-${c}`;
+                if (zk !== originZoneKey) {
+                  const pt = resolveZonePoint({ player: s, zone: 'monster', col: c });
+                  occupied.push({ zoneKey: zk, x: pt.x, y: pt.y });
+                }
+              }
+              if (game.players[s].spells[c]) {
+                const zk = `${s}-spell-${c}`;
+                if (zk !== originZoneKey) {
+                  const pt = resolveZonePoint({ player: s, zone: 'spell', col: c });
+                  occupied.push({ zoneKey: zk, x: pt.x, y: pt.y });
+                }
+              }
+            });
+          });
+
+          const plan = computeSummonRipplePlan(
+            originZoneKey,
+            originPt,
+            occupied,
+            rarity,
+            isHero,
+            speedFactors.durationMult
+          );
+          if (plan.entries.length === 0) return;
+
+          rippleSeqRef.current += 1;
+          const seq = rippleSeqRef.current;
+          setRippleAnimMap((prev) => {
+            const next = { ...prev };
+            for (const entry of plan.entries) {
+              next[entry.zoneKey] = {
+                seq,
+                delayMs: entry.delayMs,
+                durationMs: entry.durationMs,
+                liftPx: entry.liftPx,
+                pushX: entry.pushX,
+                pushY: entry.pushY,
+                tiltDeg: entry.tiltDeg,
+                scale: entry.scale,
+              };
+            }
+            return next;
+          });
+
+          for (const entry of plan.entries) {
+            const prevT = rippleTimersRef.current[entry.zoneKey];
+            if (prevT) window.clearTimeout(prevT);
+            rippleTimersRef.current[entry.zoneKey] = window.setTimeout(() => {
+              setRippleAnimMap((prev) => {
+                if (prev[entry.zoneKey]?.seq !== seq) return prev;
+                const next = { ...prev };
+                delete next[entry.zoneKey];
+                return next;
+              });
+              delete rippleTimersRef.current[entry.zoneKey];
+            }, entry.delayMs + entry.durationMs + 32);
+          }
         };
 
         const triggerZoneAnim = (zoneKey: string, cls: string, baseDurationMs: number) => {
@@ -526,15 +882,19 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
           zoneKey: string,
           cardId: number,
           eventId: string,
-          exitMode: 'destroy' | 'sacrifice' = 'destroy'
+          exitMode: 'destroy' | 'sacrifice' = 'destroy',
+          direction: 'up' | 'down' = 'down'
         ) => {
           const prevTimer = exitTimersRef.current[zoneKey];
           if (prevTimer) window.clearTimeout(prevTimer);
-          const baseDur = exitMode === 'sacrifice' ? 460 : 400;
+          const baseDur =
+            exitMode === 'sacrifice'
+              ? FEEDBACK_DURATIONS_MS.sacrifice
+              : FEEDBACK_DURATIONS_MS.destroy;
           const durationMs = scaleMs(baseDur);
           setExitingCards((prev) => ({
             ...prev,
-            [zoneKey]: { cardId, key: eventId, mode: exitMode, durationMs },
+            [zoneKey]: { cardId, key: eventId, mode: exitMode, durationMs, direction },
           }));
           exitTimersRef.current[zoneKey] = window.setTimeout(() => {
             setExitingCards((prev) => {
@@ -544,7 +904,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
               return next;
             });
             delete exitTimersRef.current[zoneKey];
-          }, durationMs + 16);
+          }, durationMs + 20);
         };
 
         if (
@@ -562,10 +922,26 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
           triggerBoardShake('hit');
           if (ev.target?.zone === 'monster' && ev.target.col !== undefined) {
             const key = `${ev.target.player}-monster-${ev.target.col}`;
-            triggerZoneAnim(key, 'anim-impact', FEEDBACK_DURATIONS_MS.impact);
+            // Surviving hit card directional recoil (distinct from fatal B&W exit)
+            triggerZoneAnim(
+              key,
+              ev.target.player === 'ai' ? 'anim-impact-up' : 'anim-impact-down',
+              FEEDBACK_DURATIONS_MS.impact
+            );
           }
         } else if (ev.eventType === 'hero-summoned') {
           triggerBoardShake('hero');
+          if (ev.target?.zone === 'monster' && ev.target.col !== undefined) {
+            const originKey = `${ev.target.player}-monster-${ev.target.col}`;
+            triggerSummonBoardRipple(originKey, target, 'legendary', true);
+          }
+        } else if (
+          ev.eventType === 'monster-summoned' &&
+          ev.target?.zone === 'monster' &&
+          ev.target.col !== undefined
+        ) {
+          const originKey = `${ev.target.player}-monster-${ev.target.col}`;
+          triggerSummonBoardRipple(originKey, target, ev.rarity, false);
         } else if (
           ev.eventType === 'monster-destroyed' &&
           ev.target?.zone === 'monster' &&
@@ -574,8 +950,16 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
           triggerBoardShake('hit');
           const deadSide = ev.target.player;
           const deadCol = ev.target.col;
-          if (ev.cardId) {
-            triggerExitGhost(`${deadSide}-monster-${deadCol}`, ev.cardId, ev.eventId, 'destroy');
+          const deadKey = `${deadSide}-monster-${deadCol}`;
+          if (ev.cardId && !triggeredFatalZones.has(deadKey)) {
+            triggeredFatalZones.add(deadKey);
+            triggerExitGhost(
+              deadKey,
+              ev.cardId,
+              ev.eventId,
+              'destroy',
+              deadSide === 'ai' ? 'up' : 'down'
+            );
           }
           const oppSide: PlayerId = deadSide === 'player' ? 'ai' : 'player';
           if (game.players[oppSide].monsters[deadCol]) {
@@ -595,18 +979,51 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
             `${ev.target.player}-monster-${ev.target.col}`,
             ev.cardId,
             ev.eventId,
-            'sacrifice'
+            'sacrifice',
+            'up'
           );
         } else if (ev.eventType === 'combat-tie') {
           triggerBoardShake('hit');
-          if (ev.source?.zone === 'monster' && ev.source.col !== undefined && ev.cardId) {
-            triggerExitGhost(
-              `${ev.source.player}-monster-${ev.source.col}`,
-              ev.cardId,
-              `${ev.eventId}-s`,
-              'destroy'
-            );
+          // B1 fix: engine emits one combat-tie per destroyed combatant with ev.target (ev.source is undefined)
+          const tieRef = ev.target ?? ev.source;
+          if (tieRef?.zone === 'monster' && tieRef.col !== undefined && ev.cardId) {
+            const deadKey = `${tieRef.player}-monster-${tieRef.col}`;
+            if (!triggeredFatalZones.has(deadKey)) {
+              triggeredFatalZones.add(deadKey);
+              triggerExitGhost(
+                deadKey,
+                ev.cardId,
+                ev.eventId,
+                'destroy',
+                tieRef.player === 'ai' ? 'up' : 'down'
+              );
+            }
           }
+        } else if (
+          ev.eventType === 'equipment-attached' &&
+          ev.target?.zone === 'monster' &&
+          ev.target.col !== undefined &&
+          ev.cardId
+        ) {
+          const destSide = ev.target.player;
+          const destCol = ev.target.col;
+          const host = game.players[destSide].monsters[destCol];
+          const matchedEq =
+            (ev.source?.instanceId
+              ? host?.attachedEquipment.find((e) => e.instanceId === ev.source?.instanceId)
+              : undefined) ??
+            host?.attachedEquipment
+              .slice()
+              .reverse()
+              .find((e) => e.cardId === ev.cardId);
+          launchEquipmentFlight(
+            `${ev.eventId}-eq`,
+            ev.cardId,
+            matchedEq?.instanceId ?? ev.source?.instanceId,
+            ev.source,
+            destSide,
+            destCol
+          );
         } else if (
           ev.eventType === 'monster-moved' &&
           ev.source?.zone === 'monster' &&
@@ -720,18 +1137,28 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
           break;
       }
     }
+
+    if (incomingActivations.length > 0) {
+      setActivationQueue((q) => enqueueActivations(q, incomingActivations));
+    }
   }, [game.visualEvents, game.turnNumber, game.players, resolveZonePoint, reducedMotion, speedFactors.durationMult]);
 
-  // Cleanup any pending animation / exit / flight / shake / banner / dialogue / click timers on unmount
+  // Cleanup any pending animation / exit / flight / ripple / equip / shake / banner / dialogue / click timers on unmount
   useEffect(() => {
     const timers = zoneAnimTimersRef.current;
     const exits = exitTimersRef.current;
     const flights = flyTimersRef.current;
+    const ripples = rippleTimersRef.current;
+    const eqFlights = equipFlyTimersRef.current;
+    const eqReceives = equipReceiveTimersRef.current;
     const bubbles = bubbleTimersRef.current;
     return () => {
       Object.values(timers).forEach((t) => window.clearTimeout(t));
       Object.values(exits).forEach((t) => window.clearTimeout(t));
       Object.values(flights).forEach((t) => window.clearTimeout(t));
+      Object.values(ripples).forEach((t) => window.clearTimeout(t));
+      Object.values(eqFlights).forEach((t) => window.clearTimeout(t));
+      Object.values(eqReceives).forEach((t) => window.clearTimeout(t));
       if (shakeTimerRef.current !== null) window.clearTimeout(shakeTimerRef.current);
       if (phaseBannerTimerRef.current !== null) window.clearTimeout(phaseBannerTimerRef.current);
       if (bubbles.player !== null) window.clearTimeout(bubbles.player);
@@ -1505,8 +1932,11 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
       dragState?.overZone?.zone === 'monster' &&
       dragState?.overZone?.col === col;
     const activeAnim = zoneAnimMap[zoneKey];
+    const activeRipple = rippleAnimMap[zoneKey];
+    const isEquipReceiving = Boolean(equipReceivingMap[zoneKey]);
     const exitGhost = !monster ? exitingCards[zoneKey] : undefined;
     const isHiddenByFlight = flyingCards.some((f) => f.destZoneKey === zoneKey);
+    const eqLayout = monster ? computeEquipmentStackLayout(monster.attachedEquipment.length) : null;
     const isReadyAllyTurn =
       side === 'player' &&
       !game.outcome &&
@@ -1549,6 +1979,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
         data-testid={`zone-${zoneKey}`}
         data-selected-field={isSelectedField ? 'true' : undefined}
         data-adjacent-hint={adjacentHint ?? undefined}
+        data-equip-receiving={isEquipReceiving ? 'true' : undefined}
         style={
           selectedZoneAccent && !isDragHover && !legal
             ? { borderColor: `${selectedZoneAccent}99` }
@@ -1557,6 +1988,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
         onClick={() => handleZoneClick(side, 'monster', col)}
         onDoubleClick={() => {
           if (card && monster) {
+            setSelectedEquipmentId(null);
             setModalInspectCard({ card, monster, combatAtk });
           }
         }}
@@ -1580,58 +2012,166 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
       >
         {monster && card ? (
           <div
+            key={activeRipple ? `rip-${activeRipple.seq}` : 'rip-idle'}
+            data-ripple-delay={activeRipple ? activeRipple.delayMs : undefined}
+            style={
+              activeRipple && !reducedMotion
+                ? ({
+                    animationDelay: `${activeRipple.delayMs}ms`,
+                    animationDuration: `${activeRipple.durationMs}ms`,
+                    '--rip-lift': `${activeRipple.liftPx}px`,
+                    '--rip-px': `${activeRipple.pushX}px`,
+                    '--rip-py': `${activeRipple.pushY}px`,
+                    '--rip-tilt': `${activeRipple.tiltDeg}deg`,
+                    '--rip-scale': activeRipple.scale,
+                  } as React.CSSProperties)
+                : undefined
+            }
             className={`relative w-full h-full flex items-center justify-center p-0.5 min-h-0 ${
               isHiddenByFlight ? 'opacity-0' : ''
-            }`}
+            } ${activeRipple && !reducedMotion ? 'anim-board-ripple' : ''}`}
           >
-            {/* Dedicated float wrapper exclusively for allied ready creatures that haven't attacked */}
+            {/* Real attached equipment cards arranged as progressive staircase ("escadinha", Frente 2 §D1/D2) */}
+            {eqLayout && monster.attachedEquipment.length > 0 && (
+              <div
+                data-testid={`equip-stack-${zoneKey}`}
+                data-equip-count={monster.attachedEquipment.length}
+                className="pointer-events-none absolute inset-0 flex items-center justify-center"
+              >
+                {monster.attachedEquipment.map((eq, idx) => {
+                  const eqCard = getCard(eq.cardId);
+                  const slot = eqLayout.slots[idx];
+                  if (!slot) return null;
+                  const eqArch = ARCHETYPE_META[eqCard.archetype];
+                  const isSelectedEq = selectedEquipmentId === eq.instanceId;
+                  const isEqFlying = flyingEquips.some((fe) =>
+                    fe.instanceId
+                      ? fe.instanceId === eq.instanceId
+                      : fe.destZoneKey === zoneKey && fe.cardId === eq.cardId
+                  );
+                  return (
+                    <button
+                      key={eq.instanceId}
+                      type="button"
+                      data-testid={`equip-card-${eq.instanceId}`}
+                      data-equip-card-id={eq.cardId}
+                      data-equip-index={idx}
+                      aria-label={`Equipamento anexado: ${eqCard.name}${
+                        isDismantleTarget ? ' (clique para desmontar)' : ' (clique para inspecionar)'
+                      }`}
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onMouseDown={(e) => e.stopPropagation()}
+                      onDoubleClick={(e) => e.stopPropagation()}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        if (isDismantleTarget) {
+                          handleZoneClick(side, 'monster', col, eq.instanceId);
+                        } else {
+                          setSelectedEquipmentId(eq.instanceId);
+                          setInspected({ card: eqCard });
+                          setModalInspectCard({
+                            card: eqCard,
+                            equipmentContext: {
+                              hostCardName: card.name,
+                              hostCol: col,
+                              side,
+                            },
+                          });
+                        }
+                      }}
+                      style={{
+                        height: `${slot.heightPct}%`,
+                        transform: `translate3d(${slot.offsetX}px, ${slot.offsetY}px, 0)`,
+                        zIndex: isSelectedEq ? 32 : slot.zIndex,
+                        boxShadow: isSelectedEq
+                          ? `0 0 0 2px ${eqArch.light}, 0 8px 20px rgba(0,0,0,0.88)`
+                          : isDismantleTarget
+                          ? '0 0 0 2px #FCE0A8, 0 6px 16px rgba(0,0,0,0.85)'
+                          : '0 4px 12px rgba(0,0,0,0.78)',
+                      }}
+                      className={`pointer-events-auto absolute aspect-[5/7.1] rounded-[3px] p-0 border-0 bg-transparent cursor-pointer transition-[transform,scale,translate,opacity,box-shadow] duration-200 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F2B45B] ${
+                        isEqFlying ? 'opacity-0' : 'opacity-100'
+                      } ${
+                        isSelectedEq
+                          ? 'scale-[1.08] -translate-y-1'
+                          : 'hover:!z-30 hover:scale-[1.06] hover:-translate-y-0.5'
+                      }`}
+                      title={`Equipamento: ${eqCard.name}${
+                        isDismantleTarget ? ' — clique para desmontar' : ' — clique para inspecionar'
+                      }`}
+                    >
+                      <div className="w-full h-full pointer-events-none">
+                        <GameCard
+                          card={eqCard}
+                          size="board"
+                          customArtUrl={customArtMap[eqCard.id]}
+                          reducedMotion={true}
+                        />
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* Subtle horizontal nudge left when equipment staircase is present (keeps host 5:7.1 fully readable) */}
             <div
-              data-ready-float={isReadyFloat ? 'true' : undefined}
-              className={`relative h-full aspect-[5/7.1] min-w-0 max-w-full shrink-0 ${
-                isReadyFloat ? 'anim-ready-float' : ''
+              style={
+                eqLayout && eqLayout.hostShiftX !== 0
+                  ? { transform: `translate3d(${eqLayout.hostShiftX}px, 0, 0)` }
+                  : undefined
+              }
+              className={`relative z-20 h-full aspect-[5/7.1] min-w-0 max-w-full shrink-0 transition-transform duration-200 ease-out ${
+                isEquipReceiving && !reducedMotion ? 'anim-equip-receive' : ''
               }`}
             >
-              {/* Canonical 5:7.1 centered whole-card frame — NEVER squeezed by attached equipment */}
+              {/* Dedicated float wrapper exclusively for allied ready creatures that haven't attacked */}
               <div
-                style={activeAnim ? { animationDuration: `${activeAnim.durationMs}ms` } : undefined}
-                className={`relative w-full h-full ${
-                  activeAnim ? activeAnim.cls : 'anim-summon'
-                } ${isCombatReadyHighlight && !reducedMotion ? 'anim-ready-combat' : ''}`}
+                data-ready-float={isReadyFloat ? 'true' : undefined}
+                className={`relative w-full h-full ${isReadyFloat ? 'anim-ready-float' : ''}`}
               >
-                <div className="absolute inset-0">
-                  <GameCard
-                    card={card}
-                    size="board"
-                    customArtUrl={customArtMap[card.id]}
-                    currentAtk={currentAtk}
-                    combatAtkDelta={
-                      currentAtk !== null && combatAtk !== null ? combatAtk - currentAtk : 0
-                    }
-                    selected={isSelectedField}
-                    isReady={monster.isReady}
-                    isPreparing={!monster.isReady}
-                    isProtectedMove={protectedMove}
-                    isSuspendedMod={monster.suspendPositiveNextCombat}
-                    hasAttacked={monster.hasAttackedThisTurn}
-                    reducedMotion={reducedMotion}
-                  />
-                </div>
+                {/* Canonical 5:7.1 centered whole-card frame — NEVER squeezed by attached equipment */}
+                <div
+                  style={activeAnim ? { animationDuration: `${activeAnim.durationMs}ms` } : undefined}
+                  className={`relative w-full h-full ${
+                    activeAnim ? activeAnim.cls : 'anim-summon'
+                  } ${isCombatReadyHighlight && !reducedMotion ? 'anim-ready-combat' : ''}`}
+                >
+                  <div className="absolute inset-0">
+                    <GameCard
+                      card={card}
+                      size="board"
+                      customArtUrl={customArtMap[card.id]}
+                      currentAtk={currentAtk}
+                      combatAtkDelta={
+                        currentAtk !== null && combatAtk !== null ? combatAtk - currentAtk : 0
+                      }
+                      selected={isSelectedField}
+                      isReady={monster.isReady}
+                      isPreparing={!monster.isReady}
+                      isProtectedMove={protectedMove}
+                      isSuspendedMod={monster.suspendPositiveNextCombat}
+                      hasAttacked={monster.hasAttackedThisTurn}
+                      reducedMotion={reducedMotion}
+                    />
+                  </div>
 
-                {/* Raposa Astuta (#46) & Cervo de Espelho (#108) inline swap trigger */}
-                {isFoxReady && mode.kind === 'idle' && (
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setMode({ kind: 'fox_swap_pick', fromCol: col });
-                    }}
-                    aria-label={`Usar habilidade de ${card?.name ?? 'monstro'}: Trocar Posição`}
-                    className="absolute top-1 right-1 z-20 p-1 bg-[#1A2429]/95 border border-[#81A7A0] text-[#81A7A0] hover:text-[#F4EFE4] cursor-pointer"
-                    title={`Usar habilidade (${card?.name ?? 'Trocar'}): Trocar Posição com aliado adjacente`}
-                  >
-                    <ArrowLeftRight size={10} />
-                  </button>
-                )}
+                  {/* Raposa Astuta (#46) & Cervo de Espelho (#108) inline swap trigger */}
+                  {isFoxReady && mode.kind === 'idle' && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setMode({ kind: 'fox_swap_pick', fromCol: col });
+                      }}
+                      aria-label={`Usar habilidade de ${card?.name ?? 'monstro'}: Trocar Posição`}
+                      className="absolute top-1 right-1 z-20 p-1 bg-[#1A2429]/95 border border-[#81A7A0] text-[#81A7A0] hover:text-[#F4EFE4] cursor-pointer"
+                      title={`Usar habilidade (${card?.name ?? 'Trocar'}): Trocar Posição com aliado adjacente`}
+                    >
+                      <ArrowLeftRight size={10} />
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
 
@@ -1639,54 +2179,27 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
             {adjacentHint === 'swap' && (
               <span
                 aria-hidden="true"
-                className="pointer-events-none absolute top-0.5 right-0.5 z-20 inline-flex items-center gap-0.5 px-1 py-[1px] bg-[#101C20]/92 border border-[#81A7A0]/70 text-[7.5px] font-semibold uppercase tracking-wider text-[#A9CDC6]"
+                className="pointer-events-none absolute top-0.5 right-0.5 z-25 inline-flex items-center gap-0.5 px-1 py-[1px] bg-[#101C20]/92 border border-[#81A7A0]/70 text-[7.5px] font-semibold uppercase tracking-wider text-[#A9CDC6]"
               >
                 <ArrowLeftRight size={8} />
                 <span>Trocar</span>
               </span>
-            )}
-
-            {/* Attached equipment rendered as compact bottom-edge plaques (never squeezes monster 5:7.1) */}
-            {monster.attachedEquipment.length > 0 && (
-              <div
-                data-testid={`equip-plaques-${zoneKey}`}
-                className="pointer-events-none absolute bottom-0.5 inset-x-1 z-20 flex flex-wrap items-center justify-center gap-0.5"
-              >
-                {monster.attachedEquipment.map((eq) => {
-                  const eqCard = getCard(eq.cardId);
-                  return (
-                    <button
-                      key={eq.instanceId}
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        if (isDismantleTarget) {
-                          handleZoneClick(side, 'monster', col, eq.instanceId);
-                        } else {
-                          setInspected({ card: eqCard });
-                        }
-                      }}
-                      className={`pointer-events-auto max-w-[96%] px-1.5 py-[1px] border text-[7.5px] leading-tight font-semibold truncate text-center shadow-[0_2px_6px_rgba(0,0,0,0.88)] cursor-pointer transition-colors ${
-                        isDismantleTarget
-                          ? 'bg-[#3D2414]/96 border-[#FCE0A8] text-[#FFF1D6] ring-1 ring-[#F2B45B]'
-                          : 'bg-[#1F160F]/94 border-[#F2B45B]/75 text-[#FCE0A8] hover:bg-[#332215] hover:border-[#FCE0A8]'
-                      }`}
-                      title={`Equipamento anexado: ${eqCard.name}${isDismantleTarget ? ' (clique para desmontar)' : ''}`}
-                    >
-                      {eqCard.name}
-                    </button>
-                  );
-                })}
-              </div>
             )}
           </div>
         ) : exitGhost ? (
           <div className="pointer-events-none relative w-full h-full flex items-center justify-center p-0.5 min-h-0">
             <div
               key={exitGhost.key}
+              data-testid={`exit-ghost-${zoneKey}`}
+              data-exit-mode={exitGhost.mode}
+              data-exit-direction={exitGhost.direction}
               style={{ animationDuration: `${exitGhost.durationMs}ms` }}
               className={`relative h-full aspect-[5/7.1] min-w-0 max-w-full shrink-0 ${
-                exitGhost.mode === 'sacrifice' ? 'anim-sacrifice-exit' : 'anim-destroy-exit'
+                exitGhost.mode === 'sacrifice'
+                  ? 'anim-sacrifice-exit'
+                  : exitGhost.direction === 'up'
+                  ? 'anim-destroy-exit-up'
+                  : 'anim-destroy-exit-down'
               }`}
             >
               <div className="absolute inset-0">
@@ -1738,21 +2251,26 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
       dragState?.overZone?.side === side &&
       dragState?.overZone?.zone === 'spell' &&
       dragState?.overZone?.col === col;
+    const spellZoneKey = `${side}-spell-${col}`;
+    const spellRipple = rippleAnimMap[spellZoneKey];
     const idleDelay = `${((col * 0.9 + (side === 'ai' ? 2.1 : 0.4)) % 5).toFixed(2)}s`;
 
     return (
       <div
-        key={`${side}-spell-${col}`}
+        key={spellZoneKey}
         ref={(el) => {
-          zoneRefs.current[`${side}-spell-${col}`] = el;
+          zoneRefs.current[spellZoneKey] = el;
         }}
-        data-zone-key={`${side}-spell-${col}`}
-        data-testid={`zone-${side}-spell-${col}`}
+        data-zone-key={spellZoneKey}
+        data-testid={`zone-${spellZoneKey}`}
         onClick={() => handleZoneClick(side, 'spell', col)}
         onDoubleClick={() => {
-          if (card) setModalInspectCard({ card });
+          if (card) {
+            setSelectedEquipmentId(null);
+            setModalInspectCard({ card });
+          }
         }}
-        className={`relative flex items-center justify-center rounded-[5px] border transition-colors min-h-0 h-full overflow-hidden ${
+        className={`relative flex items-center justify-center rounded-[5px] border transition-colors min-h-0 h-full overflow-visible ${
           isDragHover
             ? 'border-[#C8ECE5] bg-[#1E383D]/92 ring-2 ring-[#C8ECE5] cursor-pointer'
             : legal
@@ -1764,9 +2282,29 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
       >
         {sp && card ? (
           <div
-            style={!reducedMotion ? { animationDelay: idleDelay } : undefined}
+            key={spellRipple ? `srip-${spellRipple.seq}` : 'srip-idle'}
+            data-ripple-delay={spellRipple ? spellRipple.delayMs : undefined}
+            style={
+              spellRipple && !reducedMotion
+                ? ({
+                    animationDelay: `${spellRipple.delayMs}ms`,
+                    animationDuration: `${spellRipple.durationMs}ms`,
+                    '--rip-lift': `${spellRipple.liftPx}px`,
+                    '--rip-px': `${spellRipple.pushX}px`,
+                    '--rip-py': `${spellRipple.pushY}px`,
+                    '--rip-tilt': `${spellRipple.tiltDeg}deg`,
+                    '--rip-scale': spellRipple.scale,
+                  } as React.CSSProperties)
+                : !reducedMotion
+                ? { animationDelay: idleDelay }
+                : undefined
+            }
             className={`w-full h-full flex items-center justify-center p-0.5 min-h-0 ${
-              !reducedMotion ? 'anim-idle-spell' : ''
+              spellRipple && !reducedMotion
+                ? 'anim-board-ripple'
+                : !reducedMotion
+                ? 'anim-idle-spell'
+                : ''
             }`}
           >
             {/* Canonical 5:7.1 centered permanent spell card inside equal-height zone */}
@@ -2563,7 +3101,16 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
                     isBeingDragged ? 'opacity-25' : ''
                   }`}
                 >
-                  <div className="absolute inset-0">
+                  <div
+                    ref={(el) => {
+                      if (el) {
+                        handCardRefs.current[inst.instanceId] = el;
+                      } else {
+                        delete handCardRefs.current[inst.instanceId];
+                      }
+                    }}
+                    className="absolute inset-0"
+                  >
                     <GameCard
                       card={card}
                       size="hand"
@@ -2577,6 +3124,22 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
                       dimmed={mode.kind === 'recycle_pick' && !isRecyclable}
                       reducedMotion={reducedMotion}
                       onPointerDown={(e) => {
+                        if (card.isEquipment || card.subType === 'equipment') {
+                          const arena = arenaRef.current;
+                          const el = handCardRefs.current[inst.instanceId];
+                          if (arena && el) {
+                            const ar = arena.getBoundingClientRect();
+                            const er = el.getBoundingClientRect();
+                            lastHandRectRef.current = {
+                              cardId: card.id,
+                              instanceId: inst.instanceId,
+                              left: er.left - ar.left,
+                              top: er.top - ar.top,
+                              width: er.width,
+                              height: er.height,
+                            };
+                          }
+                        }
                         if (!isDraggable || e.button !== 0) return;
                         dragCandidateRef.current = {
                           instanceId: inst.instanceId,
@@ -2589,6 +3152,22 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
                       }}
                       onClick={() => {
                         if (suppressClickRef.current) return;
+                        if (card.isEquipment || card.subType === 'equipment') {
+                          const arena = arenaRef.current;
+                          const el = handCardRefs.current[inst.instanceId];
+                          if (arena && el) {
+                            const ar = arena.getBoundingClientRect();
+                            const er = el.getBoundingClientRect();
+                            lastHandRectRef.current = {
+                              cardId: card.id,
+                              instanceId: inst.instanceId,
+                              left: er.left - ar.left,
+                              top: er.top - ar.top,
+                              width: er.width,
+                              height: er.height,
+                            };
+                          }
+                        }
                         setInspected({ card });
                         if (mode.kind === 'recycle_pick') {
                           if (isRecyclable) {
@@ -2842,43 +3421,126 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
         </div>
       )}
 
-      {/* TRANSIENT FLIP FLYING CARDS LAYER (whole-card 5:7.1 glides & swap arcs between columns) */}
+      {/* TRANSIENT FLIP FLYING CARDS LAYER (whole-card 5:7.1 glides & swap arcs, carrying attached equipment) */}
       {flyingCards.length > 0 && (
         <div
           aria-hidden="true"
           data-testid="flying-cards-layer"
           className="pointer-events-none absolute inset-0 z-[35] overflow-hidden"
         >
-          {flyingCards.map((fc) => (
+          {flyingCards.map((fc) => {
+            const fcEqs = fc.attachedEquipment ?? [];
+            const fcLayout = fcEqs.length > 0 ? computeEquipmentStackLayout(fcEqs.length) : null;
+            return (
+              <div
+                key={fc.id}
+                className="absolute anim-fly-card flex items-center justify-center"
+                style={
+                  {
+                    left: `${fc.left}px`,
+                    top: `${fc.top}px`,
+                    width: `${fc.width}px`,
+                    height: `${fc.height}px`,
+                    '--fly-dx': `${fc.dx}px`,
+                    '--fly-dy': `${fc.dy}px`,
+                    '--fly-arc-y': `${fc.arcY}px`,
+                    '--fly-dur': `${fc.durationMs}ms`,
+                  } as React.CSSProperties
+                }
+              >
+                {fcLayout &&
+                  fcEqs.map((eq, idx) => {
+                    const slot = fcLayout.slots[idx];
+                    if (!slot) return null;
+                    return (
+                      <div
+                        key={eq.instanceId}
+                        style={{
+                          height: `${slot.heightPct}%`,
+                          transform: `translate3d(${slot.offsetX}px, ${slot.offsetY}px, 0)`,
+                          zIndex: slot.zIndex,
+                        }}
+                        className="absolute aspect-[5/7.1] drop-shadow-[0_6px_14px_rgba(0,0,0,0.75)]"
+                      >
+                        <GameCard
+                          card={getCard(eq.cardId)}
+                          size="board"
+                          customArtUrl={customArtMap[eq.cardId]}
+                          reducedMotion={true}
+                        />
+                      </div>
+                    );
+                  })}
+                <div
+                  style={
+                    fcLayout && fcLayout.hostShiftX !== 0
+                      ? { transform: `translate3d(${fcLayout.hostShiftX}px, 0, 0)` }
+                      : undefined
+                  }
+                  className="relative z-20 w-full h-full"
+                >
+                  <GameCard
+                    card={getCard(fc.cardId)}
+                    size="board"
+                    customArtUrl={customArtMap[fc.cardId]}
+                    currentAtk={fc.currentAtk}
+                    combatAtkDelta={fc.combatAtkDelta}
+                    isReady={fc.isReady}
+                    reducedMotion={true}
+                  />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* TRANSIENT REAL EQUIPMENT FLIGHT LAYER (Frente 2 §D4: hand/deck -> host staircase slot) */}
+      {flyingEquips.length > 0 && (
+        <div
+          aria-hidden="true"
+          data-testid="flying-equips-layer"
+          className="pointer-events-none absolute inset-0 z-[36] overflow-hidden"
+        >
+          {flyingEquips.map((fe) => (
             <div
-              key={fc.id}
-              className="absolute anim-fly-card"
+              key={fe.id}
+              data-testid={`flying-equip-${fe.cardId}`}
+              className="absolute anim-equip-fly drop-shadow-[0_14px_24px_rgba(0,0,0,0.85)]"
               style={
                 {
-                  left: `${fc.left}px`,
-                  top: `${fc.top}px`,
-                  width: `${fc.width}px`,
-                  height: `${fc.height}px`,
-                  '--fly-dx': `${fc.dx}px`,
-                  '--fly-dy': `${fc.dy}px`,
-                  '--fly-arc-y': `${fc.arcY}px`,
-                  '--fly-dur': `${fc.durationMs}ms`,
+                  left: `${fe.left}px`,
+                  top: `${fe.top}px`,
+                  width: `${fe.width}px`,
+                  height: `${fe.height}px`,
+                  '--eq-dx': `${fe.dx}px`,
+                  '--eq-dy': `${fe.dy}px`,
+                  '--eq-arc-y': `${fe.arcY}px`,
+                  '--eq-scale-start': fe.scaleStart,
+                  '--eq-scale-end': fe.scaleEnd,
+                  '--eq-dur': `${fe.durationMs}ms`,
                 } as React.CSSProperties
               }
             >
               <GameCard
-                card={getCard(fc.cardId)}
+                card={getCard(fe.cardId)}
                 size="board"
-                customArtUrl={customArtMap[fc.cardId]}
-                currentAtk={fc.currentAtk}
-                combatAtkDelta={fc.combatAtkDelta}
-                isReady={fc.isReady}
+                customArtUrl={customArtMap[fe.cardId]}
                 reducedMotion={true}
               />
             </div>
           ))}
         </div>
       )}
+
+      {/* HYBRID NON-BLOCKING ACTIVATION PRESENTER & FIFO CHAIN QUEUE (Frente 2 §E) */}
+      <ActivationPresenter
+        active={activationQueue.active}
+        pending={activationQueue.pending}
+        customArtMap={customArtMap}
+        durationMs={activeActivationDurationMs}
+        reducedMotion={reducedMotion}
+      />
 
       {/* PURE 2D VFX OVERLAY */}
       <VfxOverlay
@@ -3337,8 +3999,13 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
         card={modalInspectCard?.card ?? null}
         fieldMonster={modalInspectCard?.monster}
         combatAtk={modalInspectCard?.combatAtk}
+        equipmentContext={modalInspectCard?.equipmentContext}
         customArtUrl={modalInspectCard ? customArtMap[modalInspectCard.card.id] : undefined}
-        onClose={() => setModalInspectCard(null)}
+        reducedMotion={reducedMotion}
+        onClose={() => {
+          setModalInspectCard(null);
+          setSelectedEquipmentId(null);
+        }}
       />
     </div>
   );

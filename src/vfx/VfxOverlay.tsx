@@ -56,7 +56,8 @@ interface ActiveSvgEffect {
     | 'swap'
     | 'equip'
     | 'delta'
-    | 'streak';
+    | 'streak'
+    | 'summon-wave';
   rarity: Rarity;
   archetype: Archetype;
   responseVisual: ResponseOutcomeVisual;
@@ -65,6 +66,7 @@ interface ActiveSvgEffect {
   secondary?: Point2D;
   elapsed: number;
   duration: number;
+  waveRadius?: number;
   label?: string;
   deltaValue?: number;
   deltaTone?: 'atk_up' | 'atk_down' | 'pv_up' | 'pv_down';
@@ -89,7 +91,7 @@ interface PooledParticle {
 
 interface VfxOverlayProps {
   paused?: boolean;
-  playbackSpeed?: number; // 1 = normal, 1.5 = fast
+  playbackSpeed?: number; // 1 = normal, 1.45 = fast, 0.74 = cinematic
   reducedMotion?: boolean;
   onMetrics?: (metrics: VfxMetricsSnapshot) => void;
   className?: string;
@@ -626,6 +628,19 @@ export const VfxOverlay = React.forwardRef<VfxOverlayHandle, VfxOverlayProps>(
               duration: HERO_VFX_DURATION_MS,
               label: event.result,
             });
+            // Board-spanning summon presence wave complements (never replaces) the 6 exclusive Hero sequences
+            pushEffect({
+              id: `${id}-wave`,
+              kind: 'summon-wave',
+              rarity: 'legendary',
+              archetype: event.archetype,
+              responseVisual: 'block',
+              source,
+              target,
+              elapsed: 0,
+              duration: 880,
+              waveRadius: 820,
+            });
             if (heroKind === 'hero-colosso') {
               spawnParticles(target.x, target.y, 28, '#F2B45B', '#A85E32', 'spark', {
                 speedMin: 80,
@@ -770,6 +785,26 @@ export const VfxOverlay = React.forwardRef<VfxOverlayHandle, VfxOverlayProps>(
               elapsed: 0,
               duration: rParams.durationMs,
             });
+            if (event.rarity === 'rare' || event.rarity === 'epic' || event.rarity === 'legendary') {
+              const waveSpec =
+                event.rarity === 'legendary'
+                  ? { duration: 880, radius: 820 }
+                  : event.rarity === 'epic'
+                  ? { duration: 700, radius: 620 }
+                  : { duration: 560, radius: 430 };
+              pushEffect({
+                id: `${id}-wave`,
+                kind: 'summon-wave',
+                rarity: event.rarity,
+                archetype: event.archetype,
+                responseVisual: 'block',
+                source,
+                target,
+                elapsed: 0,
+                duration: waveSpec.duration,
+                waveRadius: waveSpec.radius,
+              });
+            }
             spawnParticles(
               target.x,
               target.y,
@@ -925,6 +960,7 @@ export const VfxOverlay = React.forwardRef<VfxOverlayHandle, VfxOverlayProps>(
           }
 
           case 'impact': {
+            // Pure transparent refraction shockwave at contact point — zero generic spark/smoke burst (Frente 2 §A1)
             pushEffect({
               id,
               kind: 'impact',
@@ -935,27 +971,6 @@ export const VfxOverlay = React.forwardRef<VfxOverlayHandle, VfxOverlayProps>(
               target,
               elapsed: 0,
               duration: FEEDBACK_DURATIONS_MS.impact,
-            });
-            const hitAngle = Math.atan2(target.y - source.y, target.x - source.x);
-            spawnParticles(target.x, target.y, 12, pal.primary, pal.secondary, 'spark', {
-              speedMin: 95,
-              speedMax: 230,
-              gravity: 110,
-              lifeMin: 0.18,
-              lifeMax: 0.38,
-              sizeMin: 2.5,
-              sizeMax: 4.8,
-              angleMin: hitAngle - 1.05,
-              angleMax: hitAngle + 1.05,
-            });
-            spawnParticles(target.x, target.y, 4, '#2A2D33', pal.secondary, 'smoke', {
-              speedMin: 20,
-              speedMax: 65,
-              gravity: -25,
-              lifeMin: 0.28,
-              lifeMax: 0.5,
-              sizeMin: 6,
-              sizeMax: 11,
             });
             break;
           }
@@ -973,37 +988,35 @@ export const VfxOverlay = React.forwardRef<VfxOverlayHandle, VfxOverlayProps>(
               elapsed: 0,
               duration: FEEDBACK_DURATIONS_MS.destroy,
             });
-            // Atmospheric dissolution particles tailored to each archetype (bounded within MAX_SIMULTANEOUS_PARTICLES = 90)
-            spawnParticles(target.x, target.y, 7, pal.smoke, pal.dark, 'smoke', {
-              speedMin: 18,
-              speedMax: 72,
-              gravity: event.archetype === 'vigilia' || event.archetype === 'seiva' ? -40 : 12,
-              lifeMin: 0.36,
-              lifeMax: 0.68,
-              sizeMin: 10,
-              sizeMax: 18,
-              spreadX: 22,
-              spreadY: 26,
+            // Restrained atmospheric dissolution wisps so the B&W dramatic pause reads clearly without fireball clutter
+            spawnParticles(target.x, target.y, 3, pal.smoke, pal.dark, 'smoke', {
+              speedMin: 12,
+              speedMax: 44,
+              gravity: event.archetype === 'vigilia' || event.archetype === 'seiva' ? -28 : 8,
+              lifeMin: 0.42,
+              lifeMax: 0.72,
+              sizeMin: 9,
+              sizeMax: 15,
+              spreadX: 20,
+              spreadY: 24,
             });
             spawnParticles(
               target.x,
               target.y,
-              12,
+              6,
+              '#D8D4CC',
               pal.primary,
-              pal.secondary,
               event.archetype === 'vigilia' || event.archetype === 'seiva'
                 ? 'ember'
-                : event.archetype === 'ferruneos' || event.archetype === 'companhia'
-                ? 'spark'
                 : 'diamond',
               {
-                speedMin: 68,
-                speedMax: 215,
-                gravity: event.archetype === 'vigilia' ? -75 : event.archetype === 'orun' ? 120 : 55,
-                lifeMin: 0.28,
-                lifeMax: 0.58,
-                sizeMin: 2.2,
-                sizeMax: 4.8,
+                speedMin: 32,
+                speedMax: 108,
+                gravity: event.archetype === 'vigilia' ? -45 : 32,
+                lifeMin: 0.36,
+                lifeMax: 0.68,
+                sizeMin: 1.8,
+                sizeMax: 3.6,
                 spreadX: 18,
                 spreadY: 22,
               }
@@ -1023,35 +1036,62 @@ export const VfxOverlay = React.forwardRef<VfxOverlayHandle, VfxOverlayProps>(
               elapsed: 0,
               duration: FEEDBACK_DURATIONS_MS.tie,
             });
-            const midX = (source.x + target.x) * 0.5;
-            const midY = (source.y + target.y) * 0.5;
-            spawnParticles(source.x, source.y, 5, '#4A3C3F', '#2E2628', 'smoke', {
-              speedMin: 20,
-              speedMax: 68,
-              gravity: -15,
-              lifeMin: 0.34,
-              lifeMax: 0.62,
-              sizeMin: 9,
-              sizeMax: 16,
-            });
-            spawnParticles(target.x, target.y, 5, '#4A3C3F', '#2E2628', 'smoke', {
-              speedMin: 20,
-              speedMax: 68,
-              gravity: -15,
-              lifeMin: 0.34,
-              lifeMax: 0.62,
-              sizeMin: 9,
-              sizeMax: 16,
-            });
-            spawnParticles(midX, midY, 12, '#F2B45B', '#E06D58', 'spark', {
-              speedMin: 85,
-              speedMax: 220,
-              gravity: 65,
-              lifeMin: 0.26,
-              lifeMax: 0.52,
-              sizeMin: 2.2,
-              sizeMax: 4.6,
-            });
+            const isSinglePoint = Math.hypot(target.x - source.x, target.y - source.y) < 4;
+            if (isSinglePoint) {
+              // Engine emits one combat-tie event per destroyed combatant with target set (source omitted)
+              spawnParticles(target.x, target.y, 3, '#4A3C3F', '#2B2426', 'smoke', {
+                speedMin: 12,
+                speedMax: 42,
+                gravity: -12,
+                lifeMin: 0.4,
+                lifeMax: 0.68,
+                sizeMin: 8,
+                sizeMax: 14,
+                spreadX: 18,
+                spreadY: 22,
+              });
+              spawnParticles(target.x, target.y, 5, '#E2DDD4', '#C98A7A', 'diamond', {
+                speedMin: 28,
+                speedMax: 96,
+                gravity: 22,
+                lifeMin: 0.34,
+                lifeMax: 0.62,
+                sizeMin: 1.8,
+                sizeMax: 3.4,
+                spreadX: 16,
+                spreadY: 20,
+              });
+            } else {
+              const midX = (source.x + target.x) * 0.5;
+              const midY = (source.y + target.y) * 0.5;
+              spawnParticles(source.x, source.y, 3, '#4A3C3F', '#2B2426', 'smoke', {
+                speedMin: 12,
+                speedMax: 42,
+                gravity: -12,
+                lifeMin: 0.38,
+                lifeMax: 0.65,
+                sizeMin: 8,
+                sizeMax: 14,
+              });
+              spawnParticles(target.x, target.y, 3, '#4A3C3F', '#2B2426', 'smoke', {
+                speedMin: 12,
+                speedMax: 42,
+                gravity: -12,
+                lifeMin: 0.38,
+                lifeMax: 0.65,
+                sizeMin: 8,
+                sizeMax: 14,
+              });
+              spawnParticles(midX, midY, 6, '#F2E4C8', '#C98A7A', 'diamond', {
+                speedMin: 40,
+                speedMax: 125,
+                gravity: 28,
+                lifeMin: 0.3,
+                lifeMax: 0.56,
+                sizeMin: 1.8,
+                sizeMax: 3.4,
+              });
+            }
             break;
           }
 
@@ -1283,6 +1323,135 @@ function renderShockwave(
           opacity={fade * 0.56}
         />
       )}
+    </g>
+  );
+}
+
+/**
+ * Optical refraction-wave approximation for combat impact (Frente 2 §A1).
+ * Uses transparent center gradients, ring-only SVG displacement (feTurbulence + feDisplacementMap),
+ * double crest/trough contours, subtle chromatic dispersion rims, and caustic specular crescents.
+ * Note: this is a native SVG optical illusion on the wave itself, not pixel-level DOM displacement.
+ */
+function renderRefractionWave(
+  id: string,
+  radius: number,
+  progress: number,
+  tint: string,
+  angleDeg: number
+): React.ReactNode {
+  const t = clamp01(progress);
+  const fade = clamp01(1 - Math.pow(t, 1.38));
+  const r = Math.max(6, radius);
+  const crestR = r * 0.92;
+  const troughR = Math.max(4, r * 0.72);
+  const dispScale = (1 - t) * 4.2 + 0.8;
+  const gradId = `rf-grad-${id}`;
+  const filtId = `rf-disp-${id}`;
+
+  const arcSpan = (rad: number, startRad: number, endRad: number) => {
+    const x1 = Math.cos(startRad) * rad;
+    const y1 = Math.sin(startRad) * rad;
+    const x2 = Math.cos(endRad) * rad;
+    const y2 = Math.sin(endRad) * rad;
+    return `M ${x1.toFixed(1)} ${y1.toFixed(1)} A ${rad.toFixed(1)} ${rad.toFixed(1)} 0 0 1 ${x2.toFixed(1)} ${y2.toFixed(1)}`;
+  };
+
+  return (
+    <g data-vfx-kind="refraction-wave">
+      <defs>
+        <radialGradient id={gradId} cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0" />
+          <stop offset="56%" stopColor="#FFFFFF" stopOpacity="0" />
+          <stop offset="70%" stopColor="#090D12" stopOpacity={(fade * 0.2).toFixed(3)} />
+          <stop offset="82%" stopColor="#B8E0EA" stopOpacity={(fade * 0.16).toFixed(3)} />
+          <stop offset="91%" stopColor="#F8F1E2" stopOpacity={(fade * 0.42).toFixed(3)} />
+          <stop offset="96%" stopColor={tint} stopOpacity={(fade * 0.18).toFixed(3)} />
+          <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
+        </radialGradient>
+        <filter id={filtId} x="-22%" y="-22%" width="144%" height="144%">
+          <feTurbulence
+            type="fractalNoise"
+            baseFrequency="0.065"
+            numOctaves={1}
+            seed={7}
+            result="rippleNoise"
+          />
+          <feDisplacementMap
+            in="SourceGraphic"
+            in2="rippleNoise"
+            scale={dispScale}
+            xChannelSelector="R"
+            yChannelSelector="G"
+          />
+        </filter>
+      </defs>
+
+      {/* Transparent lens pressure band (interior 0..56% stays completely clear for ATK/text) */}
+      <circle r={r} fill={`url(#${gradId})`} />
+
+      {/* Organic displaced double refraction rims + subtle chromatic dispersion edges */}
+      <g filter={`url(#${filtId})`}>
+        {/* Cool cyan-teal leading dispersion rim */}
+        <circle
+          r={crestR + 2.1 * fade}
+          fill="none"
+          stroke="#A6DDE8"
+          strokeWidth={Math.max(0.7, 1.5 * fade)}
+          opacity={fade * 0.56}
+        />
+        {/* Main luminous refraction crest */}
+        <circle
+          r={crestR}
+          fill="none"
+          stroke="#F9F4EA"
+          strokeWidth={Math.max(0.9, 2.5 * fade)}
+          opacity={fade * 0.86}
+        />
+        {/* Warm pearl-amber trailing dispersion rim */}
+        <circle
+          r={Math.max(3, crestR - 2.2 * fade)}
+          fill="none"
+          stroke="#F7E2BC"
+          strokeWidth={Math.max(0.65, 1.35 * fade)}
+          opacity={fade * 0.5}
+        />
+        {/* Inner shadow trough contour (simulates dipped air/water wall) */}
+        <circle
+          r={troughR}
+          fill="none"
+          stroke="#10151C"
+          strokeWidth={Math.max(0.7, 2.2 * fade)}
+          opacity={fade * 0.34}
+        />
+        <circle
+          r={Math.max(3, troughR + 1.4)}
+          fill="none"
+          stroke={tint}
+          strokeWidth={Math.max(0.6, 1.15 * fade)}
+          opacity={fade * 0.42}
+        />
+      </g>
+
+      {/* Specular caustic crescent arcs along the wave crest */}
+      <g transform={`rotate(${angleDeg.toFixed(1)})`}>
+        <path
+          d={arcSpan(crestR, -0.78, 0.78)}
+          fill="none"
+          stroke="#FFFFFF"
+          strokeWidth={Math.max(0.9, 2.8 * fade)}
+          strokeLinecap="round"
+          opacity={fade * 0.82}
+        />
+        <path
+          d={arcSpan(crestR, Math.PI - 0.58, Math.PI + 0.58)}
+          fill="none"
+          stroke="#DCEEF2"
+          strokeWidth={Math.max(0.7, 1.7 * fade)}
+          strokeLinecap="round"
+          opacity={fade * 0.48}
+        />
+      </g>
     </g>
   );
 }
@@ -2202,183 +2371,250 @@ function renderSvgEffect(fx: ActiveSvgEffect): React.ReactNode {
 
     case 'impact': {
       const t = easeOutCubic(p);
-      const tSlow = easeOutCubic(clamp01(p * 0.88));
-      const fade = clamp01(1 - Math.pow(p, 1.45));
-      const coreFade = p < 0.22 ? 1 : clamp01(1 - (p - 0.22) / 0.56);
+      const tTrail = easeOutCubic(clamp01((p - 0.08) / 0.92));
+      const fade = clamp01(1 - Math.pow(p, 1.38));
+      const trailFade = p > 0.08 ? clamp01(1 - Math.pow((p - 0.08) / 0.92, 1.35)) : 0;
       const deg = (Math.atan2(ty - sy, tx - sx) * 180) / Math.PI;
-      const coreId = `imp-core-${uid}`;
       return (
         <g key={fx.id} transform={`translate(${tx}, ${ty})`}>
+          {/* Primary transparent optical refraction wave (no solid center flash, ATK/text stays clear) */}
+          {renderRefractionWave(uid, 12 + t * 88, p, pal.core, deg)}
+
+          {/* Subtle trailing second water/air ring */}
+          {p > 0.08 && (
+            <circle
+              r={10 + tTrail * 58}
+              fill="none"
+              stroke="#E9F2F5"
+              strokeWidth={Math.max(0.6, 1.4 * trailFade)}
+              opacity={trailFade * 0.46}
+            />
+          )}
+
+          {/* Crisp minimal contact glint strictly on the outer pressure edge in the first frames */}
+          {p < 0.34 && (
+            <g transform={`rotate(${deg})`}>
+              <path
+                d={`M ${-4 - t * 6} ${-16 - t * 18} Q ${10 + t * 14} 0 ${-4 - t * 6} ${16 + t * 18}`}
+                fill="none"
+                stroke="#FAF5EB"
+                strokeWidth={2.1 * (1 - p / 0.34)}
+                strokeLinecap="round"
+                opacity={(1 - p / 0.34) * 0.62 * fade}
+              />
+            </g>
+          )}
+        </g>
+      );
+    }
+
+    case 'summon-wave': {
+      // Wide board-spanning energy ripple for rare/epic/legendary/hero summons (distinct from combat refraction)
+      const t = easeOutCubic(p);
+      const tInner = easeOutCubic(clamp01((p - 0.1) / 0.9));
+      const maxR = fx.waveRadius ?? 540;
+      const r = 30 + t * maxR;
+      const innerR = 18 + tInner * maxR * 0.8;
+      const isHeroWave = fx.rarity === 'legendary';
+      const isStrongWave = fx.rarity === 'epic' || isHeroWave;
+      const baseOp = isHeroWave ? 0.5 : fx.rarity === 'epic' ? 0.38 : 0.25;
+      const fade = clamp01(1 - Math.pow(p, 1.25));
+      const innerFade = p > 0.1 ? clamp01(1 - Math.pow((p - 0.1) / 0.9, 1.3)) : 0;
+      const swGradId = `sum-wave-${uid}`;
+      const strokeW = (isHeroWave ? 3.2 : fx.rarity === 'epic' ? 2.4 : 1.7) * (0.28 + fade * 0.72);
+
+      return (
+        <g key={fx.id} data-vfx-kind="summon-wave" transform={`translate(${tx}, ${ty})`}>
           <defs>
-            <radialGradient id={coreId} cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor="#FFFFFF" stopOpacity={(coreFade * 0.76).toFixed(3)} />
-              <stop offset="45%" stopColor={pal.primary} stopOpacity={(coreFade * 0.38).toFixed(3)} />
-              <stop offset="100%" stopColor={pal.secondary} stopOpacity="0" />
+            <radialGradient id={swGradId} cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stopColor={pal.primary} stopOpacity="0" />
+              <stop offset="74%" stopColor={pal.primary} stopOpacity="0" />
+              <stop offset="88%" stopColor={rParams.ringColor} stopOpacity={(baseOp * fade * 0.45).toFixed(3)} />
+              <stop offset="95%" stopColor={pal.core} stopOpacity={(baseOp * fade * 0.78).toFixed(3)} />
+              <stop offset="100%" stopColor={pal.primary} stopOpacity="0" />
             </radialGradient>
           </defs>
-
-          {/* Translucent radial shockwave (clear center keeps ATK/text readable) */}
-          {renderShockwave(`imp-sw-${uid}`, 18 + t * 66, p, pal.primary, pal.core, {
-            rimWidth: 3.0,
-            bodyOpacity: 0.44,
-            fadeOverride: fade,
-          })}
-
-          {/* Secondary slower pressure ripple */}
+          <circle r={r} fill={`url(#${swGradId})`} />
           <circle
-            r={12 + tSlow * 44}
+            r={r * 0.95}
             fill="none"
-            stroke={pal.core}
-            strokeWidth={1.6 * fade}
-            opacity={0.62 * fade}
+            stroke={isHeroWave ? pal.core : rParams.ringColor}
+            strokeWidth={strokeW}
+            opacity={fade * (isHeroWave ? 0.78 : isStrongWave ? 0.62 : 0.44)}
           />
-
-          {/* Directional curved impact slash gleam */}
-          <g transform={`rotate(${deg})`}>
-            <path
-              d={`M ${-6 - t * 8} ${-22 - t * 24} Q ${14 + t * 20} 0 ${-6 - t * 8} ${22 + t * 24}`}
+          {isStrongWave && p > 0.1 && (
+            <circle
+              r={innerR}
               fill="none"
-              stroke={pal.core}
-              strokeWidth={2.6 * fade}
-              strokeLinecap="round"
-              opacity={fade * 0.74}
+              stroke={pal.primary}
+              strokeWidth={Math.max(0.7, strokeW * 0.56)}
+              strokeDasharray={isHeroWave ? '26 14 8 14' : '18 16'}
+              opacity={innerFade * (isHeroWave ? 0.54 : 0.38)}
             />
-          </g>
-
-          {/* Compact soft impact flash */}
-          <circle r={17 * coreFade + 4} fill={`url(#${coreId})`} />
+          )}
         </g>
       );
     }
 
     case 'destroy': {
-      const t = easeOutCubic(p);
-      const p2 = p > 0.14 ? (p - 0.14) / 0.86 : 0;
-      const t2 = easeOutCubic(p2);
-      const fade = clamp01(1 - Math.pow(p, 1.4));
-      const fade2 = clamp01(1 - Math.pow(p2, 1.35));
+      // Synchronized with 760ms fatal sequence: 0..22% impact snap, 22..54% dramatic B&W hold, 54..100% dissolution
+      const tHit = easeOutCubic(clamp01(p / 0.28));
+      const inExit = p > 0.52 ? clamp01((p - 0.52) / 0.48) : 0;
+      const tExit = easeOutCubic(inExit);
+      const hitFade = p < 0.36 ? clamp01(1 - Math.pow(p / 0.36, 1.4)) : 0;
+      const frameOp =
+        p < 0.16
+          ? p / 0.16
+          : p <= 0.54
+          ? 0.78
+          : clamp01(0.78 * (1 - inExit));
       const veilId = `des-veil-${uid}`;
       return (
         <g key={fx.id} transform={`translate(${tx}, ${ty})`}>
           <defs>
             <radialGradient id={veilId} cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor={pal.core} stopOpacity={(fade * 0.14).toFixed(3)} />
-              <stop offset="48%" stopColor={pal.smoke} stopOpacity={(fade * 0.34).toFixed(3)} />
-              <stop offset="78%" stopColor={pal.primary} stopOpacity={(fade * 0.32).toFixed(3)} />
-              <stop offset="100%" stopColor={pal.dark} stopOpacity="0" />
+              <stop offset="0%" stopColor="#08090B" stopOpacity="0" />
+              <stop offset="62%" stopColor="#14161A" stopOpacity={((1 - tExit) * 0.24 * (p > 0.48 ? 1 : 0.45)).toFixed(3)} />
+              <stop offset="100%" stopColor="#08090B" stopOpacity="0" />
             </radialGradient>
           </defs>
 
-          {/* Soft atmospheric dissolution cloud */}
-          <ellipse
-            rx={32 + t * 48}
-            ry={42 + t * 46}
-            fill={`url(#${veilId})`}
-          />
+          {/* Subtle dark vignette framing the monochrome card during its dramatic pause */}
+          <ellipse rx={36 + tExit * 34} ry={48 + tExit * 32} fill={`url(#${veilId})`} />
 
-          {/* Primary translucent expanding shockwave */}
-          {renderShockwave(`des-sw-${uid}`, 24 + t * 72, p, pal.primary, pal.core, {
-            rimWidth: 3.0,
-            bodyOpacity: 0.46,
-            fadeOverride: fade,
-          })}
-
-          {/* Secondary trailing atmospheric rim arc */}
-          {p2 > 0 && (
+          {/* Initial sharp contact refraction ring */}
+          {p < 0.36 && (
             <circle
-              r={18 + t2 * 54}
+              r={18 + tHit * 58}
               fill="none"
-              stroke={pal.primary}
-              strokeWidth={1.9 * fade2}
-              opacity={fade2 * 0.72}
+              stroke="#ECE8DF"
+              strokeWidth={Math.max(0.8, 2.4 * hitFade)}
+              opacity={hitFade * 0.78}
             />
           )}
 
-          {/* Twin curved energy dissipation wisps (harmonized with exiting card tilt) */}
-          <path
-            d={`M ${-28 - t * 18} ${20 - t * 30} Q ${-4} ${-8 - t * 24} ${24 + t * 18} ${-22 - t * 34}`}
-            fill="none"
-            stroke={pal.core}
-            strokeWidth={2.4 * fade}
-            strokeLinecap="round"
-            opacity={fade * 0.84}
-          />
-          <path
-            d={`M ${-22 - t * 20} ${-18 + t * 18} Q ${4} ${10 + t * 14} ${28 + t * 16} ${26 + t * 24}`}
-            fill="none"
-            stroke={pal.primary}
-            strokeWidth={2.0 * fade}
-            strokeLinecap="round"
-            opacity={fade * 0.72}
-          />
-
-          {/* Subtle dissolving card-contour glow frame */}
+          {/* High-contrast monochrome contour holding steady through the pause, then dissolving outward */}
           <rect
-            x={-34}
-            y={-48}
-            width={68}
-            height={96}
+            x={-35}
+            y={-50}
+            width={70}
+            height={100}
             rx={4}
             fill="none"
-            stroke={pal.primary}
-            strokeWidth={1.8 * fade}
-            transform={`scale(${1 + t * 0.2})`}
-            opacity={fade * 0.6}
+            stroke={p <= 0.54 ? '#EAE6DE' : pal.primary}
+            strokeWidth={p <= 0.54 ? 1.8 : Math.max(0.6, 1.8 * (1 - tExit))}
+            transform={`scale(${(1 + tExit * 0.18).toFixed(3)})`}
+            opacity={frameOp * 0.72}
           />
+
+          {/* Soft dissolution ring on exit */}
+          {inExit > 0 &&
+            renderShockwave(`des-sw-${uid}`, 28 + tExit * 62, inExit, '#CFCBC2', pal.core, {
+              rimWidth: 2.0,
+              bodyOpacity: 0.24,
+              innerRipple: false,
+              fadeOverride: clamp01(1 - Math.pow(inExit, 1.25)),
+            })}
         </g>
       );
     }
 
     case 'tie': {
+      const tHit = easeOutCubic(clamp01(p / 0.3));
+      const inExit = p > 0.52 ? clamp01((p - 0.52) / 0.48) : 0;
+      const tExit = easeOutCubic(inExit);
+      const hitFade = p < 0.38 ? clamp01(1 - Math.pow(p / 0.38, 1.4)) : 0;
+      const frameOp =
+        p < 0.16
+          ? p / 0.16
+          : p <= 0.54
+          ? 0.8
+          : clamp01(0.8 * (1 - inExit));
+      const singlePoint = Math.hypot(tx - sx, ty - sy) < 4;
+
+      if (singlePoint) {
+        return (
+          <g key={fx.id} data-vfx-tie="single" transform={`translate(${tx}, ${ty})`}>
+            {p < 0.38 && (
+              <circle
+                r={18 + tHit * 60}
+                fill="none"
+                stroke="#F4E6DC"
+                strokeWidth={Math.max(0.8, 2.5 * hitFade)}
+                opacity={hitFade * 0.82}
+              />
+            )}
+            <rect
+              x={-34}
+              y={-48}
+              width={68}
+              height={96}
+              rx={4}
+              fill="none"
+              stroke={p <= 0.54 ? '#EFE9E1' : '#D98574'}
+              strokeWidth={p <= 0.54 ? 1.9 : Math.max(0.6, 1.8 * (1 - tExit))}
+              transform={`scale(${(1 + tExit * 0.17).toFixed(3)})`}
+              opacity={frameOp * 0.78}
+            />
+            {inExit > 0 &&
+              renderShockwave(`tie-s-${uid}`, 26 + tExit * 58, inExit, '#D98574', '#F8EDE4', {
+                rimWidth: 2.1,
+                bodyOpacity: 0.26,
+                innerRipple: false,
+                fadeOverride: clamp01(1 - Math.pow(inExit, 1.25)),
+              })}
+          </g>
+        );
+      }
+
+      // Twin-point preview (used by VisualFxLab when both source and target zones are supplied)
       const t = easeOutCubic(p);
-      const fade = clamp01(1 - Math.pow(p, 1.4));
+      const fade = clamp01(1 - Math.pow(p, 1.38));
       const mx = (sx + tx) * 0.5;
       const my = (sy + ty) * 0.5;
       return (
-        <g key={fx.id}>
-          {/* Twin translucent dissolution waves at both destroyed combatants */}
+        <g key={fx.id} data-vfx-tie="twin">
           {[
             { x: sx, y: sy, tag: 'a' },
             { x: tx, y: ty, tag: 'b' },
           ].map((pt) => (
             <g key={pt.tag} transform={`translate(${pt.x}, ${pt.y})`}>
-              {renderShockwave(
-                `tie-${pt.tag}-${uid}`,
-                20 + t * 60,
-                p,
-                '#E06D58',
-                '#FCE0A8',
-                { rimWidth: 2.5, bodyOpacity: 0.38, innerRipple: false, fadeOverride: fade }
+              {p < 0.38 && (
+                <circle
+                  r={18 + tHit * 54}
+                  fill="none"
+                  stroke="#F4E6DC"
+                  strokeWidth={Math.max(0.8, 2.2 * hitFade)}
+                  opacity={hitFade * 0.78}
+                />
               )}
               <rect
-                x={-30}
-                y={-42}
-                width={60}
-                height={84}
+                x={-31}
+                y={-44}
+                width={62}
+                height={88}
                 rx={4}
                 fill="none"
-                stroke="#C98A7A"
-                strokeWidth={1.6 * fade}
-                transform={`scale(${1 + t * 0.18})`}
-                opacity={fade * 0.56}
+                stroke={p <= 0.54 ? '#EFE9E1' : '#D98574'}
+                strokeWidth={p <= 0.54 ? 1.8 : Math.max(0.6, 1.7 * (1 - tExit))}
+                transform={`scale(${(1 + tExit * 0.16).toFixed(3)})`}
+                opacity={frameOp * 0.76}
               />
             </g>
           ))}
-
-          {/* Central mutual-clash translucent shockwave */}
           <g transform={`translate(${mx}, ${my})`}>
-            {renderShockwave(`tie-mid-${uid}`, 20 + t * 64, p, '#F2B45B', '#FFF2D6', {
-              rimWidth: 3.1,
-              bodyOpacity: 0.46,
+            {renderShockwave(`tie-mid-${uid}`, 18 + t * 62, p, '#D98574', '#FAF0E6', {
+              rimWidth: 2.6,
+              bodyOpacity: 0.32,
               fadeOverride: fade,
             })}
             <path
-              d={`M ${-48 * t - 10} 0 Q 0 ${-10 * fade} ${48 * t + 10} 0`}
+              d={`M ${-44 * t - 10} 0 Q 0 ${-8 * fade} ${44 * t + 10} 0`}
               fill="none"
-              stroke="#FCE0A8"
-              strokeWidth={2.3 * fade}
+              stroke="#FAF0E6"
+              strokeWidth={2.0 * fade}
               strokeLinecap="round"
-              opacity={fade * 0.88}
+              opacity={fade * 0.8}
             />
           </g>
         </g>

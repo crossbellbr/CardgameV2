@@ -81,13 +81,13 @@ export function getAnimationSpeedFactors(speed: AnimationSpeedMode): AnimationSp
 
 export const FEEDBACK_DURATIONS_MS = {
   attack: 340,
-  impact: 260,
-  destroy: 540,
-  tie: 620,
+  impact: 280,
+  destroy: 760,
+  tie: 760,
   sacrifice: 540,
   move: 240,
   swap: 280,
-  equip: 280,
+  equip: 360,
   delta: 760,
   cardStreak: 240,
 } as const;
