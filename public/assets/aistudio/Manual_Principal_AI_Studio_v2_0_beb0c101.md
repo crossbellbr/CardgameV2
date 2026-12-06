@@ -1,7 +1,9 @@
 # PACOTE DE IMPLEMENTAÇÃO — JOGO DE CARTAS TÁTICO
 ## Manual principal e prompt de construção para Google AI Studio Build Mode
 
-**Versão:** 2.0 — orientação de entrega completa e ambiciosa  
+> **Nota de sincronização (2026-12-06):** Documento histórico do prompt inicial de construção (63 cartas). O projeto já se encontra construído e evoluído para *Estrela Oca — Duelo de Colunas* (**126 cartas / 6 arquétipos / 6 Heróis**, Jornada Roguelike, `69/126` artes pintadas, Frentes 1 e 2 e `62/62` testes). Para o estado vigente do repositório, consulte `docs/REFERENCIA_ATUAL.md`.
+
+**Versão:** 2.0 (histórico) — sincronizado em 06/12/2026  
 **Data:** 05/12/2026  
 **Objetivo:** fazer o Build Mode entregar, na primeira construção, a versão mais completa, bonita, integrada e funcional que suas capacidades e os recursos disponíveis permitirem.
 

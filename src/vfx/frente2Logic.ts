@@ -233,7 +233,7 @@ export function getEquipmentAbilityMeta(cardId: number): EquipmentAbilityMeta {
       return {
         kind: 'passive',
         badge: 'Passivo de Equipamento',
-        summary: 'Aplica seu efeito enquanto estiver anexado ao monstro portador.',
+        summary: 'Aplica seu efeito enquanto estiver anexado à Invocação portadora.',
         condition: 'Resolução automática conforme o texto oficial da carta.',
         manualActivatable: false,
       };
@@ -369,7 +369,7 @@ export function classifyActivationEvent(
         archetype: card.archetype,
         rarity: card.rarity,
         tag: 'Equipamento',
-        detail: cleanDetail || 'Anexado ao monstro',
+        detail: cleanDetail || 'Anexado à Invocação',
         actorLabel,
         baseDurationMs: 880,
       };
@@ -431,8 +431,8 @@ export function classifyActivationEvent(
         cardName: card.name,
         archetype: card.archetype,
         rarity: card.rarity,
-        tag: 'Troca de Posição',
-        detail: cleanDetail || 'Colunas trocadas',
+        tag: 'Reposicionar',
+        detail: cleanDetail || 'Colunas reposicionadas',
         actorLabel,
         baseDurationMs: 760,
       };
@@ -446,7 +446,7 @@ export function classifyActivationEvent(
         cardName: card.name,
         archetype: card.archetype,
         rarity: card.rarity,
-        tag: 'Retorno à Mão',
+        tag: 'Retornar',
         detail: cleanDetail || 'Devolvida à mão do dono',
         actorLabel,
         baseDurationMs: 800,

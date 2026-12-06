@@ -85,12 +85,19 @@ export const GENERATED_ASSETS = {
   cardCorcelLuar: '/src/assets/images/card_corcel_luar_1796473041140.jpg',
   heroCoracaoFloresta: '/src/assets/images/hero_coracao_floresta_1796473042581.jpg',
   cardMudaArvoreMae: '/src/assets/images/card_muda_arvore_mae_1796473043071.jpg',
+  // Expansion Batch 2 — 6 Painted Cards (#65, #68, #79, #84, #92, #103 — 75/126 total, 51 pending)
+  cardFilhoteVidralida: '/src/assets/images/card_filhote_vidralida_1796588203279.jpg',
+  cardBrumalioTempestuoso: '/src/assets/images/card_brumalio_tempestuoso_1796588205453.jpg',
+  cardDomadoraTrilhas: '/src/assets/images/card_domadora_trilhas_1796588206585.jpg',
+  cardGrifoCarga: '/src/assets/images/card_grifo_carga_1796588208631.jpg',
+  cardBotaoOrvalho: '/src/assets/images/card_botao_orvalho_1796588210106.jpg',
+  cardBosqueRaizes: '/src/assets/images/card_bosque_raizes_1796588210983.jpg',
 } as const;
 
 /**
  * Integrated painted raster artwork indexed by official card ID (1..126).
- * Currently 69/126 cards have genuine static painted image files (all #01–#63 + 6 expansion cards).
- * Remaining 57 expansion cards stay honestly marked as `pending_illustration` in CARD_ART_MANIFEST.
+ * Currently 75/126 cards have genuine static painted image files (all #01–#63 + 12 expansion cards).
+ * Remaining 51 expansion cards stay honestly marked as `pending_illustration` in CARD_ART_MANIFEST.
  */
 export const BUILTIN_CARD_ART: Partial<Record<number, string>> = {
   1: GENERATED_ASSETS.heroColosso,
@@ -163,6 +170,13 @@ export const BUILTIN_CARD_ART: Partial<Record<number, string>> = {
   80: GENERATED_ASSETS.cardCorcelLuar,
   100: GENERATED_ASSETS.heroCoracaoFloresta,
   102: GENERATED_ASSETS.cardMudaArvoreMae,
+  // Expansão 126 — Lote 2 (2 por nova facção: #65, #68, #79, #84, #92, #103)
+  65: GENERATED_ASSETS.cardFilhoteVidralida,
+  68: GENERATED_ASSETS.cardBrumalioTempestuoso,
+  79: GENERATED_ASSETS.cardDomadoraTrilhas,
+  84: GENERATED_ASSETS.cardGrifoCarga,
+  92: GENERATED_ASSETS.cardBotaoOrvalho,
+  103: GENERATED_ASSETS.cardBosqueRaizes,
 };
 
 /** Balanced default upward-biased focal fallback for custom imported artwork. */
@@ -249,6 +263,13 @@ export const CARD_ART_CROP_CLASS: Partial<Record<number, string>> = {
   80: 'object-[50%_34%]',
   100: 'object-[50%_46%]',
   102: 'object-[50%_42%]',
+  // Expansão 126 — Lote 2 (#65, #68, #79, #84, #92, #103)
+  65: 'object-[50%_38%]',
+  68: 'object-[50%_24%]',
+  79: 'object-[50%_26%]',
+  84: 'object-[50%_40%]',
+  92: 'object-[50%_38%]',
+  103: 'object-[50%_46%]',
 };
 
 /**

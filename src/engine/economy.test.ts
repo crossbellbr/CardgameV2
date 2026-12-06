@@ -36,9 +36,9 @@ test('catalog integrity: 126 official cards, exact rarities, pools, parcels, and
   assert.equal(findCard(127), undefined);
   assert.equal(findCard(-5), undefined);
 
-  // Built-in painted artwork registry matches count (63 base + 6 expansion painted = 69/126)
+  // Built-in painted artwork registry matches count (63 base + 12 expansion painted = 75/126)
   assert.equal(BUILTIN_CARD_ART_COUNT, Object.keys(BUILTIN_CARD_ART).length);
-  assert.equal(BUILTIN_CARD_ART_COUNT, 69);
+  assert.equal(BUILTIN_CARD_ART_COUNT, 75);
 
   // Exact base + expansion rarity counts (24 + 32 + 39 + 25 + 6 = 126)
   const rarityCounts: Record<string, number> = {};

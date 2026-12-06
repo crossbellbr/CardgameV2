@@ -1,0 +1,886 @@
+# ATUALIZAÇÃO DO ESTRELA OCA — REVISÃO DAS 126 CARTAS, PALAVRAS-CHAVE, GLOSSÁRIO E PADRONIZAÇÃO DE EFEITOS
+
+Você está trabalhando no projeto **Estrela Oca — Duelo de Colunas**. Sua tarefa é realizar uma atualização editorial, estrutural e de experiência de usuário no jogo, com foco na clareza dos textos das cartas, na criação de um vocabulário mecânico consistente e na redução de explicações repetitivas.
+
+Não quero apenas um relatório ou uma proposta. Quero que você analise o projeto existente, implemente as melhorias e valide o resultado.
+
+O objetivo é tornar o jogo mais fácil de compreender sem diminuir sua profundidade estratégica.
+
+---
+
+# 1. PRIORIDADE E FONTES DE VERDADE
+
+Antes de modificar qualquer coisa, examine a estrutura atual do projeto e confronte as informações disponíveis.
+
+Considere especialmente:
+
+- `src/data/cards.ts`
+- `src/data/expansionCards.ts`
+- `src/engine/engine.ts`
+- `src/engine/types.ts`
+- `public/assets/aistudio/GDD_Jogo_Cartas_Tatico_v1_0_3_5f441b7a.md`
+- `src/components/GameCard.tsx`
+- `src/components/CardInspectModal.tsx`
+- `src/components/DuelArena.tsx`
+- `src/components/SecondaryViews.tsx`
+- Os testes existentes em `src/engine/` e demais testes relacionados.
+
+Também considere os dois documentos editoriais fornecidos:
+
+1. **Catálogo Mestre de Cartas — Invocações e Palavras-chave:** contém uma proposta de revisão das 126 cartas, incluindo nomenclatura e textos sugeridos.
+2. **Sistema Editorial, Glossário e Diretrizes de Criação de Cartas:** estabelece a filosofia de palavras-chave, a organização das regras, o padrão de redação e os critérios de controle de complexidade.
+
+## Hierarquia obrigatória
+
+Em caso de conflito, siga esta ordem:
+
+**1. Decisões mais recentes do usuário nesta conversa.**
+
+Estas decisões prevalecem sobre os documentos anteriores.
+
+**2. Comportamento mecânico existente e GDD.**
+
+Confronte a implementação com o GDD para identificar o funcionamento real e a intenção das regras. Não invente comportamentos nem altere o motor silenciosamente.
+
+**3. Documentos editoriais anexados.**
+
+Utilize-os como referência de organização, nomenclatura e revisão textual. O Catálogo Mestre está identificado como rascunho v0.1, portanto não deve ser copiado integralmente por cima dos dados atuais.
+
+Em caso de divergência entre código, GDD e documentos, registre o problema e preserve o comportamento existente quando não houver uma decisão autorizada para modificá-lo.
+
+**Não confunda uma revisão editorial com uma reformulação das regras do jogo.**
+
+---
+
+# 2. ESCOPO DESTA ATUALIZAÇÃO
+
+O jogo atualmente possui 126 cartas:
+
+- Cartas 001–063: catálogo-base.
+- Cartas 064–126: expansão, incluindo Miríades, Companhia do Elo, Círculo da Seiva e cartas independentes.
+
+Todas as 126 cartas deverão passar por uma revisão individual.
+
+A revisão deve avaliar:
+
+- Texto do gatilho.
+- Efeito principal.
+- Contrapartida ou restrição.
+- Condições de ativação.
+- Alvos.
+- Custos.
+- Duração.
+- Limites de utilização.
+- Exceções.
+- Palavras e expressões repetidas.
+- Possibilidade de utilizar uma regra ou efeito padronizado.
+- Correspondência entre o texto e o funcionamento real do motor.
+
+Não se limite às cartas mais extensas. Uma carta curta também pode apresentar uma nomenclatura inconsistente.
+
+## O que pode ser alterado
+
+Podem ser revisados:
+
+- `triggerText`
+- `effectText`
+- `downsideText`
+- Nomes e definições de palavras-chave.
+- Textos do manual.
+- Documentação técnica.
+- Apresentação dos tipos de carta.
+- Interface de consulta ao glossário.
+- Organização visual do texto das cartas.
+
+O `roleSummary` não deve substituir o texto normativo. O texto oficial da carta continua sendo formado por gatilho, efeito e restrição, conforme aplicável.
+
+Preserve os textos narrativos (`flavorText`) e os demais elementos da identidade das cartas, salvo correção claramente necessária e justificada.
+
+## O que não pode ser alterado
+
+Não modificar:
+
+- ATK base.
+- PV.
+- Raridade.
+- Arquétipo.
+- Classe.
+- Identidade ou nome das cartas.
+- Quantidade de cartas.
+- Efeitos estratégicos.
+- Condições de ativação.
+- Alvos.
+- Custos.
+- Durações.
+- Limites.
+- Consequências.
+- Condições de vitória.
+- Balanceamento.
+- Distribuição dos decks.
+- Probabilidades.
+- Funcionamento das regras de combate.
+
+Nenhuma mecânica nova deve ser criada nesta atualização.
+
+**Não adicionar Sangramento, Veneno, Enraizado ou qualquer outro estado ou efeito que não exista atualmente no jogo.** Sangramento foi apenas um exemplo hipotético utilizado durante a discussão.
+
+---
+
+# 3. DECISÕES DE NOMENCLATURA QUE DEVEM SER RESPEITADAS
+
+Estas são as decisões mais importantes da revisão.
+
+## 3.1. Invocação como categoria
+
+A proposta editorial estabelece que a categoria atualmente apresentada como Monstro passe a ser chamada **Invocação**.
+
+Monstro deixa de ser o nome geral da categoria e permanece como uma classe, ao lado de:
+
+- Guerreiro.
+- Mago.
+- Guardião.
+- Ladino.
+- Monstro.
+
+A linha de tipo das cartas deverá comunicar essa distinção.
+
+Exemplos:
+
+- Invocação — Monstro.
+- Invocação — Guerreiro.
+- Invocação — Guardião.
+- Invocação — Mago.
+- Invocação — Ladino.
+
+Magias e Cartas Resposta continuam sem classe.
+
+A antiga Zona de Monstro deverá ser apresentada ao jogador como **Zona de Invocação**.
+
+**Atenção técnica:** atualmente o código utiliza estruturas internas como `category: 'monster'`, `subType: 'monster'` e `zone: 'monster'`. Não renomeie identificadores internos indiscriminadamente apenas para fazer a apresentação coincidir com o novo vocabulário.
+
+Priorize uma camada de nomenclatura visual consistente, mantendo as estruturas internas estáveis sempre que isso evitar alterações desnecessárias no motor.
+
+## 3.2. Mover e Reposicionar
+
+Esta distinção é obrigatória e não pode ser perdida durante a revisão.
+
+A antiga expressão **Trocar de Posição** deverá ser substituída pelo termo **Reposicionar**.
+
+### Mover
+
+Mover desloca uma unidade para um espaço vazio.
+
+Regras que precisam permanecer claras:
+
+- Mover voluntariamente acontece na Fase de Ação.
+- O destino voluntário deve ser uma coluna adjacente vazia.
+- Mover voluntariamente consome a ação bônus.
+- Mover por efeito segue as condições e o destino definidos pelo efeito.
+- Mover por efeito não consome ação bônus.
+- Colunas 1 e 4 não são adjacentes.
+- Ao sofrer Mover, a unidade perde os equipamentos anexados, que são destruídos e enviados ao descarte.
+- Todos os modificadores de ATK ativos são removidos, positivos e negativos.
+
+### Reposicionar
+
+Reposicionar troca os espaços de duas unidades aliadas que já ocupam espaços no campo.
+
+Regras:
+
+- Não é um Mover para espaço vazio.
+- Exige duas unidades já posicionadas no campo.
+- Não consome ação bônus.
+- Preserva equipamentos.
+- Preserva modificadores de ATK.
+- Não deve ser interpretado como um deslocamento comum.
+
+O texto precisa comunicar a troca entre dois espaços ocupados, e não uma movimentação para um espaço vazio.
+
+Exemplo de redação desejada para a carta #23, Vento de Brasa:
+
+**“Reposicione dois monstros aliados em campo.”**
+
+Não acrescente explicações sobre preservação de equipamentos ou modificadores em cada carta, caso isso já esteja definido de maneira acessível no glossário e no manual.
+
+Entretanto, exceções específicas precisam continuar explícitas.
+
+Aplique a nomenclatura nova em todas as cartas, documentos, tutoriais, mensagens e elementos da interface.
+
+Os métodos internos do motor, como `executeSwapPosition`, podem manter seus nomes técnicos atuais.
+
+## 3.3. Convocar
+
+Avalie e utilize **Convocar** como nome curto para a operação atualmente conhecida como Invocação Especial.
+
+O termo deverá representar a entrada de uma unidade provocada por um efeito ou procedimento especial.
+
+Definição:
+
+**Convocar:** colocar uma unidade em campo por meio de um efeito, sem consumir uma Invocação Normal disponível no turno.
+
+Não confunda:
+
+- Invocação Normal.
+- Convocar.
+- Transformar.
+
+Convocar não deve substituir a expressão Invocação Normal.
+
+A carta que utiliza Convocar ainda precisa informar, de maneira clara:
+
+- A origem da unidade.
+- Quem recebe a unidade.
+- O espaço ou coluna de destino.
+- Os requisitos de ATK, classe, arquétipo ou outras condições.
+- Os limites de utilização.
+
+Não repetir em todas as cartas a explicação geral de que Convocar não consome uma Invocação Normal.
+
+A regra deverá estar centralizada no glossário e no manual.
+
+Considere, especialmente, as cartas:
+
+- #25 Titã de Obsidiana.
+- #89 Assobio de Reunião.
+- #119 Estábulo de Pedra.
+- #35 Oferenda de Rocha, cuja interação com a operação do #25 precisa permanecer correta.
+
+Transformar não deve ser classificado como Convocar. A transformação possui uma operação própria.
+
+## 3.4. Retornar
+
+O termo anteriormente proposto como **Retornar à mão** deverá ser simplificado para **Retornar**.
+
+Definição:
+
+**Retornar:** devolver uma carta do campo à mão de seu dono.
+
+Exemplos:
+
+- Retorne o monstro à mão de seu dono.
+- Retorne o Equipamento à mão de seu dono.
+
+A definição deverá esclarecer que, quando uma unidade retorna à mão, seus equipamentos anexados vão ao descarte normalmente, salvo exceção expressa.
+
+Considere especialmente:
+
+- #85 Salamandra de Braseiro.
+- #91 Chamado de Volta.
+
+Não confunda Retornar com recuperar uma carta do descarte.
+
+Por exemplo, o efeito de #114 Texugo de Alforje, que recupera uma Magia Instantânea do descarte para a mão, representa uma operação diferente. Não substitua essa operação por Retornar.
+
+## 3.5. Crescimento
+
+Crescimento representa o sistema de marcadores de determinadas Magias Permanentes, especialmente as Árvores do Círculo da Seiva.
+
+Cada carta possui suas próprias condições de acúmulo e seus próprios efeitos liberados pelos estágios.
+
+O glossário deverá explicar o sistema geral, enquanto o texto da carta informa seus requisitos e benefícios particulares.
+
+**O número associado ao Crescimento representa o limite máximo de marcadores, não a quantidade inicial nem a quantidade recebida de uma vez.**
+
+Quando houver limite de três, prefira:
+
+- “até o máximo de 3 marcadores de Crescimento”; ou
+- “Crescimento (máx. 3)”, quando utilizado como indicação resumida.
+
+Não utilizar simplesmente “Crescimento 3” de maneira isolada e ambígua.
+
+A palavra-chave geral continua sendo apenas **Crescimento**. O limite numérico pertence à regra de cada carta.
+
+Considere especialmente:
+
+- #92 Botão de Orvalho.
+- #93 Fada de Broto Lunar.
+- #94 Guardiã do Pólen.
+- #95 Semeador de Raízes.
+- #97 Ent de Casca Nova.
+- #98 Fada do Orvalho Desabrochado.
+- #100 Coração da Floresta.
+- #101 Guardião das Sementes.
+- #102 Muda da Árvore-Mãe.
+- #103 Bosque de Raízes Cruzadas.
+- #105 Raiz Inabalável.
+- #121 Vagalume de Raiz.
+
+Preserve as condições individuais de cada carta.
+
+**Não confunda Crescimento com marcadores de Cinza.** A Pira de Cinzas (#22) utiliza outro tipo de marcador, com funcionamento diferente.
+
+## 3.6. Transformar
+
+Transformar deve possuir uma definição própria.
+
+O motor já implementa uma operação específica de transformação, distinta do Mover e das invocações comuns.
+
+Preserve as seguintes características:
+
+- A unidade transformada é substituída pela forma correspondente.
+- A nova forma ocupa a mesma coluna.
+- A forma anterior vai ao descarte sem ser destruída ou sacrificada.
+- A transformação não deve acionar gatilhos de saída que dependem de destruição ou sacrifício.
+- O estado de preparação é preservado.
+- Os registros de ataque são preservados conforme a implementação.
+- Equipamentos e modificadores válidos são preservados.
+- As janelas de entrada e respostas previstas pelo motor continuam funcionando, inclusive quando a forma resultante é um Herói.
+
+O jogador precisa compreender que Transformar não é Mover, Convocar, Destruir ou Sacrificar.
+
+Não altere a operação do motor para tornar a redação mais simples.
+
+---
+
+# 4. PADRONIZAÇÃO DE EFEITOS EXISTENTES
+
+Além das palavras-chave, quero que você identifique efeitos recorrentes que podem ser definidos uma única vez e utilizados em várias cartas.
+
+Não crie uma palavra-chave para absolutamente tudo.
+
+Uma definição centralizada pode ser útil mesmo quando a mecânica não precisa receber um nome especial.
+
+Avalie os grupos a seguir.
+
+## 4.1. Modificador Persistente e ATK de Combate
+
+Não misture esses dois sistemas.
+
+O motor mantém estruturas diferentes:
+
+- `PersistentModifier`
+- `CombatModifier`
+
+Essa separação é obrigatória.
+
+O Modificador Persistente:
+
+- Ocupa o espaço de modificador persistente único.
+- Pode possuir fonte e duração.
+- Pode ser positivo ou negativo.
+- Respeita as regras de reaplicação e remoção.
+
+O ATK de Combate:
+
+- É um bônus ou penalidade exclusivo de um combate.
+- Não ocupa o espaço do modificador persistente.
+- Possui duração própria e deve expirar conforme sua regra.
+
+Padronize a linguagem utilizada pelas cartas.
+
+Exemplo de distinção:
+
+- “Recebe +2 ATK como modificador persistente.”
+- “Recebe +2 ATK exclusivamente no próximo combate.”
+
+Evite repetir longas explicações sobre a natureza temporária do bônus em todas as cartas.
+
+Não crie uma palavra-chave que faça o jogador confundir esses dois sistemas.
+
+## 4.2. Proteção contra Mover
+
+Existem cartas que impedem efeitos adversários de realizar Mover sobre determinadas unidades.
+
+Avalie a possibilidade de centralizar essa regra e padronizar a escrita.
+
+Considere especialmente:
+
+- #01 Colosso da Bigorna.
+- #04 Sentinela de Aço.
+- #28 Guardião do Monólito.
+- #76 e #96, conforme suas condições.
+- #103 Bosque de Raízes Cruzadas.
+- #105 Raiz Inabalável.
+- Outras cartas com proteção semelhante.
+
+Preserve rigorosamente as diferenças entre:
+
+- Impedir Mover voluntário.
+- Impedir Mover por efeito.
+- Impedir Mover controlado pelo oponente.
+- Impedir que uma carta seja alvo de Mover.
+- Cancelar uma operação Mover específica.
+
+Reposicionar continua permitido quando a proteção se refere somente a Mover.
+
+Não crie um estado novo como Enraizado. Estamos organizando o que já existe.
+
+## 4.3. Redução de dano aos PV em combate
+
+Avalie se há um padrão de redação que possa ser compartilhado pelas cartas que reduzem a perda de PV durante o combate.
+
+Considere:
+
+- #08 Placa de Têmpera.
+- #45 Tartaruga Couraçada.
+- #61 Instinto de Sobrevivência.
+- #83 Javali Couraçado.
+- #107 Tatu de Cripta.
+
+Não presuma que todas possuem o mesmo gatilho ou escopo.
+
+Preserve diferenças como:
+
+- Quem precisa estar equipado.
+- Quem precisa perder ou ser destruído em combate.
+- Qual jogador recebe a redução.
+- Se a redução considera a perda total de PV.
+- Se o efeito também reduz dano adicional relacionado ao mesmo ataque.
+- Se existem limites ou condições especiais.
+
+A regra de redução poderá ser centralizada no manual, mas as cartas ainda devem informar quando e em quem ela se aplica.
+
+## 4.4. Efeitos desencadeados pela saída do campo
+
+Existem cartas que reagem quando uma unidade sai do campo por destruição ou sacrifício.
+
+Considere especialmente:
+
+- #81 Coruja Mensageira.
+- #86 Raposa de Sela.
+- #101 Guardião das Sementes.
+- #114 Texugo de Alforje.
+- #118 Sino de Retorno.
+
+Avalie a padronização da expressão:
+
+**“Quando esta carta sair do campo por destruição ou sacrifício...”**
+
+Entretanto, não torne todos esses efeitos uma única habilidade.
+
+O resultado continua sendo particular de cada carta: manipular o topo do deck, mover um aliado, colocar marcador, recuperar uma carta ou restaurar PV.
+
+Transformar e retornar à mão não devem ser automaticamente tratados como destruição ou sacrifício.
+
+## 4.5. Busca e manipulação do topo do deck
+
+Avalie a possibilidade de criar o termo **Vasculhar X** para operações de busca que examinam uma quantidade determinada de cartas do topo do deck.
+
+Considere especialmente:
+
+- #72 Arauto da Ninhada.
+- #95 Semeador de Raízes.
+- #116 Falcão-Correio.
+
+O termo somente deverá ser adotado se essas operações possuírem estrutura suficientemente consistente.
+
+A redação e a definição precisam deixar claro:
+
+- Quantas cartas são examinadas.
+- Que tipo de carta pode ser encontrada.
+- Se a carta encontrada deve ser revelada.
+- Para onde vai a carta encontrada.
+- O destino das demais cartas.
+- O que acontece quando nenhuma carta corresponde ao requisito.
+
+Não confunda essa operação com simples manipulação do topo do deck.
+
+As cartas abaixo fazem operações diferentes e não devem ser agrupadas automaticamente em Vasculhar:
+
+- #41 Coruja Vigia.
+- #106 Gralha de Prata.
+- #81 Coruja Mensageira.
+- #111 Poço de Ecos.
+
+Uma carta que apenas olha, escolhe, ordena ou coloca cartas no topo/fundo não está necessariamente realizando uma busca.
+
+---
+
+# 5. CRITÉRIOS PARA CRIAR PALAVRAS-CHAVE
+
+A palavra-chave deverá ser criada somente quando houver benefício real.
+
+Antes de aprovar qualquer termo, avalie:
+
+1. A mecânica aparece em mais de uma carta ou possui importância sistêmica?
+2. O funcionamento é suficientemente consistente?
+3. A definição será mais simples que os textos que substituirá?
+4. O nome é fácil de entender em português?
+5. A palavra poderá ser reutilizada por diferentes arquétipos?
+6. O termo não se confunde com outra mecânica?
+7. A definição não exigirá um parágrafo maior que o texto original?
+
+Se a mecânica aparecer somente uma vez, normalmente mantenha o texto normal.
+
+Se uma palavra-chave reduzir três palavras, mas exigir uma explicação longa e complicada, provavelmente não vale a pena.
+
+Não transformar gatilhos simples em palavras-chave.
+
+Expressões como:
+
+- Ao entrar em campo.
+- Ao ser destruído.
+- No início da Fase de Ação.
+- No início da Fase Final.
+- Quando vencer um combate.
+- Quando outro aliado entrar em campo.
+
+Podem continuar como linguagem natural padronizada.
+
+O objetivo é criar um vocabulário pequeno, consistente e reutilizável, não um dicionário excessivo.
+
+---
+
+# 6. ORGANIZAÇÃO DO CONHECIMENTO
+
+A informação deve ser organizada em três níveis, conforme o documento editorial.
+
+## 6.1. GDD técnico
+
+O GDD deve explicar completamente:
+
+- Regras universais.
+- Operações.
+- Condições.
+- Prioridades.
+- Janelas de resposta.
+- Interações.
+- Exceções.
+- Regras de descarte.
+- Funcionamento dos modificadores.
+- Crescimento.
+- Transformação.
+- Movimentação.
+- Sacrifício e destruição.
+
+Deve ser suficiente para que outra pessoa compreenda e implemente o motor corretamente.
+
+## 6.2. Manual do jogador
+
+O Manual Tático deverá ensinar as regras utilizando português natural.
+
+Deve explicar:
+
+- O funcionamento das palavras-chave.
+- A diferença entre Mover e Reposicionar.
+- Convocar.
+- Transformar.
+- Retornar.
+- Equipamentos.
+- Sacrifício e destruição.
+- Modificadores Persistentes e ATK de Combate.
+- Crescimento e seus marcadores.
+- Outros sistemas compartilhados que forem identificados na auditoria.
+
+Atualize também o tutorial e as referências existentes no jogo.
+
+Não deixe explicações antigas contradizendo a nova nomenclatura.
+
+## 6.3. Texto das cartas
+
+A carta deve apresentar imediatamente o que o jogador precisa saber para utilizar ou responder ao efeito.
+
+A estrutura preferencial é:
+
+1. Momento ou condição.
+2. Alvo ou requisito.
+3. Ação.
+4. Resultado.
+5. Limite ou exceção indispensável.
+
+Não repetir regras universais quando já estiverem centralizadas e acessíveis.
+
+Não remover condições específicas da carta.
+
+Não exigir que o jogador consulte o GDD para descobrir uma regra essencial.
+
+---
+
+# 7. PADRÃO DE REDAÇÃO DAS 126 CARTAS
+
+Reescreva os textos com atenção individual.
+
+Prefira:
+
+- Frases curtas.
+- Verbos diretos.
+- Condições explícitas.
+- Alvos identificados.
+- Durações claras.
+- Limites preservados.
+- Separação de habilidades independentes.
+- Nomenclatura consistente.
+
+Evite:
+
+- “Esta carta permite que você possa...”
+- Explicações repetidas.
+- Frases longas com muitas condições independentes.
+- Abreviações novas e obscuras.
+- Termos diferentes para a mesma operação.
+- Termos iguais para operações diferentes.
+- Regras importantes escondidas apenas na inspeção.
+
+Não estabeleça um limite artificial de palavras.
+
+Utilize as faixas editoriais como indicadores de atenção:
+
+- 1–20 palavras: compacto.
+- 21–35 palavras: normal.
+- 36–45 palavras: exige revisão.
+- 46–60 palavras: exige justificativa.
+- Acima de 60 palavras: exige auditoria individual.
+
+Essas faixas não são limites obrigatórios.
+
+Uma carta complexa pode precisar de um texto longo. O problema é repetir explicações desnecessárias, não possuir regras elaboradas.
+
+---
+
+# 8. INTERFACE E ACESSIBILIDADE DO GLOSSÁRIO
+
+A revisão não deve terminar na alteração dos textos.
+
+O jogador precisa conseguir compreender as palavras-chave durante a partida.
+
+Analise e utilize os componentes existentes, especialmente:
+
+- `GameCard.tsx`
+- `CardInspectModal.tsx`
+- `DuelArena.tsx`
+- `SecondaryViews.tsx`
+
+Implemente um sistema centralizado de glossário, caso ainda não exista.
+
+## 8.1. Consulta rápida
+
+Quando uma palavra-chave aparecer no texto de uma carta, o jogador deverá conseguir consultar sua definição sem precisar abandonar o duelo.
+
+O acesso deverá funcionar por:
+
+- Mouse e hover.
+- Foco de teclado.
+- Toque ou clique em dispositivos móveis.
+
+Não implemente uma solução que funcione somente com hover.
+
+## 8.2. Conteúdo da consulta
+
+Cada entrada do glossário deverá possuir:
+
+- Nome oficial.
+- Definição curta.
+- Explicação completa.
+- Exemplos de utilização.
+- Interações importantes.
+- Exceções.
+- Classificação da mecânica: universal, compartilhada ou característica de arquétipo.
+
+As definições precisam ter uma fonte única de dados para evitar que cartas, tooltips e manual apresentem explicações diferentes.
+
+## 8.3. Inspeção das cartas
+
+A inspeção deverá continuar apresentando o texto integral:
+
+- Gatilho.
+- Efeito.
+- Restrição ou contrapartida.
+- Explicações complementares.
+- Informações de transformação e marcadores, quando aplicáveis.
+
+A palavra-chave deve facilitar a leitura, não esconder uma regra indispensável.
+
+## 8.4. Apresentação visual
+
+Não tente resolver cartas extensas diminuindo excessivamente a fonte.
+
+A prioridade é:
+
+1. Melhorar a redação.
+2. Remover repetições.
+3. Utilizar palavras-chave apropriadas.
+4. Separar habilidades.
+5. Melhorar a hierarquia visual.
+6. Ajustar a disposição do texto.
+7. Só então ajustar a tipografia, se necessário.
+
+Preserve a direção visual de fantasia sombria já estabelecida no jogo.
+
+O glossário deve ter apresentação discreta, legível e integrada à identidade existente.
+
+Não transformar cada palavra em um ícone sem explicação e não depender exclusivamente de cores para comunicar mecânicas.
+
+---
+
+# 9. REGRAS MECÂNICAS QUE EXIGEM PROTEÇÃO ESPECIAL
+
+Durante a revisão, tenha atenção redobrada aos seguintes casos.
+
+### Mover versus Reposicionar
+
+Uma operação desloca para espaço vazio; a outra troca dois espaços ocupados. Equipamentos e modificadores têm comportamentos diferentes.
+
+### Destruir versus Sacrificar
+
+São operações distintas, com consequências e gatilhos diferentes. Um sacrifício não deve ser interpretado automaticamente como destruição.
+
+### Convocar versus Transformar
+
+Convocar coloca uma unidade em campo por efeito. Transformar substitui uma forma existente na mesma coluna, com preservação de estado e consequências próprias.
+
+### Retornar versus Recuperar
+
+Retornar devolve uma carta do campo à mão de seu dono. Recuperar pode trazer uma carta do descarte à mão. Não confundir as duas operações.
+
+### Modificador Persistente versus ATK de Combate
+
+O motor possui sistemas separados. Não unificar estruturas nem regras.
+
+### Crescimento versus Cinza
+
+Os marcadores de Crescimento das Árvores não são os marcadores de Cinza da Pira de Cinzas.
+
+### Saída do campo versus Transformação
+
+Transformar não deve disparar automaticamente efeitos que dependem da destruição ou do sacrifício da unidade anterior.
+
+### Regra universal versus exceção da carta
+
+Uma regra universal pode ser retirada do texto repetido, mas uma exceção específica deve permanecer clara.
+
+---
+
+# 10. AUDITORIA DE CONSISTÊNCIA E DOCUMENTAÇÃO
+
+Atualize as referências necessárias para que todo o jogo utilize o mesmo vocabulário.
+
+Verifique:
+
+- Textos das 126 cartas.
+- GDD técnico.
+- Manual Tático.
+- Tutorial.
+- Glossário.
+- Rótulos de categorias.
+- Identificação das zonas.
+- Inspeção das cartas.
+- Tooltips.
+- Mensagens de jogo.
+- Textos de ajuda.
+- Qualquer outra interface que apresente nomenclatura antiga.
+
+O GDD atual possui conteúdo e nomenclatura anteriores à proposta de Invocação. Atualize suas seções relevantes e confira também a documentação das cartas de expansão.
+
+Evite manter múltiplas versões contraditórias das mesmas definições.
+
+Não duplique desnecessariamente o catálogo inteiro em diversos arquivos. Mantenha uma fonte de referência centralizada para os textos e uma documentação técnica coerente.
+
+Se encontrar informações antigas ou documentos de auditoria desatualizados, confira o código antes de assumir que o problema ainda existe.
+
+---
+
+# 11. VALIDAÇÃO OBRIGATÓRIA
+
+Esta etapa é tão importante quanto a revisão textual.
+
+Antes da alteração, registre uma referência dos dados das 126 cartas.
+
+Depois da alteração, compare os registros e confirme que nenhuma característica mecânica foi modificada acidentalmente.
+
+Verifique individualmente:
+
+- ID.
+- Nome.
+- Arquétipo.
+- Classe.
+- Categoria interna.
+- Raridade.
+- ATK base.
+- Condições.
+- Alvos.
+- Durações.
+- Limites.
+- Resultados.
+- Exceções.
+
+Crie ou atualize testes de regressão para verificar, no mínimo:
+
+1. Mover destrói equipamentos e remove modificadores.
+2. Reposicionar preserva equipamentos e modificadores.
+3. Colunas 1 e 4 não são adjacentes.
+4. Convocar não consome Invocação Normal.
+5. Transformar preserva os estados previstos no motor.
+6. Transformar não aciona indevidamente efeitos de destruição ou sacrifício.
+7. Crescimento respeita os limites de cada carta.
+8. Marcadores de Cinza e Crescimento permanecem independentes.
+9. Modificadores Persistentes e de Combate continuam separados.
+10. Retornar e recuperar cartas continuam sendo operações distintas.
+11. Efeitos de saída continuam sendo disparados apenas pelos eventos corretos.
+12. As 126 cartas continuam presentes, com IDs únicos e textos normativos válidos.
+
+Preserve os testes existentes.
+
+Execute os comandos do projeto:
+
+```bash
+npm test
+npm run lint
+npm run build
+```
+
+Resolva os erros introduzidos pela atualização. Não declare testes aprovados sem executá-los.
+
+Não modifique o motor apenas para fazer um texto coincidir com uma hipótese editorial. Caso a auditoria encontre uma divergência entre o GDD e a implementação, documente-a separadamente.
+
+---
+
+# 12. RELATÓRIO FINAL DA EXECUÇÃO
+
+Ao terminar, apresente um relatório objetivo com:
+
+## A. Palavras-chave implementadas
+
+Nome, definição resumida e justificativa de cada termo.
+
+Separe os termos efetivamente adotados dos candidatos rejeitados ou mantidos como linguagem natural.
+
+## B. Padronização dos efeitos
+
+Informe quais grupos de efeitos foram padronizados, em quais cartas aparecem e quais diferenças foram mantidas.
+
+## C. Revisão das cartas
+
+Apresente uma tabela com:
+
+| ID | Carta | Revisada? | Palavras-chave | Resultado da validação |
+|---|---|---|---|---|
+
+As 126 cartas devem aparecer. Não marque como revisada uma carta que não foi efetivamente conferida.
+
+Quando uma carta não precisar de alteração, registre que foi revisada e mantida.
+
+## D. Arquivos modificados
+
+Liste os arquivos alterados e a finalidade de cada mudança.
+
+## E. Testes
+
+Informe o resultado real de:
+
+- `npm test`
+- `npm run lint`
+- `npm run build`
+
+## F. Problemas encontrados
+
+Informe divergências entre código, GDD, documentação e cartas que não puderam ser resolvidas sem uma decisão de design.
+
+Não esconda inconsistências.
+
+---
+
+# 13. PRINCÍPIO FINAL
+
+A finalidade desta atualização não é retirar profundidade do Estrela Oca.
+
+Queremos que o jogador compreenda mais rapidamente as regras e consiga concentrar sua atenção nas decisões estratégicas.
+
+Uma palavra-chave bem construída permite que uma carta seja curta sem ser superficial.
+
+Um efeito padronizado evita explicações repetidas sem tornar as cartas iguais.
+
+Um glossário acessível permite que o jogador aprenda progressivamente o vocabulário do jogo.
+
+**A complexidade estratégica deve permanecer nas decisões do jogador, não em parágrafos desnecessariamente repetitivos.**
+
+Execute a atualização com cuidado, preserve o funcionamento atual do jogo e não introduza mecânicas que não foram aprovadas.

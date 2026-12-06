@@ -3,6 +3,7 @@ import { Maximize2 } from 'lucide-react';
 import {
   ARCHETYPE_META,
   CardDefinition,
+  getCardFullTypeLine,
   getCardTypeLabel,
   getMonsterClass,
   Rarity,
@@ -10,6 +11,7 @@ import {
 } from '../data/cards';
 import { GENERATED_ASSETS } from '../data/assets';
 import { CardArtwork } from './CardArtwork';
+import { KeywordText } from './KeywordText';
 import {
   AnchorShieldIcon,
   ArchetypeCrest,
@@ -606,7 +608,7 @@ export const GameCard: React.FC<GameCardProps> = ({
                 color={card.accentColor}
               />
               <span className="truncate">
-                {monsterClass ? `${getCardTypeLabel(card)} · ${monsterClass}` : getCardTypeLabel(card)}
+                {getCardFullTypeLine(card, true)}
               </span>
             </span>
             <RaritySealIcon
@@ -616,26 +618,31 @@ export const GameCard: React.FC<GameCardProps> = ({
             />
           </div>
 
-          {/* Official normative text from GDD 1.0.3 (triggerText / effectText / downsideText) */}
+          {/* Official normative text (triggerText / effectText / downsideText) with Frente 3 keywords */}
           <div
             className={`text-[#DCD4C4] flex-1 min-h-0 ${
               size === 'inspect'
-                ? 'text-[10.5px] leading-[1.32] space-y-1 overflow-y-auto pr-0.5'
+                ? 'text-[10.5px] leading-[1.34] space-y-1 overflow-y-auto pr-0.5'
                 : size === 'hand'
-                ? 'text-[7px] leading-[1.18] overflow-hidden flex items-start'
-                : 'text-[8.3px] leading-[1.22] overflow-hidden flex items-start'
+                ? 'text-[7.2px] leading-[1.2] overflow-hidden flex items-start'
+                : 'text-[8.4px] leading-[1.24] overflow-hidden flex items-start'
             }`}
           >
             {size === 'inspect' ? (
               <>
                 {card.triggerText && (
                   <p className="text-[#F2B45B]">
-                    <span className="font-semibold">Gatilho:</span> {card.triggerText}
+                    <span className="font-semibold">Gatilho:</span>{' '}
+                    <KeywordText text={card.triggerText} interactive={!isInteractive} />
                   </p>
                 )}
-                <p>{card.effectText}</p>
+                <p>
+                  <KeywordText text={card.effectText} interactive={!isInteractive} />
+                </p>
                 {card.downsideText && (
-                  <p className="text-[#D99B8C]">{card.downsideText}</p>
+                  <p className="text-[#D99B8C]">
+                    <KeywordText text={card.downsideText} interactive={!isInteractive} />
+                  </p>
                 )}
                 {card.flavorText && (
                   <p className="border-t border-white/10 pt-1 mt-1 text-[9.5px] italic text-[#9C9384] leading-[1.28] font-serif">
@@ -647,12 +654,18 @@ export const GameCard: React.FC<GameCardProps> = ({
               <p className={size === 'hand' ? 'line-clamp-3 break-words' : 'line-clamp-4 break-words'}>
                 {card.triggerText && (
                   <span className="text-[#F2B45B] font-semibold">
-                    Gatilho: {card.triggerText}{' '}
+                    Gatilho: <KeywordText text={card.triggerText} interactive={false} />{' '}
                   </span>
                 )}
-                <span>{card.effectText}</span>
+                <KeywordText
+                  text={card.effectText.replace(/\n+/g, ' ')}
+                  interactive={false}
+                />
                 {card.downsideText && (
-                  <span className="text-[#D99B8C]"> {card.downsideText}</span>
+                  <span className="text-[#D99B8C]">
+                    {' '}
+                    <KeywordText text={card.downsideText} interactive={false} />
+                  </span>
                 )}
               </p>
             )}

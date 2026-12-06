@@ -28,10 +28,10 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     hasPermanentSeal: false,
     transformTargetCardId: 68,
     effectText:
-      'Depois que esta carta permanecer em campo durante um turno completo do adversário, no início da próxima Fase de Ação de seu controlador, ele pode transformá-la em Brumálio Tempestuoso da mão ou do deck. Se a forma vier do deck, revele-a e embaralhe o deck após a transformação.',
+      'Início da sua Fase de Ação (após 1 turno completo do oponente): pode Transformar em Brumálio Tempestuoso (mão ou deck).',
     flavorText:
       'Ele persegue as nuvens que fazem sombra sobre o ninho. Ainda não sabe que um dia poderá alcançá-las.',
-    roleSummary: 'Forma inicial resiliente; transforma-se por maturação simples em #68.',
+    roleSummary: 'Transforma-se por maturação simples em #68',
     visualProfile: 'storm-cub-fur',
     materialProfile: 'fur',
     particleProfile: 'mist',
@@ -55,10 +55,10 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     hasPermanentSeal: false,
     transformTargetCardId: 69,
     effectText:
-      'Uma vez por partida, quando outro monstro aliado for destruído em combate enquanto esta carta estiver em campo, você pode transformá-la em Vidrálida Prismática da mão ou do deck. Se a forma vier do deck, revele-a e embaralhe o deck após a transformação.',
+      '1× por partida, quando outra Invocação aliada for destruída em combate: pode Transformar em Vidrálida Prismática (mão ou deck).',
     flavorText:
       'Quando a primeira voz amiga se cala, as pequenas placas de vidro começam a cantar.',
-    roleSummary: 'Transformação provocada por perda em combate (1× por partida) em #69.',
+    roleSummary: 'Transforma-se após perda em combate (1×/partida) em #69',
     visualProfile: 'prism-plate-juvenile',
     materialProfile: 'scale',
     particleProfile: 'shards',
@@ -82,10 +82,10 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     hasPermanentSeal: false,
     transformTargetCardId: 70,
     effectText:
-      'Quando esta carta realizar Mover voluntário para uma coluna adjacente vazia do próprio lado, você pode transformá-la em Grifo das Correntes da mão ou do deck. Se a forma vier do deck, revele-a e embaralhe o deck após a transformação. A transformação acontece depois da resolução do Mover.',
+      'Após realizar Mover voluntário: pode Transformar em Grifo das Correntes (mão ou deck).',
     flavorText:
       'Ele nunca pousa no mesmo galho duas vezes. O céu parece guardar um caminho só para ele.',
-    roleSummary: 'Transformação por mobilidade após Mover voluntário em #70.',
+    roleSummary: 'Transforma-se após Mover voluntário em #70',
     visualProfile: 'cloud-bird-down',
     materialProfile: 'feather',
     particleProfile: 'down',
@@ -109,10 +109,10 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     hasPermanentSeal: false,
     transformTargetCardId: 71,
     effectText:
-      'No início da sua Fase de Ação, se você controlar pelo menos dois outros monstros aliados e esta carta tiver permanecido em campo durante um turno completo do adversário, pode transformá-la em Quimera das Muitas Formas da mão ou do deck. Se a forma vier do deck, revele-a e embaralhe o deck após a transformação.',
+      'Início da sua Fase de Ação (após 1 turno completo do oponente): se controlar 2+ outras Invocações aliadas, pode Transformar em Quimera das Muitas Formas (mão ou deck).',
     flavorText:
       'Cada companheiro lhe ensinou um gesto, um som e uma maneira diferente de olhar o mundo.',
-    roleSummary: 'Forma inicial que exige cooperação (2+ aliados) para despertar o Herói #71.',
+    roleSummary: 'Transforma-se com 2+ outras aliadas no Herói #71',
     visualProfile: 'chimera-kit-marks',
     materialProfile: 'fur',
     particleProfile: 'mist',
@@ -135,9 +135,9 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Ao entrar em campo, se esta carta tiver sido colocada por transformação, recebe +1 ATK exclusivamente em seu próximo combate neste turno. Se for invocada normalmente, não recebe esse bônus.',
+      'Se entrou por Transformar: +1 ATK no próximo combate deste turno.',
     flavorText: 'A criatura que brincava com nuvens agora as conduz como uma matilha.',
-    roleSummary: 'Forma plena equilibrada; +1 ATK no próximo combate ao entrar por transformação.',
+    roleSummary: 'Forma plena; +1 ATK de combate se entrou por Transformar',
     visualProfile: 'storm-beast-mane',
     materialProfile: 'fur',
     particleProfile: 'mist',
@@ -160,10 +160,10 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Ao entrar em campo, se esta carta tiver sido colocada por transformação, remova um modificador negativo de ATK de um monstro aliado em coluna adjacente. Se for invocada normalmente, não aplica essa remoção.',
+      'Se entrou por Transformar: remova 1 modificador negativo de ATK de uma Invocação aliada adjacente.',
     flavorText:
       'A dor não quebrou suas placas. Ensinou cada uma delas a devolver a luz de um ângulo diferente.',
-    roleSummary: 'Forma plena de suporte; limpa penalidade de ATK adjacente se transformada.',
+    roleSummary: 'Forma plena; limpa penalidade adjacente se transformada',
     visualProfile: 'prism-beast-scales',
     materialProfile: 'scale',
     particleProfile: 'shards',
@@ -186,10 +186,10 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Ao entrar em campo, se esta carta tiver sido colocada por transformação, escolha um monstro adversário em coluna adjacente. Até o fim do turno, esse monstro não pode realizar Mover voluntário. Se for invocada normalmente, não aplica essa restrição.',
+      'Se entrou por Transformar: escolha 1 Invocação inimiga adjacente; ela não pode usar Mover voluntário até o fim do turno.',
     flavorText:
       'O pisco que desviava das gotas aprendeu a dobrar o vento ao redor das montanhas.',
-    roleSummary: 'Forma plena aérea; trava Mover voluntário inimigo adjacente se transformada.',
+    roleSummary: 'Forma plena; trava Mover voluntário inimigo adjacente',
     visualProfile: 'gale-griffin-plumes',
     materialProfile: 'feather',
     particleProfile: 'down',
@@ -212,11 +212,11 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Ao entrar em campo, escolha até dois monstros adversários. Cada escolhido recebe -1 ATK exclusivamente em seu próximo combate ainda neste turno. Se esta carta entrar por transformação de Cria de Quimera, seu controlador pode também Trocar de Posição entre dois monstros aliados em colunas adjacentes. A transformação não consome ação bônus.',
-    downsideText: 'Quando esta carta entra em campo, o oponente ganha 2 PV, até o máximo de 20.',
+      'Ao entrar em campo: até 2 Invocações inimigas recebem -1 ATK no próximo combate deste turno.\nSe entrou por Transformar de Cria de Quimera: pode também Reposicionar duas Invocações aliadas adjacentes.',
+    downsideText: 'Ao entrar em campo: o oponente ganha 2 PV (máx. 20).',
     flavorText:
       'Não escolheu uma única natureza. Aprendeu a carregar todas sem pertencer inteiramente a nenhuma.',
-    roleSummary: 'Herói de Miríades; enfraquece até 2 inimigos e reposiciona aliados ao transformar.',
+    roleSummary: 'Herói · Enfraquece até 2 inimigas; Reposiciona se transformada',
     visualProfile: 'hero-chimera-convergence',
     materialProfile: 'scale',
     particleProfile: 'mist',
@@ -239,10 +239,10 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Ao ser invocado, olhe as três cartas do topo do seu deck. Você pode revelar uma carta de Monstro Miríades entre elas e adicioná-la à mão. Coloque as demais no fundo do deck em ordem aleatória. Se não houver Monstro Miríades, devolva as três ao fundo em ordem aleatória.',
+      'Ao ser invocada: Vasculhe 3 para uma Invocação Miríades.',
     flavorText:
       'Seu chamado atravessa tocas, penhascos e copas. Nem todos respondem, mas todos escutam.',
-    roleSummary: 'Escava o topo (3 cartas) buscando um Monstro Miríades.',
+    roleSummary: 'Vasculha 3 buscando uma Invocação Miríades',
     visualProfile: 'brood-caller-feather',
     materialProfile: 'feather',
     particleProfile: 'down',
@@ -265,10 +265,10 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Enquanto você controlar outro monstro Miríades com ATK base 3 ou menos em coluna adjacente, esta carta recebe +1 ATK apenas durante combates em que for defensora.',
+      'Enquanto controlar outra Invocação Miríades (ATK base ≤ 3) adjacente: +1 ATK ao defender.',
     flavorText:
       'Não protege a entrada por ser o maior. Protege porque conhece todos os que ainda precisam voltar.',
-    roleSummary: 'Defensor de 4→5 ATK ao lado de formas pequenas Miríades.',
+    roleSummary: 'Defensor 4→5 ATK ao lado de Miríades pequena',
     visualProfile: 'den-shell-guardian',
     materialProfile: 'scale',
     particleProfile: 'dust',
@@ -290,10 +290,10 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     countsAsPermanent: true,
     hasPermanentSeal: false,
     effectText:
-      'Ocupa a zona de magia. Monstros Miríades na mesma coluna com ATK base 3 ou menos recebem +1 ATK exclusivamente quando defendem. O bônus não se aplica a formas grandes nem se acumula com outra cópia desta carta na mesma coluna.',
+      'Invocações Miríades (ATK base ≤ 3) nesta coluna recebem +1 ATK ao defender. Não acumula com outra cópia.',
     flavorText:
       'Há esconderijos que não aparecem nos mapas. Só se revelam a quem sabe pedir abrigo.',
-    roleSummary: 'Proteção posicional defensiva (+1 ATK) para formas pequenas Miríades.',
+    roleSummary: 'Permanente: +1 ATK defensivo para Miríades ATK base ≤ 3',
     visualProfile: 'burrow-refuge-mist',
     materialProfile: 'stone',
     particleProfile: 'mist',
@@ -315,10 +315,10 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Escolha um monstro Miríades aliado cuja condição de transformação já tenha sido cumprida. Você pode transformá-lo imediatamente na forma correspondente da mão ou do deck. Se a forma vier do deck, revele-a e embaralhe o deck após a transformação. Só pode ser ativada uma vez por turno.',
+      'Transforme imediatamente 1 Invocação Miríades aliada cuja condição já foi cumprida (mão ou deck). (1× por turno.)',
     flavorText:
       'Um som conhecido basta para que aquilo que estava adormecido encontre o caminho de volta.',
-    roleSummary: 'Dispara imediatamente uma transformação Miríades já cumprida (1×/turno).',
+    roleSummary: 'Dispara uma Transformação Miríades pronta (1×/turno)',
     visualProfile: 'form-call-echo',
     materialProfile: 'arcane',
     particleProfile: 'mist',
@@ -340,12 +340,12 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     triggerText:
-      'Quando o oponente declarar um ataque contra um monstro Miríades aliado com ATK base 3 ou menos.',
+      'Quando o oponente atacar uma Invocação Miríades aliada (ATK base ≤ 3).',
     effectText:
-      'Se houver outro monstro aliado em coluna adjacente, Troque de Posição entre o alvo do ataque e esse aliado. O ataque continua contra o monstro que passar a ocupar a coluna atacada. Equipamentos e modificadores são preservados pela Troca de Posição. Limite: uma cópia deste nome por ataque.',
+      'Se houver outra aliada adjacente, Reposicione ambas; o ataque continua contra a nova ocupante. (Máx. 1 por ataque.)',
     flavorText:
       'O primeiro se esconde. O segundo aparece. Nenhum dos dois enfrenta o perigo sozinho.',
-    roleSummary: 'Resposta de troca de posição para proteger formas pequenas Miríades.',
+    roleSummary: 'Resposta: Reposiciona Miríades pequena sob ataque',
     visualProfile: 'response-brood-swap',
     materialProfile: 'fur',
     particleProfile: 'down',
@@ -368,12 +368,12 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     triggerText:
-      'Quando o oponente declarar um ataque contra um monstro Miríades aliado que possua uma forma grande correspondente.',
+      'Quando o oponente atacar uma Invocação Miríades aliada com forma evoluída.',
     effectText:
-      'Transforme o monstro atacado imediatamente em sua forma correspondente, usando a mão ou o deck. Esta resposta ignora a condição de transformação impressa na forma pequena. Se a forma vier do deck, revele-a e embaralhe o deck. A forma resultante recebe -1 ATK exclusivamente naquele combate. Se a forma for um Herói, sua contrapartida de entrada também se aplica. Limite: uma cópia deste nome por ataque.',
+      'Transforme a atacada imediatamente (mão ou deck), ignorando sua condição. Ela recebe -1 ATK neste combate. (Máx. 1 por ataque.)',
     flavorText:
       'O medo não criou a fera. Apenas deixou de esconder aquilo que ela sempre foi.',
-    roleSummary: 'Transformação de emergência em resposta a ataque (-1 ATK naquele combate).',
+    roleSummary: 'Resposta: Transformação imediata (-1 ATK no combate)',
     visualProfile: 'response-sudden-shift',
     materialProfile: 'scale',
     particleProfile: 'mist',
@@ -401,12 +401,12 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Uma vez por turno, quando outro monstro Companhia do Elo aliado entrar em campo, escolha um: ele recebe +1 ATK exclusivamente em seu próximo combate neste turno; ou você restaura 1 PV, até o máximo de 20. O efeito ocorre no máximo uma vez por turno, mesmo que vários companheiros entrem.',
+      '1× por turno, quando outra Invocação Companhia do Elo aliada entrar em campo, escolha:\n• Ela recebe +1 ATK no próximo combate deste turno; ou\n• Restaure 1 PV (máx. 20).',
     downsideText:
-      'No início da Fase Final de seu controlador, se ele não controlar outro monstro aliado além deste Herói, perde 2 PV.',
+      'Início da sua Fase Final: se não controlar outra Invocação aliada, perca 2 PV.',
     flavorText:
       'Nunca puxou uma rédea para obrigar. Aprendeu a esperar até que o outro escolhesse caminhar ao seu lado.',
-    roleSummary: 'Herói da Companhia; impulsiona ou cura na entrada de companheiros (1×/turno).',
+    roleSummary: 'Herói · Impulsiona ou cura na entrada de parceiras (1×/turno)',
     visualProfile: 'hero-bond-master',
     materialProfile: 'leather',
     particleProfile: 'trail-dust',
@@ -429,10 +429,10 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Ao entrar em campo, se você controlar outro monstro Companhia do Elo em coluna adjacente, escolha um desses dois monstros. Ele recebe +1 ATK exclusivamente em seu próximo combate neste turno.',
+      'Ao entrar em campo: se controlar outra Invocação Companhia adjacente, escolha uma das duas para receber +1 ATK no próximo combate deste turno.',
     flavorText:
       'Conhece cada curva da estrada porque aprendeu a percorrê-la no ritmo de quem a acompanha.',
-    roleSummary: 'Concede +1 ATK no próximo combate a si ou a um parceiro adjacente.',
+    roleSummary: '+1 ATK de combate a si ou a parceira adjacente',
     visualProfile: 'trail-tamer-leather',
     materialProfile: 'leather',
     particleProfile: 'trail-dust',
@@ -455,10 +455,10 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Ao entrar em campo, escolha um monstro Companhia do Elo aliado em coluna adjacente. Até o início da sua próxima Fase de Ação, o monstro escolhido não pode ser movido por efeitos controlados pelo oponente. Se não houver alvo adjacente, nenhum efeito adicional acontece.',
+      'Ao entrar em campo: escolha 1 Invocação Companhia aliada adjacente; até sua próxima Fase de Ação, ela não pode ser movida por efeitos inimigos.',
     flavorText:
       'Atravessa a noite sem deixar som de casco. Só quem confia sabe quando ele chegou.',
-    roleSummary: 'Montaria protetora; blinda um parceiro adjacente contra Mover inimigo.',
+    roleSummary: 'Blinda parceira adjacente contra Mover inimigo',
     visualProfile: 'moon-steed-mist',
     materialProfile: 'fur',
     particleProfile: 'mist',
@@ -481,10 +481,10 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Quando esta carta sair do campo por destruição ou sacrifício, você pode olhar a carta do topo do seu deck e escolher mantê-la no topo ou colocá-la no fundo.',
+      'Ao sair do campo por destruição ou sacrifício: pode olhar o topo do seu deck e mantê-lo no topo ou enviá-lo ao fundo.',
     flavorText:
       'Leva notícias sem compreender fronteiras. Por isso, às vezes, é a única que consegue atravessá-las.',
-    roleSummary: 'Apoio barato que filtra o topo do deck ao sair por destruição/sacrifício.',
+    roleSummary: 'Saída de campo: filtra o topo do deck',
     visualProfile: 'courier-owl-down',
     materialProfile: 'feather',
     particleProfile: 'down',
@@ -507,10 +507,10 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Ao entrar em campo, se você controlar outro monstro aliado em coluna adjacente, revele a carta do topo do seu deck. Se for Monstro, você pode adicioná-la à mão; caso contrário, devolva-a ao topo.',
+      'Ao entrar em campo adjacente a uma aliada: revele o topo do seu deck. Se for uma Invocação, pode adicioná-la à mão; senão, devolva-a ao topo.',
     flavorText:
       'Segue rastros que desapareceram há dias. O segredo é que nunca procura apenas com o nariz.',
-    roleSummary: 'Compra condicional de Monstro no topo quando entra adjacente a aliado.',
+    roleSummary: 'Adjacente: compra condicional de Invocação no topo',
     visualProfile: 'tracker-hound-dust',
     materialProfile: 'fur',
     particleProfile: 'trail-dust',
@@ -533,10 +533,10 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Quando esta carta for destruída em combate, reduza em 1 a perda total de PV que seu controlador sofreria naquele combate, até o mínimo de 0. Em seguida, um monstro Companhia do Elo aliado em coluna adjacente recebe +1 ATK exclusivamente em seu próximo combate neste turno, se houver.',
+      'Ao ser destruída em combate: reduza em 1 a perda total de PV desse combate (mín. 0).\nEm seguida, 1 Invocação Companhia aliada adjacente recebe +1 ATK no próximo combate deste turno.',
     flavorText:
       'A primeira investida encontra a couraça. A segunda encontra os companheiros já fora do caminho.',
-    roleSummary: 'Amortece 1 de perda de PV em combate e fortalece parceiro adjacente.',
+    roleSummary: '-1 dano de PV ao cair em combate e fortalece parceira',
     visualProfile: 'armored-boar-leather',
     materialProfile: 'leather',
     particleProfile: 'dust',
@@ -559,10 +559,10 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Uma vez por turno, quando outro monstro Companhia do Elo aliado entrar em campo em coluna adjacente, você pode Trocar de Posição entre esta carta e esse monstro. A troca não consome ação bônus e preserva equipamentos e modificadores.',
+      '1× por turno, quando outra Invocação Companhia aliada entrar em coluna adjacente: pode Reposicionar esta carta com ela.',
     flavorText:
       'Carrega suprimentos, feridos e promessas. Nunca pergunta qual deles pesa mais.',
-    roleSummary: 'Troca de posição gratuita (1×/turno) quando parceiro entra ao lado.',
+    roleSummary: '1×/turno: Reposiciona com parceira que entrar ao lado',
     visualProfile: 'cargo-griffin-harness',
     materialProfile: 'feather',
     particleProfile: 'down',
@@ -585,10 +585,10 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Ao entrar em campo, se você controlar um Equipamento aliado, pode devolvê-lo à mão do seu dono. Se fizer isso, esta carta recebe +1 ATK exclusivamente em seu próximo combate neste turno.',
+      'Ao entrar em campo: pode Retornar 1 Equipamento aliado à mão do dono. Se fizer, recebe +1 ATK no próximo combate deste turno.',
     flavorText:
       'Dorme junto às fivelas aquecidas. Acorda quando alguém precisa consertar o que mantém a viagem de pé.',
-    roleSummary: 'Recicla um Equipamento aliado à mão para ganhar +1 ATK no próximo combate.',
+    roleSummary: 'Retorna Equipamento aliado para ganhar +1 ATK de combate',
     visualProfile: 'brazier-salamander-scale',
     materialProfile: 'scale',
     particleProfile: 'embers',
@@ -611,10 +611,10 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Quando esta carta sair do campo por destruição ou sacrifício, escolha um monstro Companhia do Elo aliado em coluna adjacente. Ele pode mover-se para a coluna que esta carta ocupava, se ela estiver vazia. Esse Mover por efeito não consome ação bônus.',
+      'Ao sair do campo por destruição ou sacrifício: 1 Invocação Companhia aliada adjacente pode Mover-se para esta coluna, se vazia.',
     flavorText:
       'Pequena demais para carregar um viajante, esperta o bastante para nunca deixar um companheiro para trás.',
-    roleSummary: 'Reorganiza a formação deslizando um parceiro para sua coluna ao sair.',
+    roleSummary: 'Saída de campo: desliza parceira adjacente para a coluna',
     visualProfile: 'saddle-fox-trail',
     materialProfile: 'fur',
     particleProfile: 'trail-dust',
@@ -637,10 +637,10 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Ao entrar em campo, se você controlar outro monstro Companhia do Elo em coluna adjacente, restaure 1 PV e esta carta recebe +1 ATK exclusivamente em seu próximo combate neste turno. Cada parte do efeito só resolve se sua condição for válida.',
+      'Ao entrar em campo adjacente a outra Invocação Companhia: restaure 1 PV (máx. 20) e esta carta recebe +1 ATK no próximo combate deste turno.',
     flavorText:
       'Carrega mais do que a carroça poderia. Recusa-se a partir enquanto alguém ainda estiver cansado.',
-    roleSummary: 'Corpo pesado de 6 ATK que cura 1 PV e ganha +1 ATK se acompanhado.',
+    roleSummary: '6 ATK; cura 1 PV e +1 ATK de combate se acompanhada',
     visualProfile: 'pack-bear-fur',
     materialProfile: 'fur',
     particleProfile: 'trail-dust',
@@ -662,9 +662,9 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     countsAsPermanent: true,
     hasPermanentSeal: false,
     effectText:
-      'Ocupa a zona de magia. Uma vez por turno, no início da sua Fase de Ação, se você controlar dois ou mais monstros Companhia do Elo, escolha um deles. Ele recebe +1 ATK exclusivamente em seu próximo combate neste turno.',
+      '1× por turno, início da sua Fase de Ação: se controlar 2+ Invocações Companhia, 1 delas recebe +1 ATK no próximo combate deste turno.',
     flavorText: 'Há sempre um lugar junto ao fogo para quem retorna da estrada.',
-    roleSummary: 'Concede +1 ATK no próximo combate a um parceiro (2+ em campo, 1×/turno).',
+    roleSummary: 'Permanente: +1 ATK de combate com 2+ Companhia (1×/turno)',
     visualProfile: 'courtyard-hearth-leather',
     materialProfile: 'leather',
     particleProfile: 'trail-dust',
@@ -686,9 +686,9 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Se um monstro Companhia do Elo aliado tiver saído do campo por destruição ou sacrifício neste turno e a coluna que ocupava estiver vazia, você pode invocar especialmente da mão um monstro Companhia do Elo com ATK base 3 ou menos nessa coluna. Essa invocação não consome Invocação Normal. Só pode ser ativada uma vez por turno.',
+      'Se uma Invocação Companhia aliada saiu do campo por destruição ou sacrifício neste turno e a coluna dela estiver vazia, Convoque da mão 1 Invocação Companhia (ATK base ≤ 3) ali. (1× por turno.)',
     flavorText: 'O chamado não ordena que voltem. Apenas lembra que o caminho continua aberto.',
-    roleSummary: 'Repõe da mão um Companhia de ATK ≤ 3 na coluna recém-esvaziada (1×/turno).',
+    roleSummary: 'Convoca Companhia ATK ≤ 3 na coluna recém-esvaziada (1×/turno)',
     visualProfile: 'rally-whistle-trail',
     materialProfile: 'wood',
     particleProfile: 'trail-dust',
@@ -710,12 +710,12 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     triggerText:
-      'Quando o oponente declarar ataque contra um monstro Companhia do Elo aliado.',
+      'Quando o oponente atacar uma Invocação Companhia aliada.',
     effectText:
-      'Se houver outro monstro Companhia do Elo aliado em coluna adjacente, Troque de Posição entre o alvo do ataque e esse aliado. O ataque continua contra o monstro que passar a ocupar a coluna atacada. Equipamentos e modificadores são preservados. Limite: uma cópia deste nome por ataque.',
+      'Se houver outra Invocação Companhia adjacente, Reposicione ambas; o ataque continua contra a nova ocupante. (Máx. 1 por ataque.)',
     flavorText:
       'O companheiro não pergunta quem está em perigo. Apenas se coloca entre ele e o golpe.',
-    roleSummary: 'Resposta que troca dois Companhia adjacentes diante de um ataque.',
+    roleSummary: 'Resposta: Reposiciona duas Companhia adjacentes',
     visualProfile: 'response-loyal-swap',
     materialProfile: 'leather',
     particleProfile: 'trail-dust',
@@ -738,12 +738,12 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     triggerText:
-      'Quando um efeito controlado pelo oponente for destruir um monstro Companhia do Elo aliado.',
+      'Quando um efeito inimigo for destruir uma Invocação Companhia aliada.',
     effectText:
-      'Em vez de ser destruído, devolva o monstro alvo à mão de seu dono. Equipamentos anexados a ele vão ao descarte normalmente. Outros alvos e efeitos independentes da carta original continuam a resolver. Limite: uma cópia deste nome por evento.',
+      'Em vez disso, Retorne o alvo à mão do dono. Outros alvos e efeitos seguem normalmente. (Máx. 1 por evento.)',
     flavorText:
       'Às vezes, proteger alguém é aceitar que ele precise partir antes de poder voltar.',
-    roleSummary: 'Resposta que salva um Companhia de destruição por efeito devolvendo-o à mão.',
+    roleSummary: 'Resposta: salva Companhia de destruição retornando-a',
     visualProfile: 'response-recall-hand',
     materialProfile: 'leather',
     particleProfile: 'mist',
@@ -772,9 +772,9 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     hasPermanentSeal: false,
     transformTargetCardId: 98,
     effectText:
-      'Depois que esta carta permanecer em campo durante um turno completo do adversário, no início da próxima Fase de Ação de seu controlador, se ele controlar uma Árvore Permanente com pelo menos um marcador de crescimento, pode transformá-la em Fada do Orvalho Desabrochado da mão ou do deck. Se a forma vier do deck, revele-a e embaralhe o deck.',
+      'Início da sua Fase de Ação (após 1 turno completo do oponente): se controlar uma Árvore Permanente com 1+ marcador de Crescimento, pode Transformar em Fada do Orvalho Desabrochado (mão ou deck).',
     flavorText: 'Ainda não abriu as pétalas. Mesmo assim, já sabe de onde vem a chuva.',
-    roleSummary: 'Fada em botão; floresce em #98 com uma Árvore de 1+ marcador.',
+    roleSummary: 'Transforma-se em #98 com Árvore de 1+ Crescimento',
     visualProfile: 'dew-bud-bloom',
     materialProfile: 'bloom',
     particleProfile: 'pollen',
@@ -798,10 +798,10 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     hasPermanentSeal: false,
     transformTargetCardId: 99,
     effectText:
-      'Quando uma Árvore Permanente aliada alcançar dois marcadores de crescimento, se esta carta estiver em campo, você pode transformá-la em Dama da Lua em Flor da mão ou do deck. Se a forma vier do deck, revele-a e embaralhe o deck.',
+      'Quando uma Árvore Permanente aliada atingir 2 marcadores de Crescimento: pode Transformar em Dama da Lua em Flor (mão ou deck).',
     flavorText:
       'Ela acompanha o crescimento das raízes. Quando a árvore alcança a lua, suas pétalas finalmente se abrem.',
-    roleSummary: 'Floresce em #99 quando uma Árvore aliada alcança 2 marcadores.',
+    roleSummary: 'Transforma-se em #99 quando Árvore atinge 2 Crescimento',
     visualProfile: 'moon-bud-fairy',
     materialProfile: 'bloom',
     particleProfile: 'pollen',
@@ -824,10 +824,10 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Uma vez por turno, quando uma Árvore Permanente aliada receber um marcador de crescimento, esta carta recebe +1 ATK exclusivamente em seu próximo combate neste turno.',
+      '1× por turno, quando uma Árvore Permanente aliada ganhar 1 marcador de Crescimento: +1 ATK no próximo combate deste turno.',
     flavorText:
       'Recolhe o pólen que cai das árvores antigas e o espalha onde a vida ainda hesita.',
-    roleSummary: 'Converte crescimento de Árvore em +1 ATK no próximo combate (1×/turno).',
+    roleSummary: '+1 ATK de combate ao crescer uma Árvore (1×/turno)',
     visualProfile: 'pollen-warden-petals',
     materialProfile: 'bloom',
     particleProfile: 'pollen',
@@ -850,10 +850,10 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Ao entrar em campo, olhe as quatro cartas do topo do seu deck. Você pode revelar uma Magia Permanente do Círculo da Seiva entre elas e adicioná-la à mão. Coloque as demais no fundo do deck em ordem aleatória. Se não encontrar uma, devolva todas ao fundo.',
+      'Ao entrar em campo: Vasculhe 4 para uma Magia Permanente do Círculo da Seiva.',
     flavorText:
       'Não planta onde a terra é fácil. Planta onde alguém já desistiu de procurar vida.',
-    roleSummary: 'Escava 4 cartas do topo buscando uma Árvore Permanente da Seiva.',
+    roleSummary: 'Vasculha 4 buscando uma Permanente da Seiva',
     visualProfile: 'root-sower-wood',
     materialProfile: 'wood',
     particleProfile: 'leaves',
@@ -876,10 +876,10 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Enquanto houver uma Árvore Permanente aliada na mesma coluna ou em coluna adjacente, esta carta não pode ser alvo de efeitos Mover controlados pelo oponente. Trocar de Posição continua permitido.',
+      'Enquanto houver Árvore Permanente aliada aqui ou adjacente, não pode ser alvo de Mover inimigo. Reposicionar continua permitido.',
     flavorText:
       'Parece apenas uma pedra coberta de musgo, até que alguém tenta arrancar a raiz que ela protege.',
-    roleSummary: 'Âncora botânica imune a Mover inimigo perto de uma Árvore aliada.',
+    roleSummary: 'Imune a alvo de Mover inimigo perto de Árvore',
     visualProfile: 'living-moss-stone',
     materialProfile: 'moss',
     particleProfile: 'spores',
@@ -902,10 +902,10 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Enquanto você controlar uma Árvore Permanente com dois ou mais marcadores de crescimento em coluna adjacente, esta carta recebe +1 ATK. Se controlar uma Árvore Permanente com três marcadores de crescimento em coluna adjacente, recebe +2 ATK no total em vez de +1. O bônus é contínuo e não acumula com outra cópia deste efeito.',
+      'Contínuo: +1 ATK com Árvore Permanente adjacente de 2 marcadores de Crescimento, ou +2 ATK se tiver 3 marcadores (não acumula com outra cópia).',
     flavorText:
       'Sua casca ainda é jovem. As raízes, porém, lembram florestas que já não existem.',
-    roleSummary: 'Unidade pesada (5→6/7 ATK) escalando com Árvores maduras adjacentes.',
+    roleSummary: 'Escala 5→6/7 ATK ao lado de Árvores maduras',
     visualProfile: 'young-ent-bark',
     materialProfile: 'wood',
     particleProfile: 'leaves',
@@ -928,10 +928,10 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Ao entrar em campo, se esta carta tiver sido colocada por transformação, restaure 1 PV para cada Árvore Permanente aliada com dois ou mais marcadores de crescimento, até o máximo de 2 PV e sem ultrapassar 20. Se for invocada normalmente, restaure apenas 1 PV se você controlar uma Árvore Permanente.',
+      'Ao entrar por Transformar: restaure 1 PV por Árvore Permanente aliada com 2+ marcadores de Crescimento (máx. 2 PV; limite 20).\nInvocação Normal: restaure 1 PV se controlar uma Árvore.',
     flavorText:
       'O botão que guardava uma gota tornou-se a flor que devolve a chuva à terra.',
-    roleSummary: 'Forma florescida de cura (até +2 PV transformada, +1 PV normal).',
+    roleSummary: 'Cura até +2 PV transformada (+1 PV normal)',
     visualProfile: 'bloomed-dew-fairy',
     materialProfile: 'bloom',
     particleProfile: 'pollen',
@@ -954,10 +954,10 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Ao entrar em campo, se esta carta tiver sido colocada por transformação, escolha um monstro adversário. Ele recebe -1 ATK exclusivamente em seu próximo combate neste turno. Se for invocada normalmente, o efeito só pode escolher um monstro adversário na mesma coluna.',
+      'Ao entrar por Transformar: 1 Invocação inimiga recebe -1 ATK no próximo combate deste turno.\nInvocação Normal: apenas na mesma coluna.',
     flavorText:
       'Quando a flor se abre sob a lua, até as criaturas mais ferozes lembram que também podem dormir.',
-    roleSummary: 'Forma florescida de controle (-1 ATK global transformada, mesma coluna normal).',
+    roleSummary: '-1 ATK de combate global se transformada (mesma col. normal)',
     visualProfile: 'moon-lady-petals',
     materialProfile: 'bloom',
     particleProfile: 'pollen',
@@ -980,11 +980,11 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Ao entrar em campo, coloque um marcador de crescimento em cada Árvore Permanente aliada que ainda não tenha alcançado seu limite. Em seguida, escolha uma coluna; até o fim do turno, monstros aliados do Círculo da Seiva nessa coluna recebem +1 ATK exclusivamente em seus combates.',
-    downsideText: 'Quando esta carta entra em campo, o oponente ganha 2 PV, até o máximo de 20.',
+      'Ao entrar em campo: adicione 1 marcador de Crescimento em cada Árvore Permanente aliada abaixo do limite.\nEscolha 1 coluna: Invocações da Seiva aliadas ali recebem +1 ATK em combate até o fim do turno.',
+    downsideText: 'Ao entrar em campo: o oponente ganha 2 PV (máx. 20).',
     flavorText:
       'Não é a árvore mais antiga. É a lembrança viva de que a floresta ainda pode começar outra vez.',
-    roleSummary: 'Herói da Seiva; acelera todas as Árvores aliadas e fortalece uma coluna.',
+    roleSummary: 'Herói · Acelera todas as Árvores e reforça 1 coluna',
     visualProfile: 'hero-forest-heart',
     materialProfile: 'wood',
     particleProfile: 'pollen',
@@ -1007,10 +1007,10 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Quando esta carta sair do campo por destruição ou sacrifício, coloque um marcador de crescimento em uma Árvore Permanente aliada que ainda não tenha alcançado seu limite, se houver.',
+      'Ao sair do campo por destruição ou sacrifício: adicione 1 marcador de Crescimento em 1 Árvore Permanente aliada abaixo do limite.',
     flavorText:
       'Carrega sementes que talvez nunca veja florescer. Ainda assim, não deixa nenhuma para trás.',
-    roleSummary: 'Converte a própria saída em +1 marcador de crescimento numa Árvore.',
+    roleSummary: 'Saída de campo: +1 Crescimento em uma Árvore aliada',
     visualProfile: 'seed-keeper-wood',
     materialProfile: 'wood',
     particleProfile: 'leaves',
@@ -1033,9 +1033,9 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     hasPermanentSeal: false,
     growthCounterMax: 3,
     effectText:
-      'Ocupa a zona de magia. Começa com zero marcadores de crescimento. No início de cada Fase de Ação do seu controlador, coloque um marcador de crescimento nesta carta, até o máximo de três. Com um marcador, monstros aliados na mesma coluna recebem +1 ATK exclusivamente em seus combates. Com dois marcadores, monstros aliados na mesma coluna e nas colunas adjacentes recebem +1 ATK exclusivamente em seus combates. Com três marcadores, além desse bônus, restaure 1 PV no início da Fase de Ação do seu controlador, até o máximo de 20. O bônus de ATK não se acumula com outra cópia desta carta.',
+      'Crescimento (máx. 3). Início da sua Fase de Ação: +1 marcador.\n• 1 marcador: aliadas aqui têm +1 ATK em combate.\n• 2+ marcadores: estende às colunas adjacentes.\n• 3 marcadores: restaure 1 PV no início da sua Fase de Ação (máx. 20).\nATK não acumula com outra cópia.',
     flavorText: 'A primeira raiz não procura o céu. Procura um lugar onde possa permanecer.',
-    roleSummary: 'Árvore Permanente (0–3); expande +1 ATK territorial e cura 1 PV no estágio 3.',
+    roleSummary: 'Árvore (Crescimento máx. 3): +1 ATK em combate e cura 1 PV',
     visualProfile: 'mother-sapling-rings',
     materialProfile: 'wood',
     particleProfile: 'pollen',
@@ -1058,10 +1058,10 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     hasPermanentSeal: false,
     growthCounterMax: 3,
     effectText:
-      'Ao ativar esta carta, escolha uma coluna. Ocupa a zona de magia dessa coluna e começa com zero marcadores de crescimento. No início da Fase de Ação de seu controlador, se ele controlar um monstro aliado do Círculo da Seiva na coluna escolhida ou em uma coluna adjacente, coloque um marcador de crescimento nesta carta, até o máximo de três. Com dois marcadores, monstros aliados do Círculo da Seiva na coluna escolhida ou em coluna adjacente não podem ser movidos por efeitos do oponente. Com três marcadores, além dessa proteção, o primeiro monstro aliado do Círculo da Seiva que declarar ataque a cada turno recebe +1 ATK exclusivamente naquele combate. Trocar de Posição continua permitido.',
+      'Crescimento (máx. 3). Início da sua Fase de Ação: se controlar Invocação da Seiva aqui ou adjacente, +1 marcador.\n• 2+ marcadores: Invocações da Seiva aqui ou adjacentes não podem ser movidas por efeitos inimigos.\n• 3 marcadores: sua 1.ª Invocação da Seiva a atacar no turno recebe +1 ATK nesse combate.',
     flavorText:
       'As raízes não fecham o caminho. Apenas ensinam a floresta a decidir quem pode atravessá-lo.',
-    roleSummary: 'Árvore Permanente (0–3); blinda área contra Mover e reforça o 1º ataque.',
+    roleSummary: 'Árvore (Crescimento máx. 3): proteção a Mover e +1 ATK',
     visualProfile: 'crossed-roots-grove',
     materialProfile: 'wood',
     particleProfile: 'leaves',
@@ -1083,12 +1083,12 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     triggerText:
-      'Quando o oponente declarar um ataque contra um monstro aliado do Círculo da Seiva em uma coluna que contenha uma Árvore Permanente aliada ou adjacente a uma.',
+      'Quando o oponente atacar uma Invocação aliada da Seiva na coluna de uma Árvore Permanente aliada ou adjacente a ela.',
     effectText:
-      'O monstro defensor recebe +2 ATK exclusivamente naquele combate. O bônus não se torna modificador persistente. Limite: uma cópia deste nome por ataque.',
+      'A defensora recebe +2 ATK apenas neste combate. (Máx. 1 por ataque.)',
     flavorText:
       'As pétalas parecem frágeis até se fecharem ao redor de quem precisa sobreviver.',
-    roleSummary: 'Resposta defensiva de +2 ATK perto de uma Árvore Permanente.',
+    roleSummary: 'Resposta: +2 ATK defensivo perto de Árvore',
     visualProfile: 'response-petal-guard',
     materialProfile: 'bloom',
     particleProfile: 'pollen',
@@ -1111,11 +1111,11 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     triggerText:
-      'Quando um efeito controlado pelo oponente for realizar Mover sobre um monstro aliado do Círculo da Seiva, desde que você controle uma Árvore Permanente com dois ou mais marcadores de crescimento na mesma coluna ou em coluna adjacente.',
+      'Quando um efeito inimigo for usar Mover em uma Invocação aliada da Seiva perto de Árvore com 2+ marcadores de Crescimento (mesma col. ou adjacente).',
     effectText:
-      'Cancele somente o Mover aplicado ao monstro escolhido. Outros alvos e efeitos independentes da carta original continuam a resolver. Limite: uma cópia deste nome por evento.',
+      'Cancele somente o Mover sobre o alvo escolhido. Outros alvos e efeitos seguem normalmente. (Máx. 1 por evento.)',
     flavorText: 'O vento pode dobrar os galhos. Não decide onde as raízes terminam.',
-    roleSummary: 'Resposta que cancela Mover inimigo perto de Árvore com 2+ marcadores.',
+    roleSummary: 'Resposta: cancela Mover inimigo perto de Árvore 2+',
     visualProfile: 'response-root-anchor',
     materialProfile: 'wood',
     particleProfile: 'leaves',
@@ -1143,9 +1143,9 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Ao entrar em campo, olhe as duas cartas do topo do seu deck. Coloque uma no topo e outra no fundo.',
+      'Ao entrar em campo: olhe as 2 cartas do topo do seu deck; mantenha 1 no topo e coloque a outra no fundo.',
     flavorText: 'Rouba objetos brilhantes, mas guarda histórias que ninguém mais lembra.',
-    roleSummary: 'Organiza as 2 cartas do topo (uma fica no topo, outra vai ao fundo).',
+    roleSummary: 'Organiza as 2 cartas do topo (1 topo, 1 fundo)',
     visualProfile: 'silver-crow-feather',
     materialProfile: 'feather',
     particleProfile: 'down',
@@ -1168,9 +1168,9 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Quando esta carta for destruída em combate, reduza em 1 a perda total de PV que seu controlador sofreria naquele combate, até o mínimo de 0.',
+      'Ao ser destruída em combate: reduza em 1 a perda total de PV desse combate (mín. 0).',
     flavorText: 'Não conhece mapas. Conhece cada lugar onde a pedra pode ceder sem desabar.',
-    roleSummary: 'Guardião independente que reduz em 1 a perda de PV ao cair em combate.',
+    roleSummary: 'Reduz em 1 o dano de PV ao cair em combate',
     visualProfile: 'crypt-armadillo-stone',
     materialProfile: 'stone',
     particleProfile: 'dust',
@@ -1193,9 +1193,9 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Uma vez por turno, durante sua Fase de Ação, você pode Trocar de Posição entre esta carta e um monstro aliado em coluna adjacente. A troca preserva equipamentos e modificadores.',
+      '1× por turno (sua Fase de Ação): pode Reposicionar esta carta com uma Invocação aliada adjacente.',
     flavorText: 'Seu reflexo sempre mostra uma trilha diferente da que os olhos encontram.',
-    roleSummary: 'Habilidade ativa (1×/turno): troca de posição com aliado adjacente.',
+    roleSummary: '1×/turno: Reposiciona com aliada adjacente',
     visualProfile: 'mirror-stag-mist',
     materialProfile: 'fur',
     particleProfile: 'mist',
@@ -1218,9 +1218,9 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Se, no momento em que declarar um ataque, não houver nenhum monstro adversário na coluna adjacente à coluna desta carta, ela recebe +1 ATK exclusivamente naquele combate.',
+      'Ao atacar sem Invocações inimigas em colunas adjacentes à sua: +1 ATK neste combate.',
     flavorText: 'A água parece imóvel até que a margem percebe que perdeu uma sombra.',
-    roleSummary: 'Atacante oportunista (5→6 ATK) quando flancos inimigos estão vazios.',
+    roleSummary: '5→6 ATK ao atacar com flancos inimigos vazios',
     visualProfile: 'marsh-wyrm-scale',
     materialProfile: 'scale',
     particleProfile: 'mist',
@@ -1242,9 +1242,9 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     countsAsPermanent: true,
     hasPermanentSeal: false,
     effectText:
-      'Ocupa a zona de magia. Monstros aliados com ATK base 3 ou menos na mesma coluna recebem +1 ATK exclusivamente quando defendem. O bônus não se acumula com outra cópia desta carta.',
+      'Invocações aliadas (ATK base ≤ 3) nesta coluna recebem +1 ATK ao defender. Não acumula com outra cópia.',
     flavorText: 'Abaixo dele passam predadores. Dentro dele, até os mais inquietos conseguem dormir.',
-    roleSummary: 'Abrigo defensivo (+1 ATK) para qualquer aliado de ATK base ≤ 3 na coluna.',
+    roleSummary: 'Permanente: +1 ATK defensivo para aliadas ATK base ≤ 3',
     visualProfile: 'hanging-nest-wood',
     materialProfile: 'wood',
     particleProfile: 'down',
@@ -1266,10 +1266,10 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     countsAsPermanent: true,
     hasPermanentSeal: false,
     effectText:
-      'Ao ativar esta carta, escolha uma coluna. Uma vez por turno, quando um monstro aliado nessa coluna for transformado, você pode olhar a carta do topo do seu deck e mantê-la no topo ou colocá-la no fundo.',
+      '1× por turno, quando uma Invocação aliada nesta coluna for transformada: pode olhar o topo do seu deck e mantê-lo no topo ou enviá-lo ao fundo.',
     flavorText:
       'O poço devolve sons antigos. Às vezes, devolve também aquilo que ainda não aconteceu.',
-    roleSummary: 'Filtra o topo do deck (1×/turno) ao transformar um aliado nesta coluna.',
+    roleSummary: 'Permanente: filtra topo ao Transformar nesta coluna',
     visualProfile: 'echo-well-stone',
     materialProfile: 'stone',
     particleProfile: 'mist',
@@ -1291,10 +1291,10 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Escolha um monstro aliado. Remova dele um modificador negativo de ATK. Se nenhum modificador negativo puder ser removido, esta carta não pode ser ativada.',
+      'Remova 1 modificador negativo de ATK de uma Invocação aliada. Sem alvo válido, não pode ser ativada.',
     flavorText:
       'O que cai da pele não é sempre perda. Às vezes, é só a parte antiga ficando para trás.',
-    roleSummary: 'Purifica um modificador negativo de ATK de um monstro aliado.',
+    roleSummary: 'Remove 1 modificador negativo de ATK aliado',
     visualProfile: 'scale-dust-shimmer',
     materialProfile: 'scale',
     particleProfile: 'dust',
@@ -1321,9 +1321,9 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Ao entrar em campo, se houver um monstro aliado em coluna adjacente, você pode Trocar de Posição entre esta carta e esse monstro. A troca preserva equipamentos e modificadores.',
+      'Ao entrar em campo: pode Reposicionar esta carta com uma Invocação aliada adjacente.',
     flavorText: 'Aparece nas estradas quando a viagem já parece longa demais para terminar.',
-    roleSummary: 'Entrada tática com troca de posição opcional com aliado adjacente.',
+    roleSummary: 'Entrada: pode Reposicionar com aliada adjacente',
     visualProfile: 'mist-horse-fur',
     materialProfile: 'fur',
     particleProfile: 'mist',
@@ -1346,10 +1346,10 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Quando esta carta sair do campo por destruição ou sacrifício, você pode devolver uma Magia Instantânea do seu descarte à sua mão. Só pode recuperar uma carta com este nome uma vez por turno.',
+      'Ao sair do campo por destruição ou sacrifício: pode recuperar 1 Magia Instantânea do seu descarte para a mão. (1× por turno por nome.)',
     flavorText:
       'Carrega coisas que ninguém pediu e, por algum motivo, sempre são as coisas de que alguém precisa.',
-    roleSummary: 'Recupera uma Magia Instantânea do descarte ao sair (1×/turno).',
+    roleSummary: 'Saída de campo: recupera 1 Magia Instantânea do descarte',
     visualProfile: 'saddlebag-badger-fur',
     materialProfile: 'fur',
     particleProfile: 'trail-dust',
@@ -1372,9 +1372,9 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Enquanto você controlar outro monstro aliado em coluna adjacente, esta carta recebe +1 ATK exclusivamente durante combates em que atacar.',
+      'Enquanto houver outra Invocação aliada adjacente: +1 ATK ao atacar.',
     flavorText: 'Não conduz a matilha. Apenas se certifica de que ninguém fique para trás.',
-    roleSummary: 'Atacante de formação (4→5 ATK) ao lado de qualquer aliado.',
+    roleSummary: '4→5 ATK ao atacar adjacente a aliada',
     visualProfile: 'path-wolf-fur',
     materialProfile: 'fur',
     particleProfile: 'trail-dust',
@@ -1397,9 +1397,9 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Ao entrar em campo, olhe as três cartas do topo do seu deck. Você pode revelar uma Magia entre elas e adicioná-la à mão. Coloque as demais no fundo do deck em ordem aleatória.',
+      'Ao entrar em campo: Vasculhe 3 para uma Magia.',
     flavorText: 'Não sabe ler as cartas que transporta. Sabe reconhecer quem espera por elas.',
-    roleSummary: 'Escava 3 cartas do topo buscando uma Magia.',
+    roleSummary: 'Vasculha 3 buscando uma Magia',
     visualProfile: 'post-falcon-feather',
     materialProfile: 'feather',
     particleProfile: 'down',
@@ -1421,10 +1421,10 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     countsAsPermanent: true,
     hasPermanentSeal: false,
     effectText:
-      'Equipamento comum. Anexe a um monstro aliado sem modificador de ATK persistente ativo; ele recebe +1 ATK como modificador persistente. Não ocupa a zona de magia. É destruído se o portador sofrer Mover, conforme a regra geral dos Equipamentos comuns.',
+      'Equipe em uma Invocação aliada sem modificador persistente de ATK: ela recebe +1 ATK.',
     flavorText:
       'Couro, linha e paciência. O melhor ajuste é aquele que o companheiro quase não percebe.',
-    roleSummary: 'Equipamento comum independente (+1 ATK persistente; cai ao sofrer Mover).',
+    roleSummary: 'Equipamento: +1 ATK persistente',
     visualProfile: 'lunar-saddle-leather',
     materialProfile: 'leather',
     particleProfile: 'trail-dust',
@@ -1446,10 +1446,10 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Escolha um monstro aliado. Até o fim do turno, se ele sair do campo por destruição ou sacrifício, seu controlador restaura 1 PV. O efeito só pode ser aplicado a uma carta por ativação.',
+      'Escolha 1 Invocação aliada: até o fim do turno, se ela sair do campo por destruição ou sacrifício, restaure 1 PV (máx. 20).',
     flavorText:
       'O som não chama quem partiu. Lembra aos que ficaram que ainda há um caminho de volta.',
-    roleSummary: 'Marca um aliado para restaurar +1 PV caso saia do campo neste turno.',
+    roleSummary: 'Marca aliada para restaurar 1 PV ao sair no turno',
     visualProfile: 'return-bell-bronze',
     materialProfile: 'metal',
     particleProfile: 'trail-dust',
@@ -1471,10 +1471,10 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     countsAsPermanent: true,
     hasPermanentSeal: false,
     effectText:
-      'Ocupa a zona de magia. Uma vez por turno, no início da Fase de Ação do seu controlador, se houver um monstro aliado em coluna adjacente e a zona de monstro desta coluna estiver vazia, você pode invocar especialmente da mão um monstro com ATK base 3 ou menos nesta coluna. Essa invocação não consome Invocação Normal.',
+      '1× por turno, início da sua Fase de Ação: se houver aliada adjacente e esta coluna estiver livre, pode Convocar da mão 1 Invocação (ATK base ≤ 3) aqui.',
     flavorText:
       'Foi construído para animais que nunca aceitaram paredes. Por isso, deixaram a saída sempre aberta.',
-    roleSummary: 'Permanente que invoca especialmente da mão ATK ≤ 3 (1×/turno) ao lado de aliado.',
+    roleSummary: 'Permanente: Convoca da mão ATK ≤ 3 (1×/turno)',
     visualProfile: 'stone-stable-arch',
     materialProfile: 'stone',
     particleProfile: 'trail-dust',
@@ -1501,9 +1501,9 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Enquanto houver uma Magia Permanente aliada na mesma coluna ou em coluna adjacente, esta carta recebe +1 ATK exclusivamente durante combates em que defender.',
+      'Enquanto houver Magia Permanente aliada aqui ou adjacente: +1 ATK ao defender.',
     flavorText: 'Quando permanece imóvel, a floresta cresce sobre seus chifres.',
-    roleSummary: 'Defensor de 4→5 ATK perto de qualquer Magia Permanente aliada.',
+    roleSummary: '4→5 ATK ao defender perto de Permanente aliada',
     visualProfile: 'moss-fawn-antlers',
     materialProfile: 'moss',
     particleProfile: 'leaves',
@@ -1526,9 +1526,9 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Ao entrar em campo, se você controlar uma Magia Permanente com marcadores de crescimento, coloque um marcador adicional nela, até o limite indicado por sua própria regra. Esta carta não pode aumentar marcadores de cartas que não possuam a regra de crescimento.',
+      'Ao entrar em campo: adicione 1 marcador de Crescimento em 1 Magia Permanente aliada que possua essa regra, até o limite dela.',
     flavorText: 'Sua luz não mostra o caminho. Mostra onde a terra ainda está respirando.',
-    roleSummary: 'Adiciona +1 marcador de crescimento a uma Árvore/Permanente compatível.',
+    roleSummary: 'Entrada: +1 marcador de Crescimento em Permanente válida',
     visualProfile: 'root-firefly-pollen',
     materialProfile: 'wood',
     particleProfile: 'pollen',
@@ -1551,9 +1551,9 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Quando esta carta for destruída em combate, escolha um monstro aliado na mesma coluna ou em coluna adjacente. Ele recebe +1 ATK exclusivamente em seu próximo combate neste turno.',
+      'Ao ser destruída em combate: 1 Invocação aliada nesta coluna ou adjacente recebe +1 ATK no próximo combate deste turno.',
     flavorText: 'A flor fecha as pétalas quando o perigo chega. O espinho fica do lado de fora.',
-    roleSummary: 'Ao cair em combate, transfere +1 ATK próximo combate para aliado próximo.',
+    roleSummary: 'Ao cair em combate: +1 ATK de combate a aliada próxima',
     visualProfile: 'lily-warden-petals',
     materialProfile: 'bloom',
     particleProfile: 'pollen',
@@ -1576,10 +1576,10 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Ao entrar em campo, escolha um monstro aliado em coluna adjacente. Até o início da sua próxima Fase de Ação, o alvo não pode ser movido por efeitos controlados pelo oponente. Se não houver alvo adjacente, nenhum efeito adicional acontece.',
+      'Ao entrar em campo: escolha 1 Invocação aliada adjacente; até sua próxima Fase de Ação, ela não pode ser movida por efeitos inimigos.',
     flavorText:
       'Tecelã de fios quase invisíveis, prende folhas, gotas e promessas no mesmo desenho.',
-    roleSummary: 'Prende um aliado adjacente contra Mover inimigo até seu próximo turno.',
+    roleSummary: 'Blinda aliada adjacente contra Mover inimigo',
     visualProfile: 'dew-spider-silk',
     materialProfile: 'moss',
     particleProfile: 'mist',
@@ -1601,9 +1601,9 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     countsAsPermanent: true,
     hasPermanentSeal: false,
     effectText:
-      'Ao ativar esta carta, escolha uma coluna. Monstros aliados nessa coluna recebem +1 ATK exclusivamente durante combates em que defenderem, desde que você controle outro monstro aliado em coluna adjacente. O bônus deixa de valer imediatamente quando a condição não for atendida.',
+      'Invocações aliadas nesta coluna recebem +1 ATK ao defender enquanto houver outra aliada adjacente.',
     flavorText: 'A clareira parece vazia. Os esporos sabem exatamente quem está passando.',
-    roleSummary: 'Permanente defensiva (+1 ATK) na coluna quando há aliado adjacente.',
+    roleSummary: 'Permanente: +1 ATK defensivo com aliada adjacente',
     visualProfile: 'spore-glade-mist',
     materialProfile: 'moss',
     particleProfile: 'spores',
@@ -1625,9 +1625,9 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     countsAsPermanent: true,
     hasPermanentSeal: false,
     effectText:
-      'Ocupa a zona de magia. Uma vez por turno, no início da Fase de Ação de seu controlador, se ele controlar pelo menos dois monstros aliados, restaure 1 PV, até o máximo de 20.',
+      '1× por turno, início da sua Fase de Ação: se controlar 2+ Invocações aliadas, restaure 1 PV (máx. 20).',
     flavorText: 'A água que nasce sob a raiz não pergunta quem tem sede.',
-    roleSummary: 'Sustentação contínua: restaura 1 PV/turno se controlar 2+ monstros.',
+    roleSummary: 'Permanente: restaura 1 PV/turno com 2+ aliadas',
     visualProfile: 'sap-spring-roots',
     materialProfile: 'wood',
     particleProfile: 'pollen',
@@ -1649,9 +1649,9 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Escolha um monstro aliado sem modificador persistente de ATK ativo. Ele recebe +1 ATK como modificador persistente único. Se não houver alvo válido, esta carta não pode ser ativada.',
+      'Escolha 1 Invocação aliada sem modificador persistente de ATK: ela recebe +1 ATK persistente. Sem alvo válido, não pode ser ativada.',
     flavorText: 'Não cura todas as feridas. Apenas devolve força suficiente para continuar.',
-    roleSummary: 'Concede +1 ATK persistente único a um aliado sem modificador ativo.',
+    roleSummary: '+1 ATK persistente único em aliada sem modificador',
     visualProfile: 'vital-pollen-cloud',
     materialProfile: 'bloom',
     particleProfile: 'pollen',

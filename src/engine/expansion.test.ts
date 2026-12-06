@@ -277,11 +277,11 @@ test('Expansion economy: 8 packs, 700 pts for new archetypes, Seiva 4th-slot zer
   }
 });
 
-test('Art manifest: 69 painted (1..63 + 64, 71, 78, 80, 100, 102) on disk and 57 pending_illustration', () => {
+test('Art manifest: 75 painted (1..63 + 12 expansion cards) on disk and 51 pending_illustration', () => {
   assert.equal(CARD_ART_MANIFEST.length, 126);
-  assert.equal(PAINTED_CARD_IDS.length, 69);
-  assert.equal(PENDING_CARD_IDS.length, 57);
-  for (const id of [64, 71, 78, 80, 100, 102]) {
+  assert.equal(PAINTED_CARD_IDS.length, 75);
+  assert.equal(PENDING_CARD_IDS.length, 51);
+  for (const id of [64, 65, 68, 71, 78, 79, 80, 84, 92, 100, 102, 103]) {
     assert.ok(BUILTIN_CARD_ART[id], `Expected painted art for expansion card #${id}`);
     const disk = path.join(process.cwd(), BUILTIN_CARD_ART[id].slice(1));
     assert.ok(fs.existsSync(disk), `Missing painted expansion asset on disk: ${disk}`);

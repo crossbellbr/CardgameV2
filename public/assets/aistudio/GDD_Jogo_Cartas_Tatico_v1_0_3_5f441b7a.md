@@ -1,8 +1,10 @@
 # GDD 1.0.3 — Jogo de Cartas Tático por Colunas
 
-**Versão:** 1.0.3  
-**Data:** 05 de dezembro de 2026  
-**Status:** documento-base consolidado para desenvolvimento.  
+> **Nota de sincronização (2026-12-06):** As regras-base e as 63 cartas originais (`#01–#63`) abaixo seguem integralmente preservadas no código. No build atual (*Estrela Oca — Duelo de Colunas*), o catálogo foi expandido para **126 cartas / 6 arquétipos / 6 Heróis** (adicionando `#64–#126`, Transformações, Marcadores de Crescimento e Saída de Campo — *balanceamento experimental*, ver `Expansao_126_Cartas_Miriades_Companhia_Seiva_b485c10a.md`), com **Jornada Roguelike (5 estágios)**, **18 estratégias de IA** e `4` equipamentos oficiais (`#07`, `#08`, `#34`, `#117`, todos sem ativação manual). Referência consolidada: `docs/REFERENCIA_ATUAL.md`.
+
+**Versão:** 1.0.3 (base) · Build atual: 126/6  
+**Data:** 05 de dezembro de 2026 (sincronizado em 06/12/2026)  
+**Status:** documento-base consolidado para desenvolvimento (estendido pela Expansão 126).  
 **Escopo:** regras do duelo, arquétipos, construção de decks, cartas, resolução de efeitos e escopo funcional do jogo.
 
 ## Finalidade e prioridade

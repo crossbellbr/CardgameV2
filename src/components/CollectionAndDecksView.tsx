@@ -339,7 +339,7 @@ export const CollectionAndDecksView: React.FC<CollectionAndDecksViewProps> = ({
           className="px-2.5 py-1.5 bg-[#161A21] border border-white/15 text-[#ECE6D8] cursor-pointer"
         >
           <option value="all">Todos os Tipos</option>
-          <option value="monster">Monstros</option>
+          <option value="monster">Invocações</option>
           <option value="spell">Magias / Equip.</option>
           <option value="response">Cartas Resposta</option>
         </select>

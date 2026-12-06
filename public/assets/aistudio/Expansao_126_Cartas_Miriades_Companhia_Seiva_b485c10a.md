@@ -1,9 +1,11 @@
 # EXPANSÃO — MIRÍADES, COMPANHIA DO ELO E CÍRCULO DA SEIVA
 
+> **Nota de sincronização (2026-12-06):** Expansão **IMPLEMENTADA** no build atual (`src/data/expansionCards.ts`, motor, IA, 8 pacotes, 7 starters, Roguelike e Frentes 1 e 2; `62/62` testes passando). **Artes:** `6/63` pintadas integradas (`#64`, `#71`, `#78`, `#80`, `#100`, `#102`) e `57` pendentes (`pending_illustration`). Balanceamento continua **experimental**. Detalhes em `docs/EXPANSAO_126_INTEGRACAO.md`.
+
 **Projeto:** Estrela Oca — Duelo de Colunas  
 **Base normativa:** GDD 1.0.3 + Documento Complementar 1.0.0 + Direção Visual 1.1.0  
 **Escopo:** expansão de conteúdo e integração técnica no projeto existente  
-**Status:** proposta de conteúdo para implementação e playtest; não declarar balanceamento comprovado.
+**Status:** implementada no repositório — balanceamento experimental (pendente de playtest amplo).
 
 ---
 

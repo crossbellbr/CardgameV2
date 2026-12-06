@@ -1,8 +1,8 @@
 # Estrela Oca — Matriz de Auditoria Integral (19 Fluxos)
 
-Data: 2026-12-04  
-Hierarquia normativa: **GDD 1.0.3** > **Documento Complementar 1.0.0** > **Direção Visual v1.1.0** > **Referências de Qualidade Visual**.  
-Ponto de restauração criado antes de alterações: `/tmp/estrela_oca_restore_point.tar.gz`.
+**Auditoria original:** 2026-12-04 (base 63 cartas) · **Sincronizado em:** 2026-12-06 (build **126 cartas / 6 arquétipos**, Save `v3`, Roguelike 5 estágios, 18 estratégias de IA, Frentes 1 e 2).  
+**Status:** Todas as falhas críticas e visuais levantadas na auditoria original abaixo foram **corrigidas** (`62/62` testes automatizados passando via `npm test`, `tsc --noEmit` e `vite build` limpos). A tabela é mantida como registro histórico; para o estado consolidado atual, ver `docs/REFERENCIA_ATUAL.md`.  
+Hierarquia normativa: **GDD 1.0.3** (+ **Expansão 126**, *experimental*) > **Documento Complementar 1.0.0** > **Direção Visual v1.1.0** (+ Frentes 1 e 2) > **Referências de Qualidade Visual**.
 
 ---
 
@@ -41,12 +41,13 @@ Ponto de restauração criado antes de alterações: `/tmp/estrela_oca_restore_p
 
 ---
 
-## 3. Falhas Técnicas, Visuais e de Apresentação Identificadas
+## 3. Falhas Técnicas, Visuais e de Apresentação — Status de Resolução (2026-12-06)
 
-- **`DuelArena.tsx` (`runAction`):** Mutava variáveis externas (`ok`, `errMsg`) dentro do updater funcional `setGame(prev => ...)`, violando pureza de React StrictMode e arriscando feedback inconsistente.
-- **Texto das cartas (`GameCard.tsx`):** Exibia `card.roleSummary` em `hand` e `grid` em vez do texto oficial (`triggerText`, `effectText`, `downsideText`).
-- **Proporção das cartas:** Divergente entre telas (`5/7.1` na coleção, `5/7` no reveal de pacotes, `5/6.51` na mão, esticada horizontalmente nas zonas do tabuleiro, `5/7.25` no Ateliê, `5/6.88` no FX Lab, `5/7.5` no modal de inspeção). Todas devem convergir para **`5 : 7.1` (`aspect-[5/7.1]`)**.
-- **Menu do jogador (`TitleScreen.tsx`):** Exibia links internos de desenvolvedor (`Ateliê de Arte` e `FX Lab`) na navegação pública. Devem ser restritos a query params (`?art=1` e `?lab=1`).
-- **Tutorial (`SecondaryViews.tsx`):** Dizia "8 cartas na mão inicial" em vez de **7 cartas na mão inicial + 1 compra obrigatória no início do primeiro turno pessoal**.
-- **VFX de combate (`VfxOverlay.tsx` + `DuelArena.tsx`):** Ataque usava linha reta + bolinha; impacto usava estrela genérica; destruição usava confete/polígono uniforme; faltava avanço físico (`lunge`) e recuo (`recoil`) aplicados às cartas reais no tabuleiro.
-- **Dependências não importadas em `package.json`:** `motion`, `express`, `dotenv`, `@google/genai`, `@types/express` não possuem imports ativos em `src/`. Script `"test"` ausente em `package.json`.
+- **`[CORRIGIDO]` `DuelArena.tsx` (`runAction`):** validação e despacho purificados sem mutação impura dentro do updater funcional.
+- **`[CORRIGIDO]` Texto das cartas (`GameCard.tsx`):** exibe o texto oficial (`triggerText`, `effectText`, `downsideText`) e `flavorText`.
+- **`[CORRIGIDO]` Proporção das cartas:** unificada em **`5 : 7.1` (`aspect-[5/7.1]`)** em todas as telas, incluindo equipamentos em escadinha e cartas em voo.
+- **`[CORRIGIDO]` Menu do jogador (`TitleScreen.tsx`):** ferramentas internas restritas a query params (`?art=1`, `?lab=1`).
+- **`[CORRIGIDO]` Tutorial (`SecondaryViews.tsx`):** atualizado para **7 cartas na mão inicial + 1 compra obrigatória no início do primeiro turno pessoal**.
+- **`[CORRIGIDO]` VFX e animações de duelo (Frentes 1 e 2):** avanço físico (`lunge`), recuo direcional, onda óptica de refração no impacto (SVG, 0 partículas), destruição fatal de `760 ms` com pausa P&B, correção de `combat-tie` para ler `ev.target`, onda expansiva por distância em invocações poderosas, 6 sequências exclusivas de Herói, flutuação seletiva de aptos, velocidades `normal`/`fast`/`cinematic`, equipamentos em escadinha com voo real e `ActivationPresenter` FIFO.
+- **`[CORRIGIDO]` Script de testes em `package.json`:** `"test"` ativo cobrindo `src/engine/*.test.ts`, `src/utils/*.test.ts` e `src/vfx/*.test.ts` (**62/62 testes passando**).
+- **`[NOTA]` Dependências de template em `package.json`:** `motion` já foi removida; `express`, `dotenv`, `@google/genai` e `@types/express` permanecem declaradas como base do ambiente AI Studio.

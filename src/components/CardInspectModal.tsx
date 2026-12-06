@@ -6,16 +6,18 @@ import {
   CARDS,
   findCard,
   getCard,
-  getCardTypeLabel,
+  getCardFullTypeLine,
   getMonsterClass,
   RARITY_META,
 } from '../data/cards';
 import { BUILTIN_CARD_ART } from '../data/assets';
+import { extractCardKeywords, type KeywordId } from '../data/glossary';
 import { FieldMonster } from '../engine/types';
 import { getCurrentAtk } from '../engine/engine';
 import { GameCard } from './GameCard';
 import { CardArtwork } from './CardArtwork';
 import { ArchetypeCrest, RaritySealIcon, ResponseReturnArrowIcon } from './GameIcons';
+import { GlossaryDirectory, KeywordCalloutStack, KeywordText } from './KeywordText';
 import { getEquipmentAbilityMeta } from '../vfx/frente2Logic';
 
 interface CardInspectModalProps {
@@ -51,6 +53,7 @@ export const CardInspectModal: React.FC<CardInspectModalProps> = ({
 }) => {
   const [lightboxPhase, setLightboxPhase] = useState<'closed' | 'open' | 'closing'>('closed');
   const [fullArtFailed, setFullArtFailed] = useState(false);
+  const [glossaryOpenId, setGlossaryOpenId] = useState<KeywordId | null>(null);
   const closeTimerRef = useRef<number | null>(null);
   const artTriggerRef = useRef<HTMLButtonElement | null>(null);
   const lightboxCloseBtnRef = useRef<HTMLButtonElement | null>(null);
@@ -67,6 +70,7 @@ export const CardInspectModal: React.FC<CardInspectModalProps> = ({
     clearCloseTimer();
     setLightboxPhase('closed');
     setFullArtFailed(false);
+    setGlossaryOpenId(null);
   }, [card?.id, customArtUrl, clearCloseTimer]);
 
   useEffect(() => clearCloseTimer, [clearCloseTimer]);
@@ -115,12 +119,16 @@ export const CardInspectModal: React.FC<CardInspectModalProps> = ({
           closeLightbox();
           return;
         }
+        if (glossaryOpenId) {
+          setGlossaryOpenId(null);
+          return;
+        }
         onClose();
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [card, lightboxPhase, closeLightbox, onClose]);
+  }, [card, lightboxPhase, glossaryOpenId, closeLightbox, onClose]);
 
   if (!card) return null;
 
@@ -133,6 +141,7 @@ export const CardInspectModal: React.FC<CardInspectModalProps> = ({
   const evolvesFrom = CARDS.find((c) => c.transformTargetCardId === card.id);
   const equipmentMeta =
     card.isEquipment || card.subType === 'equipment' ? getEquipmentAbilityMeta(card.id) : null;
+  const cardKeywords = extractCardKeywords(card);
   const artSourceLabel = customArtUrl
     ? 'Arte personalizada (cache local)'
     : BUILTIN_CARD_ART[card.id]
@@ -149,7 +158,9 @@ export const CardInspectModal: React.FC<CardInspectModalProps> = ({
         onClick={onClose}
       >
         <div
-          className="relative my-auto w-full max-w-2xl grid grid-cols-1 md:grid-cols-[270px_1fr] gap-6 bg-[#13161C] border border-white/15 p-6 shadow-2xl"
+          className={`relative my-auto w-full ${
+            cardKeywords.length > 0 ? 'max-w-4xl lg:grid-cols-[260px_1fr_236px]' : 'max-w-2xl'
+          } grid grid-cols-1 md:grid-cols-[260px_1fr] gap-5 bg-[#13161C] border border-white/15 p-6 shadow-2xl`}
           onClick={(e) => e.stopPropagation()}
         >
           <button
@@ -199,13 +210,7 @@ export const CardInspectModal: React.FC<CardInspectModalProps> = ({
                   {card.name}
                 </h2>
                 <div className="flex flex-wrap items-center gap-2 text-xs text-[#C8C0B0] mt-1">
-                  <span>{getCardTypeLabel(card)}</span>
-                  {monsterClass && (
-                    <>
-                      <span>·</span>
-                      <span>Classe: {monsterClass}</span>
-                    </>
-                  )}
+                  <span className="font-medium text-[#E5DEC9]">{getCardFullTypeLine(card, false)}</span>
                   <span>·</span>
                   <span className="inline-flex items-center gap-1" style={{ color: rMeta.color }}>
                     <RaritySealIcon rarity={card.rarity} size={12} />
@@ -227,14 +232,30 @@ export const CardInspectModal: React.FC<CardInspectModalProps> = ({
                   <p className="flex items-start gap-2 text-[#F2B45B]">
                     <ResponseReturnArrowIcon size={16} color="#F2B45B" className="shrink-0 mt-0.5" />
                     <span>
-                      <strong className="font-semibold">Gatilho:</strong> {card.triggerText}
+                      <strong className="font-semibold">Gatilho:</strong>{' '}
+                      <KeywordText
+                        text={card.triggerText}
+                        interactive={true}
+                        onOpenGlossary={(id) => setGlossaryOpenId(id)}
+                      />
                     </span>
                   </p>
                 )}
-                <p>{card.effectText}</p>
+                <p>
+                  <KeywordText
+                    text={card.effectText}
+                    interactive={true}
+                    onOpenGlossary={(id) => setGlossaryOpenId(id)}
+                  />
+                </p>
                 {card.downsideText && (
                   <p className="text-[#D99B8C] text-xs leading-relaxed">
-                    <strong>Restrição:</strong> {card.downsideText}
+                    <strong>Restrição:</strong>{' '}
+                    <KeywordText
+                      text={card.downsideText}
+                      interactive={true}
+                      onOpenGlossary={(id) => setGlossaryOpenId(id)}
+                    />
                   </p>
                 )}
                 {(transformTarget || evolvesFrom || card.growthCounterMax !== undefined) && (
@@ -253,8 +274,8 @@ export const CardInspectModal: React.FC<CardInspectModalProps> = ({
                     )}
                     {card.growthCounterMax !== undefined && (
                       <p>
-                        <strong className="text-[#C78BA7]">Marcadores de crescimento:</strong> máx.{' '}
-                        {card.growthCounterMax}
+                        <strong className="text-[#C78BA7]">Crescimento:</strong> máx.{' '}
+                        {card.growthCounterMax} marcadores
                       </p>
                     )}
                   </div>
@@ -358,13 +379,69 @@ export const CardInspectModal: React.FC<CardInspectModalProps> = ({
               )}
             </div>
 
-            <div className="border-t border-white/10 pt-3 flex items-center justify-between text-[11px] text-[#8E877A]">
-              <span>{artSourceLabel}</span>
-              <span>Conversão de duplicata: +{card.isHero ? 300 : rMeta.duplicatePoints} Pontos</span>
+            <div className="border-t border-white/10 pt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-[11px] text-[#8E877A]">
+              <span className="whitespace-nowrap">{artSourceLabel}</span>
+              <span className="whitespace-nowrap">Conversão de duplicata: +{card.isHero ? 300 : rMeta.duplicatePoints} Pontos</span>
+            </div>
+          </div>
+
+          {/* Hearthstone-style adjacent keyword explainer callout stack */}
+          {cardKeywords.length > 0 && (
+            <aside className="md:col-span-2 lg:col-span-1 border-t lg:border-t-0 lg:border-l border-[#C5A46D]/20 pt-3 lg:pt-8 lg:pl-4 space-y-2">
+              <div className="flex items-baseline justify-between gap-2">
+                <h3 className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[#C5A46D] whitespace-nowrap">
+                  Palavras-chave ({cardKeywords.length})
+                </h3>
+              </div>
+              <KeywordCalloutStack
+                keywords={cardKeywords}
+                onOpenGlossary={(id) => setGlossaryOpenId(id)}
+              />
+            </aside>
+          )}
+        </div>
+      </div>
+
+      {/* Inline Glossary overlay opened from keyword tooltip inside inspection */}
+      {glossaryOpenId && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Glossário oficial de palavras-chave"
+          className="fixed inset-0 z-[70] flex items-center justify-center bg-[#06070A]/90 p-4"
+          onClick={(e) => {
+            e.stopPropagation();
+            setGlossaryOpenId(null);
+          }}
+        >
+          <div
+            className="w-full max-w-3xl max-h-[84vh] flex flex-col bg-[#13161C] border border-[#C5A46D]/45 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between px-5 py-3.5 border-b border-white/12">
+              <div>
+                <h3 className="font-display text-base font-bold text-[#F6DFB0]">
+                  Glossário Oficial — Palavras-chave
+                </h3>
+                <p className="text-[11px] text-[#9E9687]">
+                  Consulte definições curtas, completas, interações e exceções.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setGlossaryOpenId(null)}
+                aria-label="Fechar glossário"
+                className="p-1.5 text-[#A8A092] hover:text-[#F4EFE4] bg-[#1B1F27] border border-white/12 cursor-pointer"
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <div className="p-5 overflow-y-auto">
+              <GlossaryDirectory initialHighlightId={glossaryOpenId} />
             </div>
           </div>
         </div>
-      </div>
+      )}
 
       {/* Expanded full-artwork overlay (Collection only — preserves uncut original aspect ratio) */}
       {enableArtExpand && lightboxPhase !== 'closed' && (
@@ -448,9 +525,8 @@ export const CardInspectModal: React.FC<CardInspectModalProps> = ({
               )}
 
               <p className="mt-5 text-[11px] text-[#8E877A] tracking-wide">
-                {getCardTypeLabel(card)}
-                {monsterClass && monsterClass !== getCardTypeLabel(card) ? ` · ${monsterClass}` : ''}
-                {card.isHero ? ' · Herói' : ''}
+                {getCardFullTypeLine(card, true)}
+                {!monsterClass && card.isHero ? ' · Herói' : ''}
               </p>
             </aside>
           </div>

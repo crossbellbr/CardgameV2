@@ -1,9 +1,11 @@
 # DOCUMENTO COMPLEMENTAR 1.0.0
 # Interface, Coleção e Progressão
 
-**Projeto:** Jogo de Cartas Tático por Colunas  
-**Data:** 05 de dezembro de 2026  
-**Documento associado:** GDD 1.0.3  
+> **Nota de sincronização (2026-12-06):** No build atual (*Estrela Oca — Duelo de Colunas*), a coleção e a economia foram expandidas para **126 cartas** (`246` cópias máx.), **7 decks iniciais** (escolha obrigatória de 1 no primeiro acesso + 700 Pontos), **8 pacotes** (Geral `350`, Independente `600` e 6 pacotes de arquétipo a `700`, com redistribuição explícita pré-compra em **Orun** e **Seiva**), **Jornada Roguelike** (`+100` Pontos idempotentes), **visualização ampliada da arte** na Coleção e save **`v3`** com migração sem perda (`v1 -> v2 -> v3`). Referência consolidada: `docs/REFERENCIA_ATUAL.md`.
+
+**Projeto:** Estrela Oca — Duelo de Colunas  
+**Data:** 05 de dezembro de 2026 (sincronizado em 06/12/2026)  
+**Documento associado:** GDD 1.0.3 + Expansão 126  
 **Função:** especificar a apresentação do jogo e a economia externa ao duelo.
 
 ## 1. Escopo e prioridade

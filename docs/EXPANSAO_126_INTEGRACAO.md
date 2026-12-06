@@ -32,8 +32,8 @@
    - `#121 Vagalume` e demais aceleradores **nunca** incrementam `#22 Pira de Cinzas`.
    - Destruir a árvore zera/remove seus marcadores.
 3. **Saída de Campo (Companhia do Elo):**
-   - Gatilhos (`#81`, `#86`, `#114`, `#118`, `#89 Assobio de Reunião`) disparam em destruição, sacrifício ou retorno à mão, e **nunca** em `Mover` ou `Transformar`.
-   - `#63 Quebra-Rocha` agora passa pelo evento `effect_destroy_monster`, permitindo interceptação por `#91 Chamado de Volta` (retorna monstro à mão, envia equipamentos ao descarte, não incrementa `#22 Pira`, emite `card-returned`).
+   - Gatilhos (`#81`, `#86`, `#101`, `#114`, `#118`, `#89 Assobio de Reunião`) disparam **apenas em destruição ou sacrifício**, e **nunca** em `Mover`, `Transformar` ou `Retornar`.
+   - `#63 Quebra-Rocha` agora passa pelo evento `effect_destroy_monster`, permitindo interceptação por `#91 Chamado de Volta` (retorna Invocação à mão, envia equipamentos ao descarte, não incrementa `#22 Pira`, emite `card-returned`).
 4. **Habilidades e Respostas:**
    - `#108 Cervo de Espelho` integrado à ação `USE_MONSTER_ABILITY` e ao botão inline da arena (junto a `#46 Raposa Astuta`).
    - 6 novas Cartas Resposta (`#76`, `#77`, `#90`, `#91`, `#104`, `#105`), todas reconhecidas pelo motor, pilha LIFO, UI (`swapCols` para `#76` e `#90`) e IA.
@@ -47,9 +47,11 @@
 
 ---
 
-## 4. Estado das Ilustrações (`69/126` pintadas · `57` pendentes)
+## 4. Estado das Ilustrações (`75/126` pintadas · `51` pendentes)
 
-Foram produzidas e integradas **6 novas ilustrações pintadas (`3:4`, fantasia sombria estática)** nesta entrega:
+Foram produzidas e integradas **12 ilustrações pintadas (`3:4`, fantasia sombria estática)** da expansão em dois lotes (além das `63/63` da base):
+
+**Lote 1 (`6` artes):**
 - `#64 Filhote de Brumálio` — `src/assets/images/card_filhote_brumalio_1796473033998.jpg`
 - `#71 Quimera das Muitas Formas` (Herói) — `src/assets/images/hero_quimera_muitas_formas_1796473036564.jpg`
 - `#78 Mestre dos Laços` (Herói) — `src/assets/images/hero_mestre_lacos_1796473038295.jpg`
@@ -57,7 +59,15 @@ Foram produzidas e integradas **6 novas ilustrações pintadas (`3:4`, fantasia 
 - `#100 Coração da Floresta` (Herói) — `src/assets/images/hero_coracao_floresta_1796473042581.jpg`
 - `#102 Muda da Árvore-Mãe` — `src/assets/images/card_muda_arvore_mae_1796473043071.jpg`
 
-As demais **57 cartas da expansão** permanecem honestamente registradas como `pending_illustration` no `CARD_ART_MANIFEST`, com renderização vetorial geométrica provisória em `CardArtwork.tsx` e prompts prontos em `src/data/cardArtPrompts.ts`.
+**Lote 2 — Frente 3 (`6` artes):**
+- `#65 Filhote de Vidrálida` (Miríades) — `src/assets/images/card_filhote_vidralida_1796588203279.jpg` (`object-[50%_38%]`)
+- `#68 Brumálio Tempestuoso` (Miríades) — `src/assets/images/card_brumalio_tempestuoso_1796588205453.jpg` (`object-[50%_24%]`)
+- `#79 Domadora das Trilhas` (Companhia do Elo) — `src/assets/images/card_domadora_trilhas_1796588206585.jpg` (`object-[50%_26%]`)
+- `#84 Grifo de Carga` (Companhia do Elo) — `src/assets/images/card_grifo_carga_1796588208631.jpg` (`object-[50%_40%]`)
+- `#92 Botão de Orvalho` (Círculo da Seiva) — `src/assets/images/card_botao_orvalho_1796588210106.jpg` (`object-[50%_38%]`)
+- `#103 Bosque de Raízes Cruzadas` (Círculo da Seiva) — `src/assets/images/card_bosque_raizes_1796588210983.jpg` (`object-[50%_46%]`)
+
+As demais **51 cartas da expansão** permanecem honestamente registradas como `pending_illustration` no `CARD_ART_MANIFEST`, com renderização vetorial geométrica provisória em `CardArtwork.tsx` e prompts prontos em `src/data/cardArtPrompts.ts`.
 
 ---
 
@@ -65,4 +75,15 @@ As demais **57 cartas da expansão** permanecem honestamente registradas como `p
 
 - **Balanceamento competitivo (experimental):** rodar simulações em massa (ex.: centenas de duelos IA×IA por pareamento) para calibrar taxa de vitória entre os 6 arquétipos e decks híbridos.
 - **Playtest humano das novas janelas interativas:** testar manualmente cadeias de `#76`/`#77`/`#90`/`#91`/`#104`/`#105` em pilha LIFO múltipla, prompts encadeados de `#71 Quimera` e `#78 Mestre dos Laços`, e drag-and-drop de todas as 15 novas magias em resoluções desktop e mobile.
-- **Conclusão visual:** gerar e integrar as **57 ilustrações pintadas pendentes** em lotes subsequentes.
+- **Divergência conhecida em `#116 Falcão-Correio`:** o texto oficial pede `"uma Magia"`, enquanto o filtro do motor (`engine.ts`) aceita `category === 'spell' || category === 'response'` (mantido inalterado na Frente 3).
+- **Conclusão visual:** gerar e integrar as **51 ilustrações pintadas pendentes** em lotes subsequentes.
+
+---
+
+## 6. Sincronização com Frentes 1, 2 e 3 (2026-12-06)
+
+- **VFX e Heróis (Frentes 1–2):** todas as 3 novas facções têm paletas próprias em `vfxConfig.ts`, destaque de seleção por arquétipo, sequências exclusivas de Herói (`hero-quimera`, `hero-mestre`, `hero-coracao`) complementadas pela `summon-wave` expansiva e reação progressiva por distância (`frente2Logic.ts`).
+- **Equipamento e reposicionamento:** `#117 Sela de Couro Lunar` classificada como *Passivo Contínuo* no `CardInspectModal` (sem botão manual falso) e exibida na escadinha `5:7.1` com voo em arco; `#108 Cervo de Espelho` transporta equipamentos anexados durante o voo FLIP de `Reposicionar`.
+- **Apresentador híbrido:** `monster-transformed` é destacado no centro (`center`); `counter-added` (crescimento), `monsters-swapped` (*Reposicionar*) e `card-returned` (*Retornar*) aparecem no canto superior esquerdo (`side`) em fila FIFO.
+- **Revisão editorial e palavras-chave (Frente 3):** todas as 126 cartas enxugadas (`4.647` → `2.775` palavras, `-40,3%`), zero alterações mecânicas em `src/engine/engine.ts`, 10 palavras-chave oficiais em `src/data/glossary.ts` com tooltips estilo Hearthstone (`KeywordText.tsx`), caixas adjacentes de definição, Glossário pesquisável no duelo e no Manual Tático, e nomenclatura canônica `Invocação — <Classe>` / `Reposicionar`.
+- **Modos e testes:** integrados às 18 estratégias do gerador de oponentes e à Jornada Roguelike de 5 estágios (`SAVE_SCHEMA_VERSION = 3`). Suíte completa em **78/78 testes passando** (`npm test`).

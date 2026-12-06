@@ -88,18 +88,24 @@ test('§7: all 126 cards have clean non-empty effectText AND 126 unique non-empt
   assert.equal(seenFlavor.size, 126);
 });
 
-test('§2: CARD_ART_MANIFEST tracks all 126 cards accurately (69 painted on disk, 57 pending_illustration)', () => {
+test('§2: CARD_ART_MANIFEST tracks all 126 cards accurately (75 painted on disk, 51 pending_illustration)', () => {
   assert.equal(CARD_ART_MANIFEST.length, 126);
-  assert.equal(PAINTED_CARD_IDS.length, 69);
-  assert.equal(PENDING_CARD_IDS.length, 57);
+  assert.equal(PAINTED_CARD_IDS.length, 75);
+  assert.equal(PENDING_CARD_IDS.length, 51);
   const expectedPainted = [
     ...Array.from({ length: 63 }, (_, i) => i + 1),
     64,
+    65,
+    68,
     71,
     78,
+    79,
     80,
+    84,
+    92,
     100,
     102,
+    103,
   ];
   assert.deepEqual(
     [...PAINTED_CARD_IDS].sort((a, b) => a - b),
@@ -448,7 +454,7 @@ test('§13: event-driven duelist dialogue maps resolved VisualEvents and stays s
   assert.equal(quiet, null);
 });
 
-test('Art framing: all 69 painted cards have explicit focal classes, all 126 resolve validly with official flavorText', () => {
+test('Art framing: all 75 painted cards have explicit focal classes, all 126 resolve validly with official flavorText', () => {
   assert.equal(CARDS.length, 126);
   const validClassPattern = /^(?:scale-\[1\.\d{2}\]\s+)?object-(?:center|top|bottom|\[\d+%_\d+%\])$/;
   const paintedSet = new Set(PAINTED_CARD_IDS);

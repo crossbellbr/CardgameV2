@@ -1,9 +1,11 @@
 # ESPECIFICAÇÃO DE IMPLEMENTAÇÃO — DIREÇÃO VISUAL E ANIMAÇÕES v1.1.0
 
-**Projeto:** Jogo de Cartas Tático por Colunas  
-**Documentos normativos associados:** GDD 1.0.3; Documento Complementar 1.0.0 — Interface, Coleção e Progressão  
+> **Nota de sincronização (2026-12-06):** No build atual, as cartas usam proporção unificada **`5:7.1`**, **`69/126` artes pintadas** (+ 3 peças de ambiente = 72 imagens; 57 da expansão em `pending_illustration`), enquadramento focal individual (`CARD_ART_CROP_CLASS`) e ampliação da arte completa na Coleção. **Frente 1** aplicada: 3 velocidades (`normal`/`fast`/`cinematic`), flutuação seletiva de aliados aptos, destaque de seleção por arquétipo, dicas adjacentes (`Mover`/`Trocar`) e voos FLIP. **Frente 2** aplicada: onda óptica de refração em SVG no impacto (0 partículas — aproximação óptica, sem distorção real de pixels do DOM), recuo direcional, destruição fatal de `760 ms` com pausa P&B (incluindo `combat-tie` via `ev.target`), onda expansiva por distância em invocações poderosas, **6 sequências exclusivas de Herói**, equipamentos em escadinha `5:7.1` com voo em arco e inspeção classificada (*Passivo*/*Gatilho Automático*), e apresentador híbrido FIFO (`ActivationPresenter`). Referência: `docs/REFERENCIA_ATUAL.md` e `docs/DECISOES_DE_DIRECAO_DE_ARTE.md`.
+
+**Projeto:** Estrela Oca — Duelo de Colunas  
+**Documentos normativos associados:** GDD 1.0.3; Expansão 126; Documento Complementar 1.0.0  
 **Destino:** Google AI Studio — Build Mode  
-**Status:** especificação de implementação para prototipagem; não é uma autorização para alterar regras ou redesenhar a interface.
+**Status:** implementado e estendido pelas Frentes 1 e 2 (regras do motor preservadas).
 
 ---
 

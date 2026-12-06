@@ -1,9 +1,19 @@
 import React, { useRef, useState } from 'react';
-import { ArrowLeft, Download, Trash2, Upload } from 'lucide-react';
+import { ArrowLeft, BookOpen, Download, Trash2, Upload } from 'lucide-react';
+import type { KeywordId } from '../data/glossary';
 import { MatchHistoryRecord, SaveData, UserSettings } from '../utils/storage';
 import { PointsCoinIcon, ResponseReturnArrowIcon } from './GameIcons';
+import { GlossaryDirectory, KeywordText } from './KeywordText';
 
 export const TutorialView: React.FC<{ onBack: () => void }> = ({ onBack }) => {
+  const [activeTab, setActiveTab] = useState<'manual' | 'glossary'>('manual');
+  const [highlightKw, setHighlightKw] = useState<KeywordId | null>(null);
+
+  const openGlossary = (id: KeywordId) => {
+    setHighlightKw(id);
+    setActiveTab('glossary');
+  };
+
   const sections = [
     {
       title: '1. Objetivo e Zero Mana',
@@ -11,31 +21,31 @@ export const TutorialView: React.FC<{ onBack: () => void }> = ({ onBack }) => {
     },
     {
       title: '2. As 4 Colunas Alinhadas (16 Zonas)',
-      body: 'Cada lado possui 4 colunas (Coluna 1 a Coluna 4). Cada coluna tem 1 Zona de Monstro na frente e 1 Zona de Magia atrás, ambas com igual destaque. Um monstro só ataca a coluna diretamente à sua frente.',
+      body: 'Cada lado possui 4 colunas (Coluna 1 a Coluna 4). Cada coluna tem 1 Zona de Invocação na frente e 1 Zona de Magia atrás, ambas com igual destaque. Uma Invocação só ataca a coluna diretamente à sua frente. Colunas 1 e 4 nunca são adjacentes.',
     },
     {
-      title: '3. Invocação Normal e Primeiro Turno',
-      body: 'Por padrão, você pode realizar 1 Invocação Normal por turno em uma Zona de Monstro vazia. Para equilibrar a vantagem de começar, o segundo jogador pode realizar até 2 Invocações Normais em seu primeiro turno pessoal.',
+      title: '3. Invocação Normal e Convocar',
+      body: 'Por padrão, você pode realizar 1 Invocação Normal por turno em uma Zona de Invocação vazia. Para equilibrar a vantagem de começar, o segundo jogador pode realizar até 2 Invocações Normais em seu primeiro turno pessoal. Convocar coloca uma Invocação em campo por efeito sem consumir a Invocação Normal.',
     },
     {
       title: '4. Preparação Obrigatória',
-      body: 'Todo monstro recém-entrado começa em preparação (Prep). Ele precisa sobreviver a um turno completo do adversário antes de se tornar Apto para atacar ou ser sacrificado voluntariamente.',
+      body: 'Toda Invocação recém-entrada começa em preparação (Prep). Ela precisa sobreviver a um turno completo do adversário antes de se tornar Apta para atacar ou ser sacrificada voluntariamente.',
     },
     {
       title: '5. Ação Bônus Voluntária (1 por turno)',
-      body: 'Uma vez por turno na Fase de Ação, escolha entre Mover um monstro aliado para uma coluna vazia adjacente (Col. 1 e Col. 4 não são adjacentes) ou Sacrificar um monstro aliado Apto para comprar 1 carta.',
+      body: 'Uma vez por turno na Fase de Ação, escolha entre Mover uma Invocação aliada para uma coluna vazia adjacente ou Sacrificar uma Invocação aliada Apta para comprar 1 carta.',
     },
     {
-      title: '6. Mover vs Trocar Posição',
-      body: 'Mover (voluntário ou por efeito) destrói todos os equipamentos anexados ao monstro e remove seu modificador persistente de ATK. Trocar Posição alterna dois monstros ocupados preservando equipamentos e modificadores.',
+      title: '6. Mover vs. Reposicionar',
+      body: 'Mover (voluntário ou por efeito) desloca uma Invocação para uma coluna vazia, destruindo todos os Equipamentos vinculados e removendo todos os modificadores persistentes de ATK. Reposicionar troca duas Invocações aliadas ocupadas sem gastar ação bônus, preservando Equipamentos e modificadores.',
     },
     {
-      title: '7. Combate sem HP de Monstro',
-      body: 'Na Fase de Combate, cada coluna com monstro Apto é decidida da Coluna 1 à 4. Contra monstro inimigo, compara-se ATK: maior vence e causa a diferença aos PV inimigos; empate destrói ambos com 0 de dano. Contra coluna vazia, o ataque causa floor(ATK / 3) de dano direto aos PV adversários, independentemente das outras colunas.',
+      title: '7. Combate sem HP de Unidade',
+      body: 'Na Fase de Combate, cada coluna com Invocação Apta é decidida da Coluna 1 à 4. Contra Invocação inimiga, compara-se ATK: maior vence e causa a diferença aos PV inimigos; empate destrói ambas com 0 de dano. Contra coluna vazia, o ataque causa floor(ATK / 3) de dano direto aos PV adversários.',
     },
     {
-      title: '8. Regra do Modificador Único',
-      body: 'Cada monstro suporta no máximo 1 modificador persistente de ATK por vez (seja equipamento, aura contínua ou magia até o fim do turno). Se já possuir um modificador persistente, um novo não é aplicado até o anterior sair. Bônus temporários exclusivos de combate somam normalmente.',
+      title: '8. Modificador Persistente vs. ATK de Combate',
+      body: 'Cada Invocação suporta no máximo 1 modificador persistente de ATK por vez (Equipamento, aura contínua ou magia até o fim do turno). Bônus ou penalidades exclusivos de combate somam normalmente e não ocupam o espaço de modificador persistente.',
     },
     {
       title: '9. Reciclagem de Magia Morta',
@@ -43,68 +53,104 @@ export const TutorialView: React.FC<{ onBack: () => void }> = ({ onBack }) => {
     },
     {
       title: '10. Cartas Resposta (Pilha LIFO)',
-      body: 'Cartas Resposta ficam na mão e só podem ser ativadas quando o gatilho indicado ocorrer (ataque declarado, Mover por efeito, invocação de Herói ou redução de ATK). Elas se resolvem da última ativada para a primeira (LIFO), com no máximo 1 cópia de cada nome por evento.',
+      body: 'Cartas Resposta ficam na mão e só podem ser ativadas quando o gatilho indicado ocorrer (ataque declarado, Mover por efeito, destruição por efeito, invocação de Herói ou redução de ATK). Elas se resolvem da última ativada para a primeira (LIFO), com no máximo 1 cópia de cada nome por evento.',
     },
     {
       title: '11. Heróis e Limites de Deck',
-      body: 'Todo deck contém exatamente 30 cartas: até 2 cópias de cada carta comum/mágica/resposta e no máximo 1 Herói Lendário no total. Os seis arquétipos (Ferrúneos, Vigília de Véspera, Despertos de Orun, Miríades, Companhia do Elo e Círculo da Seiva) podem ser combinados livremente com cartas Independentes.',
+      body: 'Todo deck contém exatamente 30 cartas: até 2 cópias de cada carta não-Herói e no máximo 1 Herói Lendário no total. Os seis arquétipos (Ferrúneos, Vigília de Véspera, Despertos de Orun, Miríades, Companhia do Elo e Círculo da Seiva) podem ser combinados livremente com cartas Independentes.',
     },
     {
       title: '12. Economia, Coleção e Progressão Local',
-      body: 'No primeiro acesso, você escolhe 1 dos 7 decks iniciais para formar sua coleção inicial. Os demais decks iniciais continuam gratuitos como decks prontos apenas para jogar, sem conceder propriedade automática no construtor. Partidas concluídas concedem Pontos: 100 por vitória, 60 por empate, 40 por derrota e 0 por abandono. Use Pontos para abrir Pacote Geral (350), Independente (600) ou de Arquétipo (700).',
+      body: 'No primeiro acesso, você escolhe 1 dos 7 decks iniciais para formar sua coleção inicial. Os demais decks iniciais continuam gratuitos como decks prontos apenas para jogar. Partidas concluídas concedem Pontos: 100 por vitória, 60 por empate, 40 por derrota e 0 por abandono. Use Pontos para abrir Pacote Geral (350), Independente (600) ou de Arquétipo (700).',
     },
     {
-      title: '13. Classes Exclusivas de Monstros e Controles',
-      body: 'Apenas Monstros possuem Classe (Guardião, Guerreiro, Mago, Ladino ou Monstro); Magias e Cartas Resposta nunca possuem Classe e não contam em sinergias de Classe. Durante o duelo, você pode arrastar qualquer carta jogável da mão (inclusive Cartas Resposta elegíveis) diretamente até a zona destacada ou usar clique e teclado. Selecionar cartas na mão mantém os botões Mover e Sacrificar vinculados ao monstro aliado selecionado em campo.',
+      title: '13. Invocação vs. Classe e Controles',
+      body: 'Invocação é a categoria da unidade. Apenas Invocações possuem Classe (Guardião, Guerreiro, Mago, Ladino ou Monstro); Magias e Cartas Resposta nunca possuem Classe. Durante o duelo, você pode arrastar qualquer carta jogável da mão diretamente até a zona destacada ou usar clique e teclado.',
     },
     {
       title: '14. Jornada da Estrela Oca (Modo Roguelike)',
-      body: 'Encare uma sequência ramificada de 5 etapas contra adversários com decks gerados aleatoriamente a partir de todo o catálogo de 126 cartas. Cada vitória libera os caminhos conectados até o Chefe Final e concluir a 5.ª etapa concede +100 Pontos de bônus (além das recompensas normais de partida). Derrota, empate ou desistência encerram a jornada imediatamente sem bônus.',
+      body: 'Encare uma sequência ramificada de 5 etapas contra adversários com decks gerados aleatoriamente a partir de todo o catálogo de 126 cartas. Concluir a 5.ª etapa concede +100 Pontos de bônus além das recompensas normais de partida.',
     },
     {
-      title: '15. Transformações (Miríades e Seiva)',
-      body: 'Quando uma condição de transformação é cumprida, você pode substituir a carta-base por sua forma evoluída vinda da mão ou do deck (revelada e com o deck embaralhado em seguida), na mesma coluna. A carta anterior vai ao descarte sem contar como destruição, sacrifício ou saída de campo. A nova forma herda preparação, histórico de ataque no turno, equipamentos e modificador persistente.',
+      title: '15. Transformar (Miríades e Seiva)',
+      body: 'Transformar substitui uma Invocação por sua forma evoluída da mão ou do deck (revelada e com o deck embaralhado), na mesma coluna. A forma anterior vai ao descarte sem contar como destruição, sacrifício ou saída de campo. A nova forma herda aptidão, histórico de ataque no turno, Equipamentos e modificador persistente.',
     },
     {
-      title: '16. Marcadores de Crescimento (Árvores)',
-      body: 'Árvores permanentes do Círculo da Seiva acumulam até 3 marcadores de crescimento próprios (distintos dos marcadores de cinzas da Pira das Cinzas). Cada estágio libera novos benefícios contínuos ou pontuais; se a árvore for destruída, seus marcadores são perdidos.',
+      title: '16. Crescimento (Árvores) vs. Cinza',
+      body: 'Árvores Permanentes do Círculo da Seiva acumulam marcadores de Crescimento até o limite de cada carta (ex.: máx. 3), distintos dos marcadores de Cinza da Pira de Cinzas (#22). Efeitos de Crescimento nunca alteram marcadores de Cinza.',
     },
     {
-      title: '17. Saída de Campo (Companhia do Elo)',
-      body: 'Efeitos da Companhia do Elo reagem quando um monstro aliado sai de campo por destruição, sacrifício ou retorno à mão. Mover para outra coluna ou Transformar não disparam esses gatilhos. Nota: o balanceamento das cartas de expansão (#64–#126) é experimental até a conclusão de testes e simulações.',
+      title: '17. Saída de Campo e Retornar vs. Recuperar',
+      body: 'Efeitos de saída de campo (#81, #86, #89, #101, #114, #118) disparam apenas por destruição ou sacrifício. Retornar devolve uma carta do campo à mão do dono (Equipamentos vão ao descarte); recuperar traz uma carta do descarte à mão (#114). Mover e Transformar não disparam saída de campo. Balanceamento da expansão (#64–#126) segue experimental.',
     },
   ];
 
   return (
     <div className="min-h-screen w-full bg-[#0D0E11] text-[#ECE6D8] flex flex-col">
-      <div className="flex items-center gap-4 px-6 py-4 border-b border-white/10 bg-[#12151A]">
-        <button
-          type="button"
-          onClick={onBack}
-          className="inline-flex items-center gap-2 px-3 py-1.5 bg-[#1B1F26] hover:bg-[#252A33] border border-white/15 text-sm cursor-pointer"
-        >
-          <ArrowLeft size={15} />
-          <span>Menu</span>
-        </button>
-        <div>
-          <h1 className="font-display text-xl font-bold text-[#F4EFE4]">Manual Tático</h1>
-          <p className="text-xs text-[#9C9588]">
-            Resumo completo das regras oficiais de Estrela Oca — Duelo de Colunas
-          </p>
+      <div className="flex flex-wrap items-center justify-between gap-4 px-6 py-4 border-b border-white/10 bg-[#12151A]">
+        <div className="flex items-center gap-4">
+          <button
+            type="button"
+            onClick={onBack}
+            className="inline-flex items-center gap-2 px-3 py-1.5 bg-[#1B1F26] hover:bg-[#252A33] border border-white/15 text-sm cursor-pointer"
+          >
+            <ArrowLeft size={15} />
+            <span>Menu</span>
+          </button>
+          <div>
+            <h1 className="font-display text-xl font-bold text-[#F4EFE4]">Manual Tático & Glossário</h1>
+            <p className="text-xs text-[#9C9588]">
+              Regras oficiais e vocabulário padronizado de Estrela Oca — Duelo de Colunas
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setActiveTab('manual')}
+            className={`px-3 py-1.5 text-xs font-display font-bold border cursor-pointer transition-colors ${
+              activeTab === 'manual'
+                ? 'bg-[#2A2218] border-[#C5A46D] text-[#F6DFB0]'
+                : 'bg-[#181C23] border-white/12 text-[#A8A092] hover:text-[#F4EFE4]'
+            }`}
+          >
+            Regras (17)
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('glossary')}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-display font-bold border cursor-pointer transition-colors ${
+              activeTab === 'glossary'
+                ? 'bg-[#2A2218] border-[#C5A46D] text-[#F6DFB0]'
+                : 'bg-[#181C23] border-white/12 text-[#A8A092] hover:text-[#F4EFE4]'
+            }`}
+          >
+            <BookOpen size={13} />
+            <span>Glossário Oficial (10)</span>
+          </button>
         </div>
       </div>
 
-      <main className="max-w-5xl w-full mx-auto p-6 grid grid-cols-1 md:grid-cols-2 gap-4">
-        {sections.map((sec) => (
-          <article key={sec.title} className="p-5 bg-[#13161C] border border-white/10 space-y-2">
-            <h2 className="font-display text-sm font-bold text-[#F2B45B] flex items-center gap-2">
-              {sec.title.includes('Resposta') && <ResponseReturnArrowIcon size={15} color="#F2B45B" />}
-              <span>{sec.title}</span>
-            </h2>
-            <p className="text-xs text-[#D2CABA] leading-relaxed">{sec.body}</p>
-          </article>
-        ))}
-      </main>
+      {activeTab === 'manual' ? (
+        <main className="max-w-5xl w-full mx-auto p-6 grid grid-cols-1 md:grid-cols-2 gap-4">
+          {sections.map((sec) => (
+            <article key={sec.title} className="p-5 bg-[#13161C] border border-white/10 space-y-2">
+              <h2 className="font-display text-sm font-bold text-[#F2B45B] flex items-center gap-2">
+                {sec.title.includes('Resposta') && <ResponseReturnArrowIcon size={15} color="#F2B45B" />}
+                <span>{sec.title}</span>
+              </h2>
+              <p className="text-xs text-[#D2CABA] leading-relaxed">
+                <KeywordText text={sec.body} interactive={true} onOpenGlossary={openGlossary} />
+              </p>
+            </article>
+          ))}
+        </main>
+      ) : (
+        <main className="max-w-5xl w-full mx-auto p-6">
+          <GlossaryDirectory initialHighlightId={highlightKw} />
+        </main>
+      )}
     </div>
   );
 };

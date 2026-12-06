@@ -18,11 +18,17 @@ import {
   ARCHETYPE_META,
   CardDefinition,
   getCard,
-  getCardTypeLabel,
+  getCardFullTypeLine,
   getMonsterClass,
   RARITY_META,
 } from '../data/cards';
 import { GENERATED_ASSETS } from '../data/assets';
+import {
+  extractCardKeywords,
+  normalizeLogNomenclature,
+  type KeywordId,
+} from '../data/glossary';
+import { GlossaryDirectory, KeywordCalloutStack, KeywordText } from './KeywordText';
 import {
   AttachedEquipment,
   CardInstance,
@@ -310,6 +316,13 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
   const [discardTab, setDiscardTab] = useState<PlayerId | null>(null);
   const [showPause, setShowPause] = useState(false);
   const [showRules, setShowRules] = useState(false);
+  const [rulesTab, setRulesTab] = useState<'rules' | 'glossary'>('rules');
+  const [glossaryHighlightId, setGlossaryHighlightId] = useState<KeywordId | null>(null);
+  const openGlossary = useCallback((keywordId?: KeywordId) => {
+    setGlossaryHighlightId(keywordId ?? null);
+    setRulesTab('glossary');
+    setShowRules(true);
+  }, []);
   const [showRail, setShowRail] = useState(true);
   const [railLogTab, setRailLogTab] = useState<'log' | 'dialogue'>('log');
   const [dialogueHistory, setDialogueHistory] = useState<DuelistDialogueLine[]>([]);
@@ -1306,7 +1319,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
         (c) => player.monsters[c] === null && !isColumnLockedForSummon(game, 'player', c)
       );
       if (!hasEmpty) {
-        showNotice('Não há Zona de Monstro vazia e desbloqueada.');
+        showNotice('Não há Zona de Invocação vazia e desbloqueada.');
         return;
       }
       setMode({ kind: 'summon', handInstanceId: inst.instanceId, cardId: card.id });
@@ -1823,33 +1836,33 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
   const modePromptText = useMemo(() => {
     switch (mode.kind) {
       case 'summon':
-        return `Escolha uma Zona de Monstro vazia para invocar ${getCard(mode.cardId).name}.`;
+        return `Escolha uma Zona de Invocação vazia para invocar ${getCard(mode.cardId).name}.`;
       case 'move_pick_from':
-        return 'Mover voluntário: clique no monstro aliado que deseja mover (destrói equipamentos e limpa modificador).';
+        return 'Mover voluntário: clique na Invocação aliada que deseja Mover (destrói Equipamentos e limpa modificadores).';
       case 'move_pick_to':
         return `Escolha a coluna vazia adjacente à ${colLabel(mode.fromCol)}.`;
       case 'sacrifice_pick':
-        return 'Sacrifício voluntário: clique em um monstro aliado Apto para enviar ao descarte e comprar 1 carta.';
+        return 'Sacrifício voluntário: clique em uma Invocação aliada Apta para enviar ao descarte e comprar 1 carta.';
       case 'recycle_pick':
         return 'Reciclagem: clique na mão em uma Magia Instantânea não ativável para descartar e comprar 1 carta.';
       case 'fox_swap_pick': {
         const srcMonster = player.monsters[mode.fromCol];
         const srcName = srcMonster ? getCard(srcMonster.cardId).name : 'Habilidade';
-        return `${srcName}: escolha um monstro aliado ocupado adjacente à ${colLabel(mode.fromCol)} para Trocar Posição.`;
+        return `${srcName}: escolha uma Invocação aliada adjacente à ${colLabel(mode.fromCol)} para Reposicionar.`;
       }
       case 'spell_target': {
         const name = getCard(mode.cardId).name;
         if (PERMANENT_SPELLS.has(mode.cardId)) return `${name}: escolha uma Zona de Magia vazia.`;
-        if (EQUIPMENT_SPELLS.has(mode.cardId)) return `${name}: clique no monstro aliado para equipar.`;
-        if (mode.cardId === 126) return `${name}: clique no monstro aliado sem modificador persistente.`;
-        if (mode.cardId === 75) return `${name}: clique no monstro Miríades pronto para transformar.`;
-        if (mode.cardId === 89) return `${name}: escolha a coluna vazia onde um aliado saiu neste turno.`;
-        if (mode.cardId === 112) return `${name}: clique no monstro aliado com modificador negativo de ATK.`;
-        if (mode.cardId === 10) return `${name}: clique em uma Magia Permanente ou equipamento inimigo.`;
-        if (mode.cardId === 24) return `${name}: clique em qualquer coluna com permanente ou equipamento (destrói em ambos os lados).`;
-        if (mode.cardId === 19) return mode.step === 1 ? `${name}: escolha o monstro inimigo a mover.` : `${name}: escolha a coluna inimiga vazia de destino.`;
-        if (mode.cardId === 23) return mode.step === 1 ? `${name}: escolha o 1.º monstro aliado.` : `${name}: escolha o 2.º monstro aliado para Trocar Posição.`;
-        if (mode.cardId === 52) return mode.step === 1 ? `${name}: escolha o monstro aliado a mover.` : `${name}: escolha a coluna aliada vazia de destino.`;
+        if (EQUIPMENT_SPELLS.has(mode.cardId)) return `${name}: clique na Invocação aliada para Equipar.`;
+        if (mode.cardId === 126) return `${name}: clique na Invocação aliada sem modificador persistente.`;
+        if (mode.cardId === 75) return `${name}: clique na Invocação Miríades pronta para Transformar.`;
+        if (mode.cardId === 89) return `${name}: escolha a coluna vazia onde uma aliada saiu neste turno.`;
+        if (mode.cardId === 112) return `${name}: clique na Invocação aliada com modificador negativo de ATK.`;
+        if (mode.cardId === 10) return `${name}: clique em uma Magia Permanente ou Equipamento inimigo.`;
+        if (mode.cardId === 24) return `${name}: clique em qualquer coluna com permanente ou Equipamento (destrói em ambos os lados).`;
+        if (mode.cardId === 19) return mode.step === 1 ? `${name}: escolha a Invocação inimiga para Mover.` : `${name}: escolha a coluna inimiga vazia de destino.`;
+        if (mode.cardId === 23) return mode.step === 1 ? `${name}: escolha a 1.ª Invocação aliada.` : `${name}: escolha a 2.ª Invocação aliada para Reposicionar.`;
+        if (mode.cardId === 52) return mode.step === 1 ? `${name}: escolha a Invocação aliada para Mover.` : `${name}: escolha a coluna aliada vazia de destino.`;
         return `${name}: clique no alvo destacado em campo.`;
       }
       default:
@@ -2164,9 +2177,9 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
                         e.stopPropagation();
                         setMode({ kind: 'fox_swap_pick', fromCol: col });
                       }}
-                      aria-label={`Usar habilidade de ${card?.name ?? 'monstro'}: Trocar Posição`}
+                      aria-label={`Usar habilidade de ${card?.name ?? 'Invocação'}: Reposicionar`}
                       className="absolute top-1 right-1 z-20 p-1 bg-[#1A2429]/95 border border-[#81A7A0] text-[#81A7A0] hover:text-[#F4EFE4] cursor-pointer"
-                      title={`Usar habilidade (${card?.name ?? 'Trocar'}): Trocar Posição com aliado adjacente`}
+                      title={`Usar habilidade (${card?.name ?? 'Reposicionar'}): Reposicionar com aliada adjacente`}
                     >
                       <ArrowLeftRight size={10} />
                     </button>
@@ -2182,7 +2195,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
                 className="pointer-events-none absolute top-0.5 right-0.5 z-25 inline-flex items-center gap-0.5 px-1 py-[1px] bg-[#101C20]/92 border border-[#81A7A0]/70 text-[7.5px] font-semibold uppercase tracking-wider text-[#A9CDC6]"
               >
                 <ArrowLeftRight size={8} />
-                <span>Trocar</span>
+                <span>Repos.</span>
               </span>
             )}
           </div>
@@ -2233,7 +2246,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
                 ? 'Selecionar'
                 : adjacentHint === 'move'
                 ? 'Mover'
-                : 'Monstro'}
+                : 'Invocação'}
             </span>
             <span className="text-[8.5px] text-[#6E6960] tabular-nums">Col. {col + 1}</span>
           </div>
@@ -2460,12 +2473,14 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
           </button>
           <button
             type="button"
-            onClick={() => setShowRules(true)}
-            aria-label="Guia rápido de regras"
-            title="Regras rápidas"
-            className="p-1.5 bg-[#181C23] hover:bg-[#242A34] border border-white/15 text-[#C8C0B0] cursor-pointer"
+            data-testid="open-glossary-btn"
+            onClick={() => openGlossary()}
+            aria-label="Abrir glossário e regras rápidas"
+            title="Glossário de Palavras-chave e Regras"
+            className="inline-flex items-center gap-1 px-2 py-1.5 bg-[#181C23] hover:bg-[#242A34] border border-[#C5A46D]/35 text-[#E8D7B4] text-[10.5px] font-medium cursor-pointer"
           >
-            <BookOpen size={15} />
+            <BookOpen size={13} className="text-[#C5A46D]" />
+            <span className="hidden sm:inline">Glossário</span>
           </button>
           <button
             type="button"
@@ -2823,25 +2838,43 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
                     )}
                   </div>
                   <p className="text-[10px] text-[#9C9588]">
-                    {ARCHETYPE_META[inspected.card.archetype].label} · {getCardTypeLabel(inspected.card)}
-                    {getMonsterClass(inspected.card) ? ` · Classe: ${getMonsterClass(inspected.card)}` : ''} ·{' '}
+                    {ARCHETYPE_META[inspected.card.archetype].label} · {getCardFullTypeLine(inspected.card, true)} ·{' '}
                     <span style={{ color: RARITY_META[inspected.card.rarity].color }}>
                       {RARITY_META[inspected.card.rarity].label}
                     </span>
                   </p>
                   {inspected.card.triggerText && (
                     <p className="text-[10.5px] text-[#F2B45B] leading-snug">
-                      <strong>Gatilho:</strong> {inspected.card.triggerText}
+                      <strong>Gatilho:</strong>{' '}
+                      <KeywordText
+                        text={inspected.card.triggerText}
+                        interactive={true}
+                        onOpenGlossary={openGlossary}
+                      />
                     </p>
                   )}
                   <p className="text-[10.5px] text-[#D8D0C0] leading-snug">
-                    {inspected.card.effectText}
+                    <KeywordText
+                      text={inspected.card.effectText}
+                      interactive={true}
+                      onOpenGlossary={openGlossary}
+                    />
                   </p>
                   {inspected.card.downsideText && (
                     <p className="text-[10px] text-[#D99B8C] leading-snug">
-                      {inspected.card.downsideText}
+                      <KeywordText
+                        text={inspected.card.downsideText}
+                        interactive={true}
+                        onOpenGlossary={openGlossary}
+                      />
                     </p>
                   )}
+                  <KeywordCalloutStack
+                    keywords={extractCardKeywords(inspected.card)}
+                    compact={true}
+                    maxVisible={3}
+                    className="pt-1"
+                  />
                   {inspected.card.flavorText && (
                     <p className="text-[9.5px] italic text-[#8F887A] leading-snug pt-1 border-t border-white/6">
                       “{inspected.card.flavorText}”
@@ -2909,7 +2942,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
                         <span className="text-[9px] text-[#6E6960] tabular-nums mr-1">
                           T{entry.turn}
                         </span>
-                        {entry.text}
+                        {normalizeLogNomenclature(entry.text)}
                       </div>
                     );
                   })}
@@ -2962,21 +2995,34 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
           const hInst = player.hand.find((c) => c.instanceId === hoveredHandId);
           if (!hInst) return null;
           const hCard = getCard(hInst.cardId);
+          const hKeywords = extractCardKeywords(hCard);
           const vw = typeof window !== 'undefined' ? window.innerWidth : 1280;
           const halfW = 112;
           const clampedX = Math.max(halfW + 12, Math.min(vw - halfW - 12, hoveredHandX));
+          const placeCalloutsLeft = clampedX > vw - 350;
           return (
             <div
               data-testid="hand-hover-preview"
               style={{ left: `${clampedX}px` }}
-              className="pointer-events-none fixed bottom-[158px] xl:bottom-[174px] -translate-x-1/2 z-40 w-[212px] aspect-[5/7.1] drop-shadow-[0_18px_36px_rgba(0,0,0,0.88)]"
+              className="pointer-events-none fixed bottom-[158px] xl:bottom-[174px] -translate-x-1/2 z-40"
             >
-              <GameCard
-                card={hCard}
-                size="inspect"
-                customArtUrl={customArtMap[hCard.id]}
-                reducedMotion={true}
-              />
+              <div className="relative w-[212px] aspect-[5/7.1] drop-shadow-[0_18px_36px_rgba(0,0,0,0.88)]">
+                <GameCard
+                  card={hCard}
+                  size="inspect"
+                  customArtUrl={customArtMap[hCard.id]}
+                  reducedMotion={true}
+                />
+                {hKeywords.length > 0 && (
+                  <div
+                    className={`hidden md:block absolute top-1 w-[196px] ${
+                      placeCalloutsLeft ? 'right-[calc(100%+10px)]' : 'left-[calc(100%+10px)]'
+                    }`}
+                  >
+                    <KeywordCalloutStack keywords={hKeywords} compact={true} maxVisible={3} />
+                  </div>
+                )}
+              </div>
             </div>
           );
         })()}
@@ -3803,30 +3849,86 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
         </div>
       )}
 
-      {/* QUICK RULES MODAL */}
+      {/* IN-MATCH GLOSSARY & QUICK RULES MODAL */}
       {showRules && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#07080B]/82 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Glossário e Referência Rápida"
+          data-testid="duel-glossary-modal"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#07080B]/84 p-4"
           onClick={() => setShowRules(false)}
         >
           <div
-            className="w-full max-w-lg bg-[#13161C] border border-white/18 p-5 space-y-3 text-xs text-[#D2CABA]"
+            className="w-full max-w-3xl max-h-[84vh] flex flex-col bg-[#13161C] border border-[#C5A46D]/40 text-xs text-[#D2CABA] shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between">
-              <h2 className="font-display text-base font-bold text-[#F2B45B]">Referência Rápida</h2>
-              <button type="button" onClick={() => setShowRules(false)} className="cursor-pointer text-[#A8A092]">
+            <div className="flex items-center justify-between gap-3 px-5 py-3.5 border-b border-white/12 shrink-0">
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  data-testid="tab-duel-glossary"
+                  onClick={() => setRulesTab('glossary')}
+                  className={`px-3 py-1 text-xs font-display font-bold border cursor-pointer transition-colors ${
+                    rulesTab === 'glossary'
+                      ? 'bg-[#282016] border-[#C5A46D] text-[#F6DFB0]'
+                      : 'bg-[#181C23] border-white/12 text-[#A8A092] hover:text-[#F4EFE4]'
+                  }`}
+                >
+                  Glossário (10)
+                </button>
+                <button
+                  type="button"
+                  data-testid="tab-duel-rules"
+                  onClick={() => setRulesTab('rules')}
+                  className={`px-3 py-1 text-xs font-display font-bold border cursor-pointer transition-colors ${
+                    rulesTab === 'rules'
+                      ? 'bg-[#282016] border-[#C5A46D] text-[#F6DFB0]'
+                      : 'bg-[#181C23] border-white/12 text-[#A8A092] hover:text-[#F4EFE4]'
+                  }`}
+                >
+                  Regras Rápidas
+                </button>
+              </div>
+              <button
+                type="button"
+                aria-label="Fechar glossário e regras"
+                onClick={() => setShowRules(false)}
+                className="p-1 cursor-pointer text-[#A8A092] hover:text-[#F4EFE4]"
+              >
                 <X size={16} />
               </button>
             </div>
-            <ul className="space-y-1.5 list-disc pl-4 leading-relaxed">
-              <li><strong>Zero Mana:</strong> 1 Invocação Normal por turno (2 no 1.º turno do 2.º jogador).</li>
-              <li><strong>Preparação:</strong> Monstros sobrevivem a 1 turno completo do oponente antes de atacar ou ser sacrificados.</li>
-              <li><strong>Combate:</strong> Compara ATK na mesma coluna. Empate destrói ambos (0 dano). Coluna vazia causa <code>floor(ATK / 3)</code> direto aos PV.</li>
-              <li><strong>Mover vs Trocar:</strong> Mover destrói equipamentos e limpa modificador persistente; Trocar preserva tudo.</li>
-              <li><strong>Modificador Único:</strong> Máximo de 1 modificador persistente de ATK por monstro.</li>
-              <li><strong>Reciclagem:</strong> 1×/turno, se deck &gt; 5, descarte 1 Magia Instantânea não ativável (exceto Resposta) para comprar 1.</li>
-            </ul>
+
+            <div className="p-5 overflow-y-auto">
+              {rulesTab === 'glossary' ? (
+                <GlossaryDirectory initialHighlightId={glossaryHighlightId} />
+              ) : (
+                <ul className="space-y-2 list-disc pl-4 leading-relaxed text-[12.5px]">
+                  <li>
+                    <strong>Zero Mana:</strong> 1 Invocação Normal por turno em uma Zona de Invocação vazia (2 no 1.º turno do 2.º jogador). <strong>Convocar</strong> entra por efeito sem gastar a Invocação Normal.
+                  </li>
+                  <li>
+                    <strong>Invocação vs. Classe:</strong> Invocação é a categoria da unidade; <em>Monstro, Guerreiro, Guardião, Mago</em> e <em>Ladino</em> são classes.
+                  </li>
+                  <li>
+                    <strong>Preparação:</strong> Invocações sobrevivem a 1 turno completo do oponente antes de atacar ou sofrer <strong>Sacrifício</strong> voluntário.
+                  </li>
+                  <li>
+                    <strong>Combate:</strong> Compara ATK na mesma coluna. Empate destrói ambos (0 dano). Coluna vazia causa <code>floor(ATK / 3)</code> direto aos PV.
+                  </li>
+                  <li>
+                    <strong>Mover vs. Reposicionar:</strong> <strong>Mover</strong> vai para coluna vazia (destrói Equipamentos e limpa modificadores persistentes); <strong>Reposicionar</strong> troca duas aliadas ocupadas preservando tudo. Colunas 1 e 4 nunca são adjacentes.
+                  </li>
+                  <li>
+                    <strong>Modificador Único vs. ATK de Combate:</strong> Máximo de 1 modificador persistente de ATK por Invocação; bônus exclusivos de combate somam normalmente.
+                  </li>
+                  <li>
+                    <strong>Reciclagem:</strong> 1×/turno, se deck &gt; 5, descarte 1 Magia Instantânea não ativável (exceto Resposta) para comprar 1.
+                  </li>
+                </ul>
+              )}
+            </div>
           </div>
         </div>
       )}
@@ -3925,7 +4027,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
                 <p className="text-base font-bold text-[#F4EFE4] mt-0.5">{game.turnNumber}</p>
               </div>
               <div className="p-3 bg-[#0E1116] border border-white/10">
-                <p className="text-[#8E877A]">Monstros Destruídos</p>
+                <p className="text-[#8E877A]">Invocações Destruídas</p>
                 <p className="text-base font-bold text-[#F4EFE4] mt-0.5">
                   {game.monstersDestroyed.player}
                 </p>

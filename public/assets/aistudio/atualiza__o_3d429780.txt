@@ -1,0 +1,953 @@
+# ESTRELA OCA
+
+# Sistema Editorial, Glossário e Diretrizes de Criação de Cartas
+
+**Documento normativo — Frente 3**
+
+**Objetivo:** aprimorar a comunicação das regras, reduzir a extensão dos textos, estabelecer palavras-chave consistentes e criar um padrão permanente para a produção de novas cartas.
+
+**Princípio fundamental:** preservar integralmente o jogo existente. Esta revisão não autoriza alterações de mecânicas, atributos, custos, condições, duração, alvos, balanceamento ou funcionamento das cartas.
+
+---
+
+# PARTE I — ORGANIZAÇÃO DO CONHECIMENTO
+
+## 1. Os três níveis de informação
+
+O Estrela Oca deverá manter três níveis distintos de documentação.
+
+### 1.1. GDD — conhecimento interno
+
+O GDD é a fonte técnica e normativa do desenvolvimento.
+
+Deve conter:
+
+- Todas as regras e exceções.
+- Funcionamento exato das mecânicas.
+- Interações entre efeitos.
+- Valores, fórmulas e limites.
+- Condições de ativação.
+- Duração e encerramento dos efeitos.
+- Regras de prioridade e resolução.
+- Interações entre cartas.
+- Comportamento da IA.
+- Regras de persistência e progressão.
+- Decisões de balanceamento.
+- Histórico de alterações.
+
+O GDD pode utilizar termos técnicos, exemplos extensos e explicações detalhadas.
+
+**Não deve ser utilizado diretamente como fonte de textos exibidos nas cartas.**
+
+Uma explicação técnica necessária para o desenvolvedor não precisa aparecer para o jogador.
+
+### 1.2. Manual do jogador — conhecimento público
+
+O manual deve ensinar o funcionamento do jogo sem exigir que o jogador leia o GDD.
+
+Deve conter:
+
+- Estrutura do tabuleiro.
+- Turnos e fases.
+- Invocações.
+- Combate.
+- Movimentação.
+- Sacrifícios.
+- Equipamentos.
+- Magias.
+- Respostas.
+- Transformações.
+- Crescimento.
+- Palavras-chave.
+- Condições especiais.
+- Exemplos de funcionamento.
+
+O manual deve explicar as regras uma única vez, de maneira acessível.
+
+Também deverá existir um glossário consultável durante a partida, permitindo que o jogador descubra o significado de qualquer palavra-chave.
+
+### 1.3. Texto das cartas — conhecimento imediato
+
+O texto da carta deve comunicar sua função particular.
+
+A estrutura recomendada é:
+
+**Condição → Ação → Resultado → Limite ou exceção indispensável.**
+
+Exemplo:
+
+Em vez de repetir o funcionamento completo de uma Invocação Especial, uma carta poderá simplesmente informar:
+
+> Ao entrar em campo, Invoque Especialmente um monstro aliado da sua mão com ATK 3 ou menos.
+
+O manual explica o funcionamento geral da Invocação Especial. A carta apresenta somente a condição específica.
+
+A carta nunca deverá depender de uma informação que não esteja documentada no manual ou no glossário.
+
+---
+
+# PARTE II — SISTEMA DE PALAVRAS-CHAVE
+
+## 2. Filosofia das palavras-chave
+
+O Estrela Oca utilizará palavras-chave para condensar mecânicas recorrentes.
+
+Entretanto, não queremos transformar cada habilidade em um termo especial.
+
+Uma palavra-chave deverá existir quando:
+
+1. Representar uma mecânica que aparece repetidamente.
+2. Possuir funcionamento suficientemente consistente.
+3. Ser mais fácil de compreender que a explicação extensa que substitui.
+4. Poder ser reutilizada por diferentes arquétipos.
+5. Continuar fazendo sentido caso novas facções sejam adicionadas.
+6. Não criar ambiguidade com palavras já utilizadas pelo jogo.
+
+### 2.1. Palavras genéricas, não palavras de facção
+
+As palavras-chave pertencem ao vocabulário do Estrela Oca, não aos arquétipos.
+
+Uma mecânica criada inicialmente para os Ferrúneos poderá ser utilizada futuramente pela Companhia do Elo, pelos Despertos de Orun ou por uma nova facção.
+
+A palavra-chave não deve carregar uma identidade temática exclusiva.
+
+Exemplo:
+
+Se criarmos uma palavra-chave para anexar equipamentos, ela deverá funcionar para qualquer carta que utilize essa mecânica, independentemente da facção.
+
+O nome da facção pode aparecer na condição ou no efeito, mas não deve ser incorporado artificialmente ao nome da palavra-chave.
+
+### 2.2. Português natural
+
+Todas as palavras-chave deverão utilizar português.
+
+Não utilizar termos em inglês apenas porque são conhecidos em outros card games.
+
+Também evitar traduções literais que não façam sentido naturalmente.
+
+A palavra precisa ser:
+
+- Fácil de pronunciar.
+- Fácil de reconhecer.
+- Curta.
+- Intuitiva.
+- Compatível com outras mecânicas.
+- Consistente com o vocabulário já utilizado.
+
+Não utilizar nomes excessivamente fantasiosos quando uma palavra comum comunicar melhor a regra.
+
+A fantasia sombria pertence à ambientação, aos nomes das cartas e à apresentação visual. O vocabulário das regras precisa ser funcional.
+
+## 3. Vocabulário inicial proposto
+
+A seguinte tabela apresenta os termos que devemos considerar como base do glossário.
+
+**Importante:** são propostas editoriais. Antes da implementação, cada definição deverá ser confrontada com as regras efetivamente implementadas no GDD e no motor. Não se deve introduzir uma nova mecânica por causa de uma palavra-chave.
+
+| Termo              | Função de comunicação                                               |
+| ------------------ | ------------------------------------------------------------------- |
+| Invocar            | Colocar um monstro em campo                                         |
+| Invocação Especial | Invocação realizada por um efeito ou regra especial                 |
+| Mover              | Deslocar um monstro para outra coluna                               |
+| Trocar de Posição  | Trocar a posição de dois monstros                                   |
+| Equipar            | Anexar um equipamento a um monstro                                  |
+| Sacrificar         | Retirar voluntariamente um monstro para cumprir uma ação ou efeito  |
+| Transformar        | Substituir uma forma de criatura por outra                          |
+| Crescimento        | Representar progressão por estágios ou marcadores, quando aplicável |
+| Resposta           | Identificar uma carta ou ação utilizada na janela de resposta       |
+| Permanente         | Identificar o tipo de carta e sua condição de permanência           |
+
+Esses termos não devem ser automaticamente tratados como novas palavras-chave de mecânica.
+
+Alguns já são nomes de ações, tipos de carta ou regras existentes. A função desta lista é estabelecer um vocabulário consistente.
+
+### 3.1. Palavras-chave formais
+
+Uma palavra somente será classificada como palavra-chave formal quando possuir uma definição própria no glossário.
+
+A apresentação poderá utilizar um destaque visual discreto, mas sem transformar cada termo em um ícone indecifrável.
+
+Exemplo de apresentação:
+
+**Transformar** — Substituir uma criatura por sua forma correspondente, conforme as regras de transformação.
+
+**Equipar** — Anexar um equipamento a um monstro, respeitando as regras de equipamentos.
+
+A definição completa deverá explicar condições, limites e exceções.
+
+### 3.2. Gatilhos não precisam ser palavras-chave
+
+Não transformar automaticamente todos os momentos de ativação em palavras-chave.
+
+Expressões como:
+
+- Ao entrar em campo.
+- Ao ser destruído.
+- No início da sua Fase de Ação.
+- No início da Fase Final.
+- Quando vencer um combate.
+- Quando outro monstro aliado entrar em campo.
+
+Podem continuar como linguagem natural padronizada.
+
+Elas são fáceis de entender e não precisam de nomes artificiais.
+
+### 3.3. Não criar palavras-chave redundantes
+
+Não criar dois termos diferentes para ações que possuem o mesmo funcionamento.
+
+Também não criar palavras-chave apenas para abreviar expressões muito pequenas.
+
+Exemplo:
+
+Se uma regra pode ser explicada naturalmente em três ou quatro palavras, uma palavra-chave acompanhada de uma definição extensa provavelmente não oferece vantagem.
+
+---
+
+# PARTE III — REGRAS PARA CRIAÇÃO DE NOVAS MECÂNICAS
+
+## 4. Liberdade de criação com controle de complexidade
+
+O Estrela Oca não deverá limitar sua criatividade a um conjunto fechado de mecânicas.
+
+Novos arquétipos poderão introduzir:
+
+- Novos tipos de interação.
+- Novas condições.
+- Novos recursos.
+- Novas formas de crescimento.
+- Novos efeitos de campo.
+- Novos gatilhos.
+- Novas relações entre criaturas.
+- Novas formas de utilizar as zonas.
+- Novas mecânicas estratégicas.
+
+Entretanto, a criação de uma mecânica deve considerar o custo de complexidade que ela adiciona ao jogo.
+
+Uma mecânica nova não é ruim por ser complexa.
+
+Ela se torna problemática quando sua complexidade não proporciona profundidade estratégica proporcional.
+
+## 5. Quando uma mecânica merece existir?
+
+Toda mecânica nova deverá responder às seguintes perguntas:
+
+1. Qual experiência estratégica ela proporciona?
+2. Que decisão nova oferece ao jogador?
+3. Ela cria uma possibilidade interessante ou apenas adiciona uma condição?
+4. Já existe alguma mecânica que realiza praticamente a mesma função?
+5. Pode ser construída utilizando regras existentes?
+6. Quantas outras cartas precisam explicá-la?
+7. É possível compreendê-la sem ler um parágrafo extenso?
+8. Pode ser reutilizada por outros arquétipos?
+9. Sua existência cria novas interações difíceis de acompanhar?
+10. O ganho estratégico justifica a complexidade adicional?
+
+Não é necessário que toda mecânica seja universal.
+
+Algumas podem ser exclusivas de um arquétipo por razões de identidade. O que deve ser universal é a linguagem e a possibilidade de compreender a regra.
+
+## 6. Classificação das mecânicas
+
+Toda mecânica deverá ser classificada em uma destas categorias.
+
+### A. Regra universal
+
+Funcionamento que faz parte da estrutura principal do jogo.
+
+Exemplos:
+
+- Regras de combate.
+- Regras de movimentação.
+- Regras de invocação.
+- Limites gerais de PV.
+- Funcionamento das zonas.
+
+Não precisa ser explicado integralmente em cada carta.
+
+### B. Mecânica compartilhada
+
+Regra que aparece em diferentes cartas e pode ser reutilizada.
+
+Exemplos:
+
+- Equipamentos.
+- Transformações.
+- Crescimento.
+- Efeitos desencadeados por destruição.
+- Interações de movimentação.
+
+Pode receber palavra-chave quando isso melhorar a compreensão.
+
+### C. Mecânica característica de arquétipo
+
+Mecânica que estabelece a identidade estratégica de uma facção.
+
+Pode ser exclusiva, desde que:
+
+- Tenha uma definição clara.
+- Não exija explicações repetidas desnecessariamente.
+- Não contradiga regras gerais sem deixar isso explícito.
+- Não crie exceções difíceis de acompanhar.
+
+### D. Efeito exclusivo de carta
+
+Habilidade particular que não precisa se tornar uma mecânica global.
+
+Exemplos:
+
+- Uma criatura que recebe ATK em uma condição específica.
+- Uma magia que destrói determinado tipo de carta.
+- Um monstro que altera o resultado de um combate.
+
+Não criar uma palavra-chave para cada efeito exclusivo.
+
+## 7. Quando criar uma nova palavra-chave?
+
+Uma nova palavra-chave deverá passar por esta avaliação:
+
+| Critério       | Pergunta                                              |
+| -------------- | ----------------------------------------------------- |
+| Reutilização   | A mecânica poderá aparecer em outras cartas?          |
+| Clareza        | O nome comunica intuitivamente o funcionamento?       |
+| Economia       | A palavra substitui uma explicação realmente extensa? |
+| Consistência   | Sua definição é estável?                              |
+| Universalidade | Poderá ser utilizada por outras facções?              |
+| Necessidade    | Uma expressão comum não resolveria melhor?            |
+
+Se a mecânica for utilizada somente uma vez, normalmente deverá permanecer como texto normal.
+
+Uma exceção é uma mecânica suficientemente importante para a identidade do jogo, mesmo que ainda tenha poucas cartas. Nesse caso, a decisão deverá ser justificada.
+
+## 8. Reutilização obrigatória
+
+Antes de aprovar uma palavra-chave, verificar se já existe outra que representa a mesma ação.
+
+Manter um glossário centralizado e atualizado.
+
+Toda nova palavra-chave deverá possuir:
+
+- Nome oficial em português.
+- Definição curta.
+- Definição completa.
+- Exemplos de utilização.
+- Regras de interação.
+- Exceções.
+- Arquétipos que atualmente a utilizam.
+- Identificação de sua natureza: universal, compartilhada ou característica de arquétipo.
+
+A lista de arquétipos usuários é informativa. Não deve fazer parte da definição da palavra-chave.
+
+---
+
+# PARTE IV — PADRÃO DE REDAÇÃO DAS CARTAS
+
+## 9. Estrutura obrigatória
+
+Toda carta deverá utilizar uma redação direta.
+
+A ordem preferencial é:
+
+1. Momento ou condição.
+2. Alvo ou requisito.
+3. Ação.
+4. Resultado.
+5. Limite ou exceção indispensável.
+
+Exemplo:
+
+> Ao entrar em campo, escolha um monstro aliado. Ele recebe +2 ATK até o fim do turno.
+
+Não inverter a ordem sem necessidade.
+
+Evitar introduções narrativas dentro do texto de regras.
+
+A ambientação deve permanecer no campo de texto narrativo da carta.
+
+## 10. Regras de escrita
+
+### 10.1. Frases curtas
+
+Preferir frases curtas e independentes.
+
+Evitar parágrafos que misturam diversas condições.
+
+Quando uma carta possui mais de um efeito, separar visualmente as habilidades.
+
+### 10.2. Verbos diretos
+
+Preferir:
+
+- Destrua.
+- Compre.
+- Escolha.
+- Invoque.
+- Mova.
+- Equipe.
+- Remova.
+- Restaure.
+- Receba.
+- Transforme.
+
+Evitar construções indiretas como:
+
+"Esta carta permite que você possa realizar..."
+
+Preferir:
+
+"Você pode..."
+
+### 10.3. Evitar repetições
+
+Não repetir:
+
+- Regras universais.
+- Características já indicadas pelo tipo da carta.
+- Limites globais.
+- Funcionamentos padronizados.
+- Informações já representadas visualmente.
+
+Entretanto, uma informação deverá permanecer na carta quando for uma exceção, uma condição particular ou uma restrição que possa surpreender o jogador.
+
+### 10.4. Limites precisam ser explícitos
+
+Preservar expressões como:
+
+- 1 vez por turno.
+- 1 vez por combate.
+- 1 por ataque.
+- Até o fim do turno.
+- Até o fim da partida.
+- Máximo de 3.
+- Enquanto esta carta permanecer em campo.
+
+Não eliminar limites para encurtar textos.
+
+### 10.5. Alvos e condições
+
+Nunca utilizar expressões vagas como:
+
+- Um alvo válido.
+- Uma criatura adequada.
+- Um efeito aplicável.
+
+Identificar o alvo e sua condição sempre que necessário.
+
+### 10.6. Evitar abreviações obscuras
+
+Não utilizar abreviações como ATK, PV ou nomes de fases de maneira inconsistente.
+
+Preservar as abreviações que já pertencem ao vocabulário do jogo, desde que estejam explicadas no manual.
+
+Não criar abreviações novas para economizar caracteres.
+
+## 11. Texto principal e inspeção
+
+A face da carta deverá privilegiar a compreensão rápida.
+
+A inspeção poderá apresentar explicações adicionais, desde que não esconda uma regra indispensável.
+
+A divisão será:
+
+**Texto principal**
+
+- Efeito.
+- Condições.
+- Alvos.
+- Duração.
+- Limites.
+- Exceções relevantes.
+
+**Inspeção**
+
+- Definição de palavras-chave.
+- Explicações complementares.
+- Interações importantes.
+- Detalhes de funcionamento já documentados.
+
+A inspeção não deverá funcionar como uma segunda versão contraditória do texto principal.
+
+---
+
+# PARTE V — CONTROLE DE COMPLEXIDADE
+
+## 12. Não estabelecer limite artificial de palavras
+
+O Estrela Oca não deverá impor um limite rígido de palavras por carta.
+
+Uma carta lendária poderá exigir mais explicações que uma carta comum.
+
+Uma carta com dois efeitos independentes poderá precisar de mais espaço.
+
+O objetivo não é tornar todas as cartas igualmente curtas.
+
+O objetivo é fazer com que cada palavra tenha uma função.
+
+### 12.1. Faixas editoriais de atenção
+
+Utilizar as seguintes referências para identificar problemas:
+
+| Palavras no efeito | Avaliação                  |
+| ------------------ | -------------------------- |
+| 1–20               | Compacto                   |
+| 21–35              | Normal                     |
+| 36–45              | Exige revisão              |
+| 46–60              | Exige justificativa        |
+| Acima de 60        | Exige auditoria individual |
+
+Essas faixas não são limites de criação nem critérios de balanceamento.
+
+Uma carta pode ultrapassar 60 palavras quando sua complexidade for necessária.
+
+Entretanto, ela não poderá manter um texto longo simplesmente porque foi escrito dessa maneira originalmente.
+
+### 12.2. Complexidade mecânica versus complexidade textual
+
+São problemas diferentes.
+
+Uma carta pode ter uma mecânica complexa e um texto excelente.
+
+Outra pode possuir uma mecânica simples e uma redação ruim.
+
+A revisão deverá identificar se o problema está:
+
+- Na mecânica.
+- Na redação.
+- Na repetição de regras.
+- Na organização visual.
+- Na quantidade de efeitos independentes.
+
+Não alterar uma mecânica apenas para atingir uma meta de palavras.
+
+Se a mecânica realmente parecer excessivamente complexa, registrar uma sugestão de design separada, sem alterar a carta durante a revisão editorial.
+
+## 13. Orçamento de complexidade para novas cartas
+
+Ao criar uma carta, avaliar:
+
+- Quantas condições independentes possui?
+- Quantos momentos de ativação diferentes possui?
+- Quantos alvos diferentes pode selecionar?
+- Quantas exceções introduz?
+- Quantas interações especiais precisa explicar?
+- Quantos efeitos diferentes acontecem simultaneamente?
+
+Atenção especial para cartas que acumulam muitas condições.
+
+Exemplo de estrutura problemática:
+
+Uma carta que ativa em três fases diferentes, exige duas condições de campo, verifica a raridade do alvo, utiliza um marcador próprio, altera o ATK e modifica uma regra de combate.
+
+Isso não é automaticamente proibido.
+
+Mas cada componente deve justificar sua presença.
+
+Não adicionar condições apenas para tornar uma carta aparentemente mais sofisticada.
+
+## 14. Novas mecânicas não devem gerar inflação sistêmica
+
+Uma mecânica nova deve ser avaliada pelo impacto em todo o jogo.
+
+Considerar:
+
+- Se precisa de um novo indicador permanente.
+- Se exige uma nova janela de interação.
+- Se precisa de um novo menu.
+- Se exige uma nova palavra-chave.
+- Se cria novas exceções para regras existentes.
+- Se precisa de explicações repetidas em outras cartas.
+- Se aumenta significativamente a carga de decisões do jogador.
+
+Preferir aproveitar sistemas existentes quando isso não comprometer a mecânica.
+
+Não criar um novo recurso, contador, menu ou tipo de carta apenas para resolver um problema que pode ser resolvido pelo funcionamento atual.
+
+Por outro lado, não sacrificar uma mecânica interessante apenas para evitar adicionar um sistema novo.
+
+A decisão deve considerar o ganho real para o jogo.
+
+---
+
+# PARTE VI — PADRONIZAÇÃO POR CATEGORIA DE CARTA
+
+## 15. Monstros
+
+O texto dos monstros deve destacar:
+
+- Habilidade principal.
+- Condição de ativação.
+- Resultado.
+- Limites.
+- Restrições próprias.
+
+Não repetir informações sobre a classe ou o tipo da criatura quando já estiverem indicadas visualmente.
+
+Evitar acumular habilidades passivas, gatilhos e condições em um único parágrafo.
+
+## 16. Magias instantâneas
+
+Priorizar:
+
+- Ação principal.
+- Alvo.
+- Condição de utilização.
+- Consequência.
+
+Uma magia que possui duas possibilidades deve apresentar a escolha claramente.
+
+Exemplo:
+
+> Escolha 1: destrua uma Magia Permanente inimiga ou compre 1 carta se o oponente não controlar nenhuma.
+
+Não criar menus textuais desnecessários para escolhas simples.
+
+## 17. Magias permanentes
+
+Explicar:
+
+- O efeito contínuo ou desencadeado.
+- A área ou coluna afetada.
+- As condições de funcionamento.
+- O momento em que o efeito deixa de funcionar, quando necessário.
+
+Não repetir que a carta ocupa a zona de magia se isso já for indicado pelo tipo e pela interface.
+
+## 18. Equipamentos
+
+Separar o que é regra geral do que é particular.
+
+O manual deverá explicar:
+
+- Anexação.
+- Compatibilidade.
+- Ocupação de zonas.
+- Destruição.
+- Remoção.
+- Interações com movimentação.
+
+A carta deverá explicar somente:
+
+- Quem pode receber o equipamento.
+- Qual benefício oferece.
+- Qual condição específica possui.
+- Quais limitações exclusivas apresenta.
+
+Não repetir a definição de equipamento comum em todas as cartas.
+
+## 19. Cartas de Resposta
+
+O texto deve começar identificando claramente a condição que permite a resposta.
+
+Padrão:
+
+**Resposta — Quando [condição]\: [ação e resultado].**
+
+Preservar:
+
+- Evento que permite a resposta.
+- Alvo.
+- Condição de ativação.
+- Limite.
+- Resultado.
+
+Não confundir a palavra Resposta com a descrição de uma habilidade genérica.
+
+## 20. Heróis
+
+Os Heróis podem possuir efeitos mais elaborados, mas sua apresentação precisa priorizar a habilidade que define sua identidade.
+
+Não utilizar o texto da carta para repetir a descrição narrativa do personagem.
+
+A contrapartida deverá aparecer separadamente quando for uma restrição importante.
+
+---
+
+# PARTE VII — REVISÃO DO CATÁLOGO EXISTENTE
+
+## 21. Auditoria das 126 cartas
+
+Todas as cartas existentes deverão passar pela mesma metodologia.
+
+Nenhuma carta será alterada automaticamente apenas por ultrapassar uma faixa de palavras.
+
+A revisão deverá avaliar individualmente:
+
+1. Texto atual.
+2. Funcionamento efetivo no GDD.
+3. Funcionamento implementado no motor.
+4. Informações repetidas.
+5. Possibilidade de utilização de palavras-chave existentes.
+6. Clareza do texto.
+7. Preservação integral da mecânica.
+8. Necessidade de revisão de design separada.
+
+### 21.1. Prioridade de revisão
+
+**Primeiro grupo — expansão**
+
+Priorizar as cartas #64–126, especialmente:
+
+- Miríades.
+- Companhia do Elo.
+- Círculo da Seiva.
+
+São os conjuntos com maior concentração de textos extensos.
+
+**Segundo grupo — catálogo original**
+
+Revisar as cartas #1–63 para estabelecer uniformidade de linguagem.
+
+O objetivo não é necessariamente encurtar todas elas, mas eliminar inconsistências de redação e repetições.
+
+### 21.2. Exemplos de revisão
+
+As cartas deverão ser avaliadas considerando o contexto completo das regras.
+
+Exemplo: um equipamento não precisa explicar novamente que não ocupa a zona de magia se essa informação já estiver coberta pelo seu tipo.
+
+Exemplo: uma carta que utiliza Invocação Especial não precisa explicar novamente o funcionamento geral dessa invocação.
+
+Exemplo: uma carta que utiliza Troca de Posição não precisa repetir todas as consequências universais da troca.
+
+Entretanto, se uma carta estabelecer uma exceção, ela deverá continuar informando essa exceção.
+
+### 21.3. Relatório por carta
+
+Manter uma tabela de acompanhamento:
+
+| Campo                 | Informação                              |
+| --------------------- | --------------------------------------- |
+| ID e nome             | Identificação da carta                  |
+| Arquétipo             | Facção                                  |
+| Texto original        | Redação anterior                        |
+| Texto revisado        | Nova redação                            |
+| Palavras-chave        | Termos utilizados                       |
+| Alterações editoriais | O que foi removido ou reorganizado      |
+| Verificação mecânica  | Se todas as condições foram preservadas |
+| Status                | Pendente, revisada ou validada          |
+
+---
+
+# PARTE VIII — APRESENTAÇÃO E ACESSIBILIDADE
+
+## 22. Palavras-chave na interface
+
+O glossário deverá ser acessível durante a partida.
+
+Quando uma palavra-chave aparecer:
+
+- Deve ser reconhecível.
+- Deve permitir consulta rápida.
+- Não deve exigir sair da partida.
+- Deve possuir uma definição curta.
+- Deve permitir acesso à explicação completa.
+
+Não depender exclusivamente de cores ou símbolos.
+
+Um jogador precisa compreender o efeito mesmo sem reconhecer o ícone.
+
+## 23. Tipografia
+
+Não utilizar texto minúsculo como solução permanente para cartas extensas.
+
+A prioridade deverá ser:
+
+1. Melhorar a redação.
+2. Remover repetições.
+3. Organizar os efeitos.
+4. Utilizar palavras-chave apropriadas.
+5. Ajustar a disposição do conteúdo.
+6. Ajustar a tipografia.
+
+A arte não deverá ser excessivamente coberta pelo texto.
+
+O texto deverá preservar a legibilidade sem esconder o elemento de destaque da ilustração.
+
+## 24. Hierarquia visual
+
+Quando uma carta possuir múltiplos efeitos, utilizar separação visual.
+
+Exemplo:
+
+**Ao entrar em campo:** compre 1 carta.
+
+**1 vez por turno:** escolha um monstro aliado. Ele recebe +1 ATK até o fim do turno.
+
+Isso é preferível a colocar todas as condições em um único parágrafo.
+
+Não criar uma coleção de ícones sem explicação.
+
+A interface deve complementar a linguagem, não substituí-la.
+
+---
+
+# PARTE IX — CONTROLE DE QUALIDADE E EXPANSÕES FUTURAS
+
+## 25. Processo obrigatório de criação de novas cartas
+
+Toda nova carta deverá passar por esta sequência:
+
+**Etapa 1 — Design**
+
+Definir a função estratégica, a identidade, o efeito e a relação com o arquétipo.
+
+**Etapa 2 — Verificação de mecânicas**
+
+Verificar se utiliza regras existentes ou se realmente introduz uma mecânica nova.
+
+**Etapa 3 — Consulta ao glossário**
+
+Verificar se existe palavra-chave adequada.
+
+**Etapa 4 — Redação**
+
+Escrever o efeito utilizando linguagem direta.
+
+**Etapa 5 — Verificação de complexidade**
+
+Avaliar condições, gatilhos, exceções e quantidade de efeitos.
+
+**Etapa 6 — Conferência no GDD**
+
+Confirmar que o texto representa exatamente o funcionamento pretendido.
+
+**Etapa 7 — Conferência no motor**
+
+Verificar se a implementação executa o efeito conforme descrito.
+
+**Etapa 8 — Revisão de apresentação**
+
+Avaliar legibilidade, tamanho, hierarquia e necessidade de inspeção complementar.
+
+**Etapa 9 — Aprovação**
+
+Somente depois dessas verificações a carta será considerada pronta.
+
+## 26. Checklist obrigatório
+
+Antes de aprovar uma carta nova, responder:
+
+- [ ] O efeito possui uma função estratégica clara?
+- [ ] Todas as condições estão explícitas?
+- [ ] O alvo está identificado?
+- [ ] A duração está correta?
+- [ ] Os limites estão explícitos?
+- [ ] As exceções estão preservadas?
+- [ ] O texto utiliza o vocabulário oficial?
+- [ ] Existe alguma palavra-chave apropriada?
+- [ ] A palavra-chave já existe ou sua criação foi justificada?
+- [ ] O texto evita repetir regras universais?
+- [ ] A mecânica não está criando redundância?
+- [ ] A complexidade é proporcional ao benefício estratégico?
+- [ ] O texto corresponde ao funcionamento do motor?
+- [ ] A inspeção complementa a carta sem esconder regras essenciais?
+- [ ] A carta continua compreensível sem consultar o GDD?
+
+## 27. Atualização do glossário
+
+Sempre que uma palavra-chave for criada ou modificada, atualizar:
+
+- Manual do jogador.
+- Glossário.
+- Documentação do GDD.
+- Referências de utilização nas cartas.
+- Testes e documentação técnica, quando aplicável.
+
+Nunca permitir que uma palavra-chave tenha definições diferentes em cartas distintas.
+
+---
+
+# PARTE X — PRESERVAÇÃO DO JOGO EXISTENTE
+
+## 28. O que esta revisão NÃO autoriza
+
+Esta atualização é editorial e estrutural.
+
+Não autoriza:
+
+- Alterar ATK.
+- Alterar PV.
+- Alterar custos.
+- Alterar condições de ativação.
+- Alterar duração.
+- Alterar alvos.
+- Alterar limites.
+- Alterar probabilidades.
+- Alterar consequências.
+- Alterar condições de vitória.
+- Alterar regras de combate.
+- Alterar regras de movimentação.
+- Alterar o funcionamento de equipamentos.
+- Alterar as mecânicas de transformação.
+- Alterar o funcionamento do crescimento.
+- Alterar a identidade dos arquétipos.
+- Alterar o balanceamento dos decks.
+
+Nenhuma regra poderá ser removida simplesmente porque ocupa espaço no texto.
+
+Quando uma informação sair da carta, deverá existir uma regra correspondente, documentada e acessível ao jogador.
+
+A revisão deve preservar a equivalência mecânica entre a versão anterior e a versão revisada.
+
+## 29. Fonte de verdade
+
+Em caso de divergência:
+
+1. A implementação e o GDD devem ser confrontados para identificar o comportamento atualmente existente.
+2. O GDD aprovado define a intenção normativa da mecânica.
+3. O motor deve ser corrigido caso esteja divergente do GDD.
+4. O manual deve refletir as regras aprovadas.
+5. O texto da carta deve refletir o manual e a mecânica específica.
+
+Não utilizar um texto antigo como justificativa para manter um erro de implementação.
+
+Entretanto, não aproveitar uma revisão editorial para mudar silenciosamente o comportamento do jogo.
+
+Qualquer divergência deverá ser registrada e encaminhada separadamente para decisão.
+
+---
+
+# PARTE XI — RESULTADO ESPERADO
+
+## 30. O que queremos alcançar
+
+Ao concluir esta revisão, o Estrela Oca deverá possuir:
+
+- Um GDD técnico independente do manual.
+- Um manual de regras acessível ao jogador.
+- Um glossário centralizado em português.
+- Um conjunto consistente de palavras-chave.
+- Textos mais curtos e claros.
+- Menos repetição entre cartas.
+- Maior legibilidade.
+- Melhor aproveitamento das ilustrações.
+- Um padrão permanente para novas cartas.
+- Liberdade para criar mecânicas novas sem inflar desnecessariamente o jogo.
+
+O objetivo não é tornar o Estrela Oca mais simples mecanicamente.
+
+O objetivo é tornar sua complexidade mais fácil de compreender.
+
+## 31. Princípio definitivo do projeto
+
+O Estrela Oca deverá seguir esta filosofia:
+
+**Complexidade estratégica não precisa significar complexidade textual.**
+
+Uma carta pode apresentar uma decisão difícil, uma interação elaborada ou uma mecânica inédita sem precisar explicar novamente todas as regras que sustentam seu funcionamento.
+
+O jogador deve aprender o vocabulário do jogo progressivamente.
+
+As cartas devem utilizar esse vocabulário com consistência.
+
+O manual deve ensinar as regras.
+
+O GDD deve preservar todo o conhecimento necessário para desenvolver o jogo.
+
+E novas mecânicas devem ser bem-vindas sempre que acrescentarem uma experiência estratégica que justifique sua existência.
+
+**Não queremos remover a profundidade do Estrela Oca. Queremos remover as barreiras desnecessárias que impedem o jogador de percebê-la.**
+
+---
+
+**FIM DO DOCUMENTO — SISTEMA EDITORIAL E DIRETRIZES DE CARTAS — ESTRELA OCA**
