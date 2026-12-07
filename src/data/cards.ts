@@ -8,7 +8,7 @@ export type PlayableArchetype =
   | 'companhia'
   | 'seiva';
 export type Archetype = PlayableArchetype | 'independent';
-export type CardClass = 'Guerreiro' | 'Mago' | 'Guardião' | 'Ladino' | 'Monstro';
+export type CardClass = 'Guerreiro' | 'Mago' | 'Guardião' | 'Ladino' | 'Monstro' | 'Arqueiro';
 export type CardCategory = 'monster' | 'spell' | 'response';
 export type CardSubType =
   | 'monster'
@@ -238,14 +238,14 @@ export const ARCHETYPE_INDEPENDENT_PARCELS: Record<PlayableArchetype, number[]> 
   seiva: [120, 121, 122, 123, 124, 125, 126],
 };
 
-/** Official Pools (Doc Complementar 1.0.0 §10 + Expansão 126) */
+/** Official Pools (Doc Complementar 1.0.0 §10 + Expansão 126 + Expansão Final 150) */
 export const ARCHETYPE_POOLS: Record<Archetype, number[]> = {
-  ferruneos: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 55, 56],
-  vigilia: [13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 57, 58],
-  orun: [25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 59, 60],
-  miriades: [64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77],
-  companhia: [78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91],
-  seiva: [92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105],
+  ferruneos: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 55, 56, 127, 128, 139, 145],
+  vigilia: [13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 57, 58, 129, 130, 140, 146],
+  orun: [25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 59, 60, 131, 132, 141, 150],
+  miriades: [64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 133, 134, 142, 147],
+  companhia: [78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 135, 136, 143, 148],
+  seiva: [92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 137, 138, 144, 149],
   independent: [
     37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 61, 62, 63,
     106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124,
@@ -889,7 +889,7 @@ export const CARDS: CardDefinition[] = [
     cardClass: 'Guardião',
     category: 'monster',
     subType: 'monster',
-    baseAtk: 8,
+    baseAtk: 7,
     rarity: 'legendary',
     isHero: true,
     occupiesSpellZone: false,
@@ -902,7 +902,7 @@ export const CARDS: CardDefinition[] = [
       'A Estrela Oca caiu e partiu o céu; sob a montanha, ele apenas abriu os olhos.',
     downsideText:
       'Ao entrar: você perde 2 PV; o oponente compra 1 carta e pode Convocar da mão 1 Invocação de ATK base ≤ 4 em uma coluna vazia.',
-    roleSummary: 'Herói · 8 ATK; -2 PV, inimigo compra e pode Convocar ATK ≤ 4',
+    roleSummary: 'Herói · 7 ATK; -2 PV, inimigo compra e pode Convocar ATK ≤ 4',
     visualProfile: 'hero-obsidian-titan',
     materialProfile: 'stone',
     particleProfile: 'dust',
@@ -917,7 +917,7 @@ export const CARDS: CardDefinition[] = [
     cardClass: 'Guerreiro',
     category: 'monster',
     subType: 'monster',
-    baseAtk: 6,
+    baseAtk: 5,
     rarity: 'uncommon',
     isHero: false,
     occupiesSpellZone: false,
@@ -930,7 +930,7 @@ export const CARDS: CardDefinition[] = [
       'Seu passo não conquista terreno — exige que o solo inteiro se curve ao seu peso.',
     downsideText:
       'Enquanto estiver em campo, sua Coluna 4 não pode receber Invocação Normal nem Convocar.',
-    roleSummary: '6 ATK; bloqueia invocações na sua Coluna 4',
+    roleSummary: '5 ATK; bloqueia invocações na sua Coluna 4',
     visualProfile: 'runic-goliath',
     materialProfile: 'stone',
     particleProfile: 'runes',
@@ -945,7 +945,7 @@ export const CARDS: CardDefinition[] = [
     cardClass: 'Monstro',
     category: 'monster',
     subType: 'monster',
-    baseAtk: 6,
+    baseAtk: 5,
     rarity: 'epic',
     isHero: false,
     occupiesSpellZone: false,
@@ -956,7 +956,7 @@ export const CARDS: CardDefinition[] = [
       'Ao destruir uma Invocação inimiga em combate e permanecer em campo: pode destruir 1 Magia Permanente inimiga nesta coluna (incl. Equipamento).',
     flavorText:
       'Para suas mandíbulas, pedra rúnica e aço forjado têm o mesmo sabor seco.',
-    roleSummary: 'Ao abater em combate: pode destruir Permanente na coluna',
+    roleSummary: '5 ATK; ao abater em combate pode destruir Permanente na coluna',
     visualProfile: 'stone-devourer',
     materialProfile: 'stone',
     particleProfile: 'shards',
@@ -979,12 +979,12 @@ export const CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Invocações aliadas de Orun em colunas adjacentes não podem ser movidas por efeitos inimigos. Reposicionar continua permitido.',
+      'Invocações aliadas de Orun com ATK base ≤ 4 em colunas adjacentes não podem ser movidas por efeitos inimigos. Reposicionar continua permitido.',
     flavorText:
       'Onde o monólito projeta sombra, a terra se recusa a ceder um palmo.',
     downsideText:
       'Você não pode ativar Magia Permanente que ocupe a Zona de Magia desta coluna (Equipamentos comuns são permitidos).',
-    roleSummary: 'Protege Orun adjacentes de Mover; sela própria Zona de Magia',
+    roleSummary: 'Protege Orun adjacentes ATK base ≤ 4 de Mover; sela Zona de Magia',
     visualProfile: 'monolith-guardian',
     materialProfile: 'stone',
     particleProfile: 'runes',
@@ -1007,10 +1007,10 @@ export const CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Ao entrar em campo: se controlar outra Invocação de Orun com ATK base 5+, compre 1 carta.',
+      'Ao entrar em campo: se controlar outra Invocação de Orun com ATK base 6+ e tiver 3 ou menos cartas na mão, compre 1 carta.',
     flavorText:
       'Seguindo os gigantes, ele recolhe relíquias que dormiam há séculos sob o cascalho.',
-    roleSummary: 'Entrada: compra 1 com outra Orun ATK base 5+',
+    roleSummary: 'Entrada: compra 1 com outra Orun ATK base 6+ e mão ≤ 3',
     visualProfile: 'rock-excavator',
     materialProfile: 'stone',
     particleProfile: 'dust',
@@ -1033,10 +1033,10 @@ export const CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Efeitos inimigos não podem reduzir o ATK de Invocações aliadas de Orun com ATK base 6+ (nem remover seus bônus). Não impede a limpeza de Mover.',
+      'Efeitos inimigos que aplicariam penalidade de ATK a Invocações aliadas de Orun com ATK base 6+ reduzem essa penalidade em 1 (ex.: -2 vira -1; -1 é anulado). Não protege contra remoção ou suspensão de bônus positivos.',
     flavorText:
       'O vento desgasta a montanha em milênios; nenhuma maldição apressa o basalto.',
-    roleSummary: 'Orun ATK base 6+ imunes a redução de ATK inimiga',
+    roleSummary: 'Reduz em 1 penalidades inimigas de ATK em Orun ATK base 6+',
     visualProfile: 'basalt-bulwark',
     materialProfile: 'stone',
     particleProfile: 'dust',
@@ -1059,10 +1059,10 @@ export const CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Ao atacar uma Invocação inimiga com ATK atual 5+: +2 ATK neste combate.',
+      'Ao atacar uma Invocação inimiga com ATK atual 5+: +1 ATK neste combate.',
     flavorText:
       'Ignora os pequenos; nasceu apenas para partir aquilo que se julga inabalável.',
-    roleSummary: '+2 ATK de combate ao atacar Invocação 5+ ATK',
+    roleSummary: '+1 ATK de combate ao atacar Invocação 5+ ATK',
     visualProfile: 'column-breaker',
     materialProfile: 'stone',
     particleProfile: 'shards',
@@ -1085,10 +1085,10 @@ export const CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Ao ser invocada: pode Reposicionar duas Invocações aliadas em campo.',
+      'Ao entrar em campo: pode Reposicionar esta carta com 1 Invocação de Orun aliada em coluna adjacente.',
     flavorText:
       'Com um toque de cajado, as placas do chão deslizam como peças de um relógio antigo.',
-    roleSummary: 'Entrada: pode Reposicionar 2 aliadas',
+    roleSummary: 'Entrada: pode Reposicionar com Orun adjacente',
     visualProfile: 'seismic-herald',
     materialProfile: 'stone',
     particleProfile: 'runes',
@@ -1110,10 +1110,10 @@ export const CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Todas as Invocações em campo com ATK atual ≤ 3 recebem -1 ATK até o fim do turno.',
+      'Escolha 1 coluna. Todas as Invocações nessa coluna com ATK atual ≤ 3 (ambos os lados) recebem -1 ATK até o fim do turno.',
     flavorText:
       'Quando a crosta estremece, só permanece de pé quem aprendeu a criar raízes.',
-    roleSummary: '-1 ATK em todas as Invocações com ATK ≤ 3',
+    roleSummary: 'Escolhe 1 coluna: -1 ATK em Invocações com ATK ≤ 3',
     visualProfile: 'earth-tremor',
     materialProfile: 'stone',
     particleProfile: 'dust',
@@ -1135,10 +1135,10 @@ export const CARDS: CardDefinition[] = [
     countsAsPermanent: true,
     hasPermanentSeal: false,
     effectText:
-      'Equipe em uma Invocação aliada.\nUma vez, se a portadora seria destruída em combate, destrua esta carta em vez dela; a portadora fica em campo e você não perde PV nesse ataque.',
+      'Equipe em uma Invocação aliada.\nUma vez, se a portadora seria destruída em combate, destrua esta carta em vez dela; a portadora fica em campo, mas você sofre normalmente a perda de PV desse combate (sem dano em empate).',
     flavorText:
       'Ergue-se num instante, suporta o impossível e volta a ser poeira em silêncio.',
-    roleSummary: 'Equipamento: evita 1 destruição em combate e seu dano',
+    roleSummary: 'Equipamento: evita 1 destruição em combate (mantém perda de PV)',
     visualProfile: 'stone-wall',
     materialProfile: 'stone',
     particleProfile: 'shards',
@@ -1185,10 +1185,10 @@ export const CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Escolha 1 Invocação inimiga com modificador positivo de ATK: suspenda todos os seus bônus positivos apenas no próximo combate dela neste turno.',
+      'Escolha 1 Invocação inimiga com ATK base ≤ 4 e modificador positivo de ATK: suspenda seus bônus positivos apenas no próximo combate dela neste turno.',
     flavorText:
       'Quando o chão se parte sob a base, nenhuma bênção sustenta o golpe.',
-    roleSummary: 'Suspende bônus de ATK inimigo no próximo combate',
+    roleSummary: 'Suspende bônus de inimiga ATK base ≤ 4 no próximo combate',
     visualProfile: 'tectonic-fracture',
     materialProfile: 'stone',
     particleProfile: 'shards',

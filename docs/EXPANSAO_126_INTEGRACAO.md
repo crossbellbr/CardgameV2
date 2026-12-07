@@ -7,13 +7,13 @@
 ## 1. Resumo da Integração
 
 - **Cartas base (`#01–#63`):** preservadas integralmente (IDs, nomes, atributos, textos, *flavor texts*, mecânicas e as 63 ilustrações pintadas finais).
-- **Novas cartas (`#64–#126`):** 63 cartas adicionadas em `src/data/expansionCards.ts` e unificadas em `CARDS` (`src/data/cards.ts`), elevando o catálogo oficial para **126 cartas**.
+- **Novas cartas (`#64–#150`):** 63 cartas originais da expansão (`#64–#126`) + 24 cartas do lote Arqueiros & Respostas (`#127–#150`) em `src/data/expansionCards.ts`, unificadas em `CARDS` (`src/data/cards.ts`), elevando o catálogo oficial para **150 cartas** (6 arquétipos × `18` + `42` independentes).
 - **Novos arquétipos jogáveis (total: 6):**
-  1. **Miríades** (`miriades`) — `#51405F` / `#D2C4D9` / `#292630` · Pool `#64–#77` · Parcela independente `#106–#112` · Herói `#71 Quimera das Muitas Formas`.
-  2. **Companhia do Elo** (`companhia`) — `#365B59` / `#C99B59` / `#302B2B` · Pool `#78–#91` · Parcela independente `#113–#119` · Herói `#78 Mestre dos Laços`.
-  3. **Círculo da Seiva** (`seiva`) — `#31533D` / `#C78BA7` / `#26372D` (pólen `#D9C98F`) · Pool `#92–#105` · Parcela independente `#120–#126` · Herói `#100 Coração da Floresta`.
+  1. **Miríades** (`miriades`) — `#51405F` / `#D2C4D9` / `#292630` · Pool `#64–#77, #133, #134, #142, #147` (`18`) · Parcela independente `#106–#112` · Herói `#71 Quimera das Muitas Formas`.
+  2. **Companhia do Elo** (`companhia`) — `#365B59` / `#C99B59` / `#302B2B` · Pool `#78–#91, #135, #136, #143, #148` (`18`) · Parcela independente `#113–#119` · Herói `#78 Mestre dos Laços`.
+  3. **Círculo da Seiva** (`seiva`) — `#31533D` / `#C78BA7` / `#26372D` (pólen `#D9C98F`) · Pool `#92–#105, #137, #138, #144, #149` (`18`) · Parcela independente `#120–#126` · Herói `#100 Coração da Floresta`.
 - **Pool Independente:** `42` cartas (`21` originais + `21` novas `#106–#126`), **zero Heróis**, sem brasão de facção.
-- **Distribuição total de raridades (126 cartas):** Comum `24`, Incomum `32`, Rara `39`, Épica `25`, Lendária `6` (máximo de cópias possuíveis: `120 × 2 + 6 × 1 = 246`).
+- **Distribuição total de raridades (150 cartas):** Comum `30`, Incomum `44`, Rara `45`, Épica `25`, Lendária `6` (máximo de cópias possuíveis: `144 × 2 + 6 × 1 = 294`).
 - **Decks iniciais (7 totais):** adicionados `starter-miriades`, `starter-companhia` e `starter-seiva` (30 cartas cada, marcados como experimentais), preservando a escolha de 1 deck inicial no primeiro acesso e os demais gratuitos apenas para jogar.
 
 ---
@@ -47,7 +47,7 @@
 
 ---
 
-## 4. Estado das Ilustrações (`75/126` pintadas · `51` pendentes)
+## 4. Estado das Ilustrações (`75/150` pintadas · `75` pendentes)
 
 Foram produzidas e integradas **12 ilustrações pintadas (`3:4`, fantasia sombria estática)** da expansão em dois lotes (além das `63/63` da base):
 
@@ -67,23 +67,24 @@ Foram produzidas e integradas **12 ilustrações pintadas (`3:4`, fantasia sombr
 - `#92 Botão de Orvalho` (Círculo da Seiva) — `src/assets/images/card_botao_orvalho_1796588210106.jpg` (`object-[50%_38%]`)
 - `#103 Bosque de Raízes Cruzadas` (Círculo da Seiva) — `src/assets/images/card_bosque_raizes_1796588210983.jpg` (`object-[50%_46%]`)
 
-As demais **51 cartas da expansão** permanecem honestamente registradas como `pending_illustration` no `CARD_ART_MANIFEST`, com renderização vetorial geométrica provisória em `CardArtwork.tsx` e prompts prontos em `src/data/cardArtPrompts.ts`.
+As demais **75 cartas da expansão** (`51` de `#64–#126` + `24` de `#127–#150`) permanecem honestamente registradas como `pending_illustration` no `CARD_ART_MANIFEST`, com renderização vetorial geométrica provisória em `CardArtwork.tsx` e prompts prontos em `src/data/cardArtPrompts.ts`.
 
 ---
 
 ## 5. Pendências de Validação e Playtest
 
-- **Balanceamento competitivo (experimental):** rodar simulações em massa (ex.: centenas de duelos IA×IA por pareamento) para calibrar taxa de vitória entre os 6 arquétipos e decks híbridos.
-- **Playtest humano das novas janelas interativas:** testar manualmente cadeias de `#76`/`#77`/`#90`/`#91`/`#104`/`#105` em pilha LIFO múltipla, prompts encadeados de `#71 Quimera` e `#78 Mestre dos Laços`, e drag-and-drop de todas as 15 novas magias em resoluções desktop e mobile.
+- **Balanceamento competitivo (experimental):** rodar simulações em massa (ex.: centenas de duelos IA×IA por pareamento) para calibrar taxa de vitória entre os 6 arquétipos e decks híbridos após os 11 nerfs de Orun e o lote `#127–#150`.
+- **Playtest humano das novas janelas interativas:** testar manualmente cadeias de `#76`/`#77`/`#90`/`#91`/`#104`/`#105` e `#145–#150` em pilha LIFO múltipla, prompts encadeados de `#71 Quimera` e `#78 Mestre dos Laços`, e drag-and-drop de todas as magias (`#33`, `#139–#144`).
 - **Divergência conhecida em `#116 Falcão-Correio`:** o texto oficial pede `"uma Magia"`, enquanto o filtro do motor (`engine.ts`) aceita `category === 'spell' || category === 'response'` (mantido inalterado na Frente 3).
-- **Conclusão visual:** gerar e integrar as **51 ilustrações pintadas pendentes** em lotes subsequentes.
+- **Conclusão visual:** gerar e integrar as **75 ilustrações pintadas pendentes** em lotes subsequentes.
 
 ---
 
-## 6. Sincronização com Frentes 1, 2 e 3 (2026-12-06)
+## 6. Sincronização com Frentes 1, 2, 3 e Atualização 150 (2026-12-07)
 
 - **VFX e Heróis (Frentes 1–2):** todas as 3 novas facções têm paletas próprias em `vfxConfig.ts`, destaque de seleção por arquétipo, sequências exclusivas de Herói (`hero-quimera`, `hero-mestre`, `hero-coracao`) complementadas pela `summon-wave` expansiva e reação progressiva por distância (`frente2Logic.ts`).
 - **Equipamento e reposicionamento:** `#117 Sela de Couro Lunar` classificada como *Passivo Contínuo* no `CardInspectModal` (sem botão manual falso) e exibida na escadinha `5:7.1` com voo em arco; `#108 Cervo de Espelho` transporta equipamentos anexados durante o voo FLIP de `Reposicionar`.
 - **Apresentador híbrido:** `monster-transformed` é destacado no centro (`center`); `counter-added` (crescimento), `monsters-swapped` (*Reposicionar*) e `card-returned` (*Retornar*) aparecem no canto superior esquerdo (`side`) em fila FIFO.
-- **Revisão editorial e palavras-chave (Frente 3):** todas as 126 cartas enxugadas (`4.647` → `2.775` palavras, `-40,3%`), zero alterações mecânicas em `src/engine/engine.ts`, 10 palavras-chave oficiais em `src/data/glossary.ts` com tooltips estilo Hearthstone (`KeywordText.tsx`), caixas adjacentes de definição, Glossário pesquisável no duelo e no Manual Tático, e nomenclatura canônica `Invocação — <Classe>` / `Reposicionar`.
-- **Modos e testes:** integrados às 18 estratégias do gerador de oponentes e à Jornada Roguelike de 5 estágios (`SAVE_SCHEMA_VERSION = 3`). Suíte completa em **78/78 testes passando** (`npm test`).
+- **Revisão editorial e palavras-chave (Frente 3):** 10 palavras-chave oficiais em `src/data/glossary.ts` com tooltips estilo Hearthstone (`KeywordText.tsx`), caixas adjacentes de definição, Glossário pesquisável no duelo e no Manual Tático, e nomenclatura canônica `Invocação — <Classe>` / `Reposicionar`.
+- **Atualização 150 (`#127–#150` + Orun + Placas por Categoria):** classe `Arqueiro` (`#127–#138`, incl. par `#133 → #134`), 6 magias instantâneas de Arqueiro (`#139–#144`), 6 Cartas Resposta Raras (`#145–#150`), 11 nerfs obrigatórios de Orun (`#25–#34, #36`), retorno do pacote de Orun às odds padrão (`55/25/14/5/1%`) e placas de texto por categoria (`#12151A` / `#17232D` / `#2A191B`).
+- **Modos e testes:** integrados às 18 estratégias do gerador de oponentes e à Jornada Roguelike de 5 estágios (`SAVE_SCHEMA_VERSION = 3`). Ver `docs/REFERENCIA_ATUAL.md`.

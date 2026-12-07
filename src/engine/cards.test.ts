@@ -248,9 +248,9 @@ test('Response #57, #60, #62 strictly resolve WITHOUT auto-fallback if chosen co
     seed: 105,
     forceFirstPlayer: 'player',
   });
-  forceHand(s60, 'player', [26, 5, 60]); // Golias Rúnico (6, Orun), Aprendiz (2), Juramento (#60)
-  forceHand(s60, 'ai', [19]); // Rajada Repulsora
-  s60 = summon(s60, 'player', 26, 1);
+  forceHand(s60, 'player', [25, 5, 60]); // Titã de Obsidiana (7, Orun 6+), Aprendiz (2), Juramento (#60)
+  forceHand(s60, 'ai', [19]); // Rajada Repulsora (no monster <=4 in hand so #25 doesn't open opponent summon choice)
+  s60 = summon(s60, 'player', 25, 1);
   s60 = dispatchAction(s60, { type: 'END_TURN', player: 'player' }).state;
   s60.players.player.monsters[0] = makeFieldMonster('ally-0', 5, 'player', 0);
   s60 = dispatchAction(s60, {
@@ -275,9 +275,9 @@ test('Response #57, #60, #62 strictly resolve WITHOUT auto-fallback if chosen co
   });
   s60.pending.consecutivePasses = 1;
   const resolved60 = dispatchAction(s60, { type: 'PASS_RESPONSE', player: 'player' }).state;
-  // Ally in col 0 was NOT swapped illegally; #60 resolved without effect and enemy #19 moved Golias to col 2
+  // Ally in col 0 was NOT swapped illegally; #60 resolved without effect and enemy #19 moved Titã to col 2
   assert.equal(resolved60.players.player.monsters[0]?.cardId, 5);
-  assert.equal(resolved60.players.player.monsters[2]?.cardId, 26);
+  assert.equal(resolved60.players.player.monsters[2]?.cardId, 25);
 });
 
 test('Responses #58 Véu de Cinzas, #61 Instinto de Sobrevivência, and max 1 copy per name per event', () => {
@@ -289,14 +289,14 @@ test('Responses #58 Véu de Cinzas, #61 Instinto de Sobrevivência, and max 1 co
     seed: 106,
     forceFirstPlayer: 'player',
   });
-  forceHand(state, 'player', [26]); // Golias (6 ATK)
+  forceHand(state, 'player', [70]); // Grifo das Correntes (6 ATK)
   forceHand(state, 'ai', [38, 58, 58, 61]); // Lobo (4), 2x Véu de Cinzas (#58), Instinto (#61)
-  state = summon(state, 'player', 26, 0);
+  state = summon(state, 'player', 70, 0);
   state = dispatchAction(state, { type: 'END_TURN', player: 'player' }).state;
   state = summon(state, 'ai', 38, 0);
   state = dispatchAction(state, { type: 'END_TURN', player: 'ai' }).state;
 
-  // Player attacks Lobo (4) with Golias (6) -> #58 legal
+  // Player attacks Lobo (4) with Grifo (6) -> #58 legal
   state = dispatchAction(state, { type: 'ENTER_COMBAT', player: 'player' }).state;
   state = dispatchAction(state, { type: 'DECLARE_ATTACK', player: 'player', col: 0 }).state;
   assert.equal(state.pending?.kind, 'response_window');
@@ -305,7 +305,7 @@ test('Responses #58 Véu de Cinzas, #61 Instinto de Sobrevivência, and max 1 co
   const legalsAfterUsed = getLegalResponses(state, 'ai', state.pending.event, [58]);
   assert.equal(legalsAfterUsed.some((l) => l.card.id === 58), false);
 
-  // Activate #58 -> Golias drops from 6 to 3 combat ATK vs Lobo 4 -> Golias destroyed, player loses 1 PV!
+  // Activate #58 -> Grifo drops from 6 to 3 combat ATK vs Lobo 4 -> Grifo destroyed, player loses 1 PV!
   state = dispatchAction(state, {
     type: 'ACTIVATE_RESPONSE',
     player: 'ai',
@@ -315,7 +315,7 @@ test('Responses #58 Véu de Cinzas, #61 Instinto de Sobrevivência, and max 1 co
   assert.equal(state.players.ai.monsters[0]?.cardId, 38);
   assert.equal(state.players.player.pv, 19);
 
-  // Test #61 Instinto de Sobrevivência on empty board attack: Golias (6) direct = floor(6/3)=2 -> reduced to 0
+  // Test #61 Instinto de Sobrevivência on empty board attack: Grifo (6) direct = floor(6/3)=2 -> reduced to 0
   let s61 = createMatch({
     playerDeck: makeFillerDeck(),
     aiDeck: makeFillerDeck(),
@@ -324,9 +324,9 @@ test('Responses #58 Véu de Cinzas, #61 Instinto de Sobrevivência, and max 1 co
     seed: 107,
     forceFirstPlayer: 'player',
   });
-  forceHand(s61, 'player', [26]);
+  forceHand(s61, 'player', [70]);
   forceHand(s61, 'ai', [61]);
-  s61 = summon(s61, 'player', 26, 0);
+  s61 = summon(s61, 'player', 70, 0);
   s61 = dispatchAction(s61, { type: 'END_TURN', player: 'player' }).state;
   s61 = dispatchAction(s61, { type: 'END_TURN', player: 'ai' }).state;
   s61 = dispatchAction(s61, { type: 'ENTER_COMBAT', player: 'player' }).state;
@@ -350,8 +350,8 @@ test('Opponent #49 Terreno Instável opens Response window for #59 Lastro de Bas
     forceFirstPlayer: 'player',
   });
   state.players.player.pv = 15; // below 20 so +2 PV heal is observable
-  forceHand(state, 'player', [49]); // Terreno Instável
-  forceHand(state, 'ai', [26, 59]); // Golias Rúnico (6, Orun), Lastro de Basalto (#59)
+  forceHand(state, 'player', [49]); // Terreno Instável (no monster <=4 in hand after playing it)
+  forceHand(state, 'ai', [25, 59]); // Titã de Obsidiana (7, Orun 6+), Lastro de Basalto (#59)
 
   // Player places #49 on Col 1 (index 0)
   state = dispatchAction(state, {
@@ -362,8 +362,8 @@ test('Opponent #49 Terreno Instável opens Response window for #59 Lastro de Bas
   }).state;
   state = dispatchAction(state, { type: 'END_TURN', player: 'player' }).state;
 
-  // AI summons Golias Rúnico (Orun, base ATK 6) on Col 1 -> triggers opponent #49 -> opens Response window for #59!
-  state = summon(state, 'ai', 26, 0);
+  // AI summons Titã de Obsidiana (Orun, base ATK 7) on Col 1 -> triggers opponent #49 -> opens Response window for #59!
+  state = summon(state, 'ai', 25, 0);
   assert.equal(state.pending?.kind, 'response_window');
   assert.equal(state.pending.priorityPlayer, 'ai');
   assert.ok(
@@ -376,12 +376,12 @@ test('Opponent #49 Terreno Instável opens Response window for #59 Lastro de Bas
     player: 'ai',
     handInstanceId: handId(state, 'ai', 59),
   }).state;
-  assert.equal(getCurrentAtk(state.players.ai.monsters[0]!), 6);
+  assert.equal(getCurrentAtk(state.players.ai.monsters[0]!), 7);
   assert.equal(state.players.ai.monsters[0]!.persistentModifier, null);
   assert.equal(state.players.player.pv, 17); // 15 + 2 = 17!
 });
 
-test('#33 Tremor de Terra activates unconditionally with 0 eligible targets (not recyclable per literal GDD)', () => {
+test('#33 Tremor de Terra requires 1 column with eligible target (recyclable when empty, hits only chosen column)', () => {
   let state = createMatch({
     playerDeck: makeFillerDeck(),
     aiDeck: makeFillerDeck(),
@@ -392,6 +392,12 @@ test('#33 Tremor de Terra activates unconditionally with 0 eligible targets (not
   });
   forceHand(state, 'player', [33]);
   const id33 = handId(state, 'player', 33);
+  assert.equal(canSpellBeActivated(state, 'player', 33).valid, false);
+  assert.equal(canRecycleSpell(state, 'player', id33).valid, true);
+
+  // Place eligible monster (ATK 2) in col 0 and another in col 2 -> #33 activates on col 0 ONLY
+  state.players.ai.monsters[0] = makeFieldMonster('e0', 5, 'ai', 0);
+  state.players.ai.monsters[2] = makeFieldMonster('e2', 5, 'ai', 2);
   assert.equal(canSpellBeActivated(state, 'player', 33).valid, true);
   assert.equal(canRecycleSpell(state, 'player', id33).valid, false);
 
@@ -399,9 +405,12 @@ test('#33 Tremor de Terra activates unconditionally with 0 eligible targets (not
     type: 'ACTIVATE_SPELL',
     player: 'player',
     handInstanceId: id33,
+    target: { col: 0 },
   });
   assert.equal(res.error, undefined);
   assert.ok(res.state.players.player.discard.some((c) => c.cardId === 33));
+  assert.equal(getCurrentAtk(res.state.players.ai.monsters[0]!), 1);
+  assert.equal(getCurrentAtk(res.state.players.ai.monsters[2]!), 2);
 });
 
 test('Unified sacrificeMonster: #37 draws on effect sacrifice too; #05 Aprendiz prompts ONLY on voluntary sacrifice', () => {
@@ -488,11 +497,11 @@ test('validateAction rejects explicit invalid ACTIVATE_SPELL targets (#63 non-6+
     forceFirstPlayer: 'player',
   });
   forceHand(state, 'player', [5, 47, 51, 63]); // Aprendiz (humanoide), Touro (Monstro), Instinto (#51), Quebra-Rocha (#63)
-  forceHand(state, 'ai', [5, 26]); // Aprendiz (2), Golias (6)
+  forceHand(state, 'ai', [5, 70]); // Aprendiz (2), Grifo das Correntes (6)
   state = summon(state, 'player', 5, 0);
   state = dispatchAction(state, { type: 'END_TURN', player: 'player' }).state;
   state = summon(state, 'ai', 5, 0);
-  state = summon(state, 'ai', 26, 1);
+  state = summon(state, 'ai', 70, 1);
   state = dispatchAction(state, { type: 'END_TURN', player: 'ai' }).state;
   state = summon(state, 'player', 47, 1);
 
@@ -546,10 +555,10 @@ test('#46 Raposa Astuta swaps once per turn preserving equipment AND AI uses USE
   // Raposa (2, direct = 0 dmg) facing empty col 1 -> swapping puts Golias in empty col 1 for immediate lethal!
   state.players.player.pv = 2;
   forceHand(state, 'player', [47]);
-  forceHand(state, 'ai', [26, 46]);
+  forceHand(state, 'ai', [70, 46]); // Grifo (6, direct = 2 dmg) + Raposa (2)
   state = summon(state, 'player', 47, 0);
   state = dispatchAction(state, { type: 'END_TURN', player: 'player' }).state;
-  state = summon(state, 'ai', 26, 0);
+  state = summon(state, 'ai', 70, 0);
   state = summon(state, 'ai', 46, 1);
   state = dispatchAction(state, { type: 'END_TURN', player: 'ai' }).state;
   state = dispatchAction(state, { type: 'END_TURN', player: 'player' }).state;
@@ -559,7 +568,7 @@ test('#46 Raposa Astuta swaps once per turn preserving equipment AND AI uses USE
   const aiAction = decideAiAction(state, 'ai');
   assert.equal(aiAction?.type, 'USE_MONSTER_ABILITY', `Expected AI to swap with #46, got ${aiAction?.type}`);
   state = dispatchAction(state, aiAction!).state;
-  assert.equal(state.players.ai.monsters[1]?.cardId, 26);
+  assert.equal(state.players.ai.monsters[1]?.cardId, 70);
   assert.equal(state.players.ai.monsters[0]?.cardId, 46);
 
   // Second swap in the same turn is rejected (1/turn limit)
@@ -670,9 +679,9 @@ test('LIFO stack resolution with 2 distinct Response cards (#62 then #58) and va
     seed: 119,
     forceFirstPlayer: 'player',
   });
-  forceHand(state, 'player', [26]); // Golias (6 ATK)
+  forceHand(state, 'player', [70]); // Grifo das Correntes (6 ATK)
   forceHand(state, 'ai', [5, 38, 62, 58]); // Aprendiz (2), Lobo (4), Esquiva (#62), Véu (#58)
-  state = summon(state, 'player', 26, 1);
+  state = summon(state, 'player', 70, 1);
   state = dispatchAction(state, { type: 'END_TURN', player: 'player' }).state;
   state = summon(state, 'ai', 5, 1);
   state = summon(state, 'ai', 38, 0);
@@ -717,9 +726,9 @@ test('LIFO stack resolution with 2 distinct Response cards (#62 then #58) and va
     seed: 120,
     forceFirstPlayer: 'player',
   });
-  forceHand(s60, 'player', [26, 7, 60]);
+  forceHand(s60, 'player', [25, 7, 60]); // Titã de Obsidiana (7, Orun 6+), Lâmina Rubra (+2 -> 9 ATK), Juramento (#60)
   forceHand(s60, 'ai', [19]);
-  s60 = summon(s60, 'player', 26, 1);
+  s60 = summon(s60, 'player', 25, 1);
   s60 = dispatchAction(s60, {
     type: 'ACTIVATE_SPELL',
     player: 'player',
@@ -740,10 +749,10 @@ test('LIFO stack resolution with 2 distinct Response cards (#62 then #58) and va
     handInstanceId: handId(s60, 'player', 60),
     chosenSwapCol: 0,
   }).state;
-  // Golias swapped into col 0 keeping Lâmina Rubra (+2 -> 8 ATK)!
-  assert.equal(s60.players.player.monsters[0]?.cardId, 26);
+  // Titã swapped into col 0 keeping Lâmina Rubra (+2 -> 9 ATK)!
+  assert.equal(s60.players.player.monsters[0]?.cardId, 25);
   assert.equal(s60.players.player.monsters[0]?.attachedEquipment.length, 1);
-  assert.equal(getCurrentAtk(s60.players.player.monsters[0]!), 8);
+  assert.equal(getCurrentAtk(s60.players.player.monsters[0]!), 9);
   assert.equal(s60.players.player.monsters[1]?.cardId, 5);
 });
 

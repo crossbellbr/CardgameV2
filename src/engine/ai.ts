@@ -18,6 +18,7 @@ import {
   isProtectedFromEnemyMove,
   isSpellZoneLocked,
   isTransformConditionMet,
+  isTreeSpell,
   validateAction,
 } from './engine';
 import {
@@ -178,13 +179,16 @@ function decideAiResponse(
         chosenDestCol: bestDest,
       };
     }
-    // #59 Lastro de Basalto: cancel -2 or worse on Orun 6+, or -1 ATK when it flips combat outcome against visible opposing monster in the same column
+    // #59 Lastro de Basalto: cancel -2 or worse on Orun 6+, or -1 ATK when it flips combat outcome (accounting for #30 Baluarte reduction)
     if (id === 59) {
-      const modVal = rw.event.modValue ?? 0;
-      if (modVal <= -2) {
+      const rawModVal = rw.event.modValue ?? 0;
+      const hasBaluarte = ps.spells.some((s) => s?.cardId === 30);
+      const effModVal = hasBaluarte ? Math.min(0, rawModVal + 1) : rawModVal;
+      if (effModVal === 0) continue;
+      if (effModVal <= -2) {
         return { type: 'ACTIVATE_RESPONSE', player: aiId, handInstanceId: item.instance.instanceId };
       }
-      if (modVal === -1 && rw.event.modTargetInstanceId) {
+      if (effModVal === -1 && rw.event.modTargetInstanceId) {
         const targetCol = COLUMNS.find(
           (c) => ps.monsters[c]?.instanceId === rw.event.modTargetInstanceId
         );
@@ -204,7 +208,7 @@ function decideAiResponse(
               activeCombat: true,
             });
             const beforeOutcome = Math.sign(curAllyAtk - enemyAtk);
-            const afterOutcome = Math.sign(Math.max(0, curAllyAtk + modVal) - enemyAtk);
+            const afterOutcome = Math.sign(Math.max(0, curAllyAtk + effModVal) - enemyAtk);
             if (afterOutcome < beforeOutcome) {
               return { type: 'ACTIVATE_RESPONSE', player: aiId, handInstanceId: item.instance.instanceId };
             }
@@ -300,6 +304,66 @@ function decideAiResponse(
     if (id === 105) {
       return { type: 'ACTIVATE_RESPONSE', player: aiId, handInstanceId: item.instance.instanceId };
     }
+    // #145 Trava de Rebites / #149 Casca Ancestral: cancel enemy negative ATK mod on equipped Ferrúneos / Seiva near Tree 2+
+    if (id === 145 || id === 149) {
+      const modVal = rw.event.modValue ?? 0;
+      if (modVal <= -2) {
+        return { type: 'ACTIVATE_RESPONSE', player: aiId, handInstanceId: item.instance.instanceId };
+      }
+      if (modVal === -1 && rw.event.modTargetInstanceId) {
+        const targetCol = COLUMNS.find(
+          (c) => ps.monsters[c]?.instanceId === rw.event.modTargetInstanceId
+        );
+        if (targetCol !== undefined) {
+          const ally = ps.monsters[targetCol];
+          const enemy = opp.monsters[targetCol];
+          if (ally && enemy) {
+            const allyIsAttacker = state.activePlayer === aiId;
+            const curAllyAtk = getCombatAtk(state, aiId, ally, {
+              isAttacker: allyIsAttacker,
+              defender: enemy,
+              activeCombat: true,
+            });
+            const enemyAtk = getCombatAtk(state, oppId, enemy, {
+              isAttacker: !allyIsAttacker,
+              defender: ally,
+              activeCombat: true,
+            });
+            const beforeOutcome = Math.sign(curAllyAtk - enemyAtk);
+            const afterOutcome = Math.sign(Math.max(0, curAllyAtk + modVal) - enemyAtk);
+            if (afterOutcome < beforeOutcome) {
+              return { type: 'ACTIVATE_RESPONSE', player: aiId, handInstanceId: item.instance.instanceId };
+            }
+          }
+        }
+      }
+    }
+    // #146 Cinza que Amortece / #147 Reflexo da Forma Plena / #148 Guarda da Retaguarda (+2 def combat ATK)
+    if ((id === 146 || id === 147 || id === 148) && rw.event.attackColumn !== undefined) {
+      const col = rw.event.attackColumn;
+      const def = ps.monsters[col];
+      const atk = opp.monsters[col];
+      if (def && atk) {
+        const dAtk = getCombatAtk(state, aiId, def, { isAttacker: false, activeCombat: true });
+        const aAtk = getCombatAtk(state, oppId, atk, { isAttacker: true, defender: def, activeCombat: true });
+        if (aAtk >= dAtk && dAtk + 2 >= aAtk) {
+          return { type: 'ACTIVATE_RESPONSE', player: aiId, handInstanceId: item.instance.instanceId };
+        }
+      }
+    }
+    // #150 Guarda de Basalto (+1 def combat ATK on Orun baseAtk <= 4)
+    if (id === 150 && rw.event.attackColumn !== undefined) {
+      const col = rw.event.attackColumn;
+      const def = ps.monsters[col];
+      const atk = opp.monsters[col];
+      if (def && atk) {
+        const dAtk = getCombatAtk(state, aiId, def, { isAttacker: false, activeCombat: true });
+        const aAtk = getCombatAtk(state, oppId, atk, { isAttacker: true, defender: def, activeCombat: true });
+        if (aAtk >= dAtk && dAtk + 1 >= aAtk) {
+          return { type: 'ACTIVATE_RESPONSE', player: aiId, handInstanceId: item.instance.instanceId };
+        }
+      }
+    }
   }
 
   return { type: 'PASS_RESPONSE', player: aiId };
@@ -368,7 +432,8 @@ function decideAiChoice(
       });
       return { type: 'RESOLVE_CHOICE', player: aiId, optionId: ranked[0].id };
     }
-    case 'arauto_sismico_swap': {
+    case 'arauto_sismico_swap':
+    case 'batedor_caravana_swap': {
       // Only swap if it improves matchup score
       let bestOpt: string | null = null;
       let bestGain = 0;
@@ -429,12 +494,15 @@ function decideAiChoice(
         (topCard.baseAtk ?? 0) >= 4 ||
         topCard.growthCounterMax !== undefined ||
         topCard.category === 'response';
-      const preferred = ch.options.find((o) => (keep ? o.id.includes('top') : o.id.includes('bottom')));
+      const preferred = ch.options.find((o) =>
+        keep ? (o.id === 'keep' || o.id.includes('top')) : o.id.includes('bottom')
+      );
       return { type: 'RESOLVE_CHOICE', player: aiId, optionId: (preferred ?? ch.options[0]).id };
     }
     case 'quimera_debuff_1':
     case 'quimera_debuff_2':
     case 'dama_lua_debuff':
+    case 'arqueiro_desperta_debuff':
     case 'grifo_correntes_lock': {
       // Target strongest opposing monster
       const ranked = ch.options.slice().sort((a, b) => {
@@ -539,6 +607,14 @@ function decideAiChoice(
       });
       return { type: 'RESOLVE_CHOICE', player: aiId, optionId: ranked[0].id };
     }
+    case 'recover_ferruneos_equip': {
+      // Prefer #07 Lâmina Rubra if an allied monster has an open persistent modifier slot, else #08 Placa de Têmpera
+      const hasOpenMod = ps.monsters.some((m) => m && m.persistentModifier === null);
+      const lamina = ch.options.find((o) => o.cardId === 7);
+      const placa = ch.options.find((o) => o.cardId === 8);
+      const picked = hasOpenMod ? (lamina ?? placa ?? ch.options[0]) : (placa ?? lamina ?? ch.options[0]);
+      return { type: 'RESOLVE_CHOICE', player: aiId, optionId: picked.id };
+    }
     default:
       return { type: 'RESOLVE_CHOICE', player: aiId, optionId: ch.options[0].id };
   }
@@ -620,8 +696,40 @@ function decideAiActionPhase(state: GameState, aiId: PlayerId): GameAction {
             if (hasGG) score += 4;
           }
           if (def.id === 29) {
-            const hasOrun5 = ps.monsters.some((m) => m && getCard(m.cardId).archetype === 'orun' && (getCard(m.cardId).baseAtk ?? 0) >= 5);
-            if (hasOrun5) score += 4.5;
+            const hasOrun6 = ps.monsters.some(
+              (m) => m && getCard(m.cardId).archetype === 'orun' && (getCard(m.cardId).baseAtk ?? 0) >= 6
+            );
+            if (hasOrun6 && ps.hand.length - 1 <= 3) score += 4.5;
+          }
+          if (def.id === 127) {
+            const hasFerrPerm =
+              ps.spells.some((s) => s && getCard(s.cardId).archetype === 'ferruneos' && getCard(s.cardId).countsAsPermanent) ||
+              ps.monsters.some((m) =>
+                m?.attachedEquipment.some(
+                  (eq) => getCard(eq.cardId).archetype === 'ferruneos' && getCard(eq.cardId).countsAsPermanent
+                )
+              );
+            if (hasFerrPerm) score += 2.2;
+          }
+          if (def.id === 131) {
+            const hasOrun5 = ps.monsters.some(
+              (m) => m && getCard(m.cardId).archetype === 'orun' && (getCard(m.cardId).baseAtk ?? 0) >= 5
+            );
+            if (hasOrun5) score += 2.0;
+          }
+          if (def.id === 133) {
+            const adjMiriades = COLUMNS.some(
+              (ac) => isAdjacent(col, ac) && ps.monsters[ac] && getCard(ps.monsters[ac]!.cardId).archetype === 'miriades'
+            );
+            if (adjMiriades) score += 2.8;
+          }
+          if (def.id === 137) {
+            const hasGrowingTree = ps.spells.some((s) => {
+              if (!s || !isTreeSpell(s.cardId)) return false;
+              const max = getCard(s.cardId).growthCounterMax ?? 3;
+              return s.counters < max;
+            });
+            if (hasGrowingTree) score += 3.0;
           }
           if (def.id === 38 && (col === 0 || col === 3)) score += 2;
           if (def.id === 26 && col === 3) score += 1.5; // Occupy col 4 itself before locking it
@@ -778,14 +886,16 @@ function decideAiActionPhase(state: GameState, aiId: PlayerId): GameAction {
         break;
       }
       case 36: {
-        // Fratura Tectônica: target enemy facing ready AI monster
-        const col = COLUMNS.find(
-          (c) =>
-            opp.monsters[c] &&
-            opp.monsters[c]!.persistentModifier &&
-            opp.monsters[c]!.persistentModifier!.value > 0 &&
-            ps.monsters[c]?.isReady
-        );
+        // Fratura Tectônica: target enemy with baseAtk <= 4 and positive ATK modifier facing ready AI monster
+        const col = COLUMNS.find((c) => {
+          const m = opp.monsters[c];
+          if (!m || !ps.monsters[c]?.isReady) return false;
+          if ((getCard(m.cardId).baseAtk ?? 99) > 4) return false;
+          return Boolean(
+            (m.persistentModifier && m.persistentModifier.value > 0) ||
+              m.combatModifiers.some((cm) => cm.value > 0)
+          );
+        });
         if (col !== undefined) {
           return { type: 'ACTIVATE_SPELL', player: aiId, handInstanceId: inst.instanceId, target: { col } };
         }
@@ -840,15 +950,23 @@ function decideAiActionPhase(state: GameState, aiId: PlayerId): GameAction {
         break;
       }
       case 33: {
-        // Tremor de Terra: only if affects more enemy monsters than allied ones
-        const enemyHit = COLUMNS.filter(
-          (c) => opp.monsters[c] && getCurrentAtk(opp.monsters[c]!) <= 3 && !opp.monsters[c]!.persistentModifier
-        ).length;
-        const aiHit = COLUMNS.filter(
-          (c) => ps.monsters[c] && getCurrentAtk(ps.monsters[c]!) <= 3 && !ps.monsters[c]!.persistentModifier
-        ).length;
-        if (enemyHit > aiHit) {
-          return { type: 'ACTIVATE_SPELL', player: aiId, handInstanceId: inst.instanceId };
+        // Tremor de Terra: choose 1 column where enemy eligible (ATK <= 3, no persistent mod) outnumbers AI eligible
+        let bestCol: ColumnIndex | undefined;
+        let bestScore = 0;
+        for (const c of COLUMNS) {
+          const oppElig = opp.monsters[c] && getCurrentAtk(opp.monsters[c]!) <= 3 && !opp.monsters[c]!.persistentModifier ? 1 : 0;
+          const aiElig = ps.monsters[c] && getCurrentAtk(ps.monsters[c]!) <= 3 && !ps.monsters[c]!.persistentModifier ? 1 : 0;
+          const diff = oppElig - aiElig;
+          if (diff > 0) {
+            const bonus = ps.monsters[c]?.isReady ? 0.5 : 0;
+            if (diff + bonus > bestScore) {
+              bestScore = diff + bonus;
+              bestCol = c;
+            }
+          }
+        }
+        if (bestCol !== undefined) {
+          return { type: 'ACTIVATE_SPELL', player: aiId, handInstanceId: inst.instanceId, target: { col: bestCol } };
         }
         break;
       }
@@ -941,6 +1059,94 @@ function decideAiActionPhase(state: GameState, aiId: PlayerId): GameAction {
           if (targetCol !== undefined) {
             return { type: 'ACTIVATE_SPELL', player: aiId, handInstanceId: inst.instanceId, target: { col: targetCol } };
           }
+        }
+        break;
+      }
+      // --- Expansão 150: Magias Instantâneas de Arqueiro (#139–#144) ---
+      case 139:
+      case 141:
+      case 143: {
+        return { type: 'ACTIVATE_SPELL', player: aiId, handInstanceId: inst.instanceId };
+      }
+      case 140: {
+        // Fôlego da Última Brasa: restaura 2 PV (3 PV se Pira 2+)
+        const hasPira2 = ps.spells.some((s) => s?.cardId === 22 && s.counters >= 2);
+        if (ps.pv <= (hasPira2 ? 17 : 18)) {
+          return { type: 'ACTIVATE_SPELL', player: aiId, handInstanceId: inst.instanceId };
+        }
+        break;
+      }
+      case 142: {
+        // Instinto de Adaptação: +2 ATK no próximo combate em Miríades aliada com ATK base <= 3
+        let bestCol: ColumnIndex | undefined;
+        let bestGain = 0;
+        for (const c of COLUMNS) {
+          const ally = ps.monsters[c];
+          if (!ally || !ally.isReady) continue;
+          const d = getCard(ally.cardId);
+          if (d.archetype !== 'miriades' || (d.baseAtk ?? 99) > 3) continue;
+          const enemy = opp.monsters[c];
+          const curAtk = getCombatAtk(state, aiId, ally, { isAttacker: true, defender: enemy, activeCombat: false });
+          let gain = 0;
+          if (enemy) {
+            const eAtk = getCurrentAtk(enemy);
+            if (curAtk <= eAtk && curAtk + 2 > eAtk) gain = 10 + (curAtk + 2 - eAtk);
+            else if (curAtk < eAtk && curAtk + 2 === eAtk) gain = 5;
+            else if (curAtk > eAtk) gain = 2;
+          } else {
+            const dmgBefore = Math.floor(curAtk / 3);
+            const dmgAfter = Math.floor((curAtk + 2) / 3);
+            if (dmgAfter >= opp.pv) gain = 20;
+            else if (dmgAfter > dmgBefore) gain = 4;
+          }
+          if (gain > bestGain) {
+            bestGain = gain;
+            bestCol = c;
+          }
+        }
+        if (bestCol !== undefined) {
+          return { type: 'ACTIVATE_SPELL', player: aiId, handInstanceId: inst.instanceId, target: { col: bestCol } };
+        }
+        break;
+      }
+      case 144: {
+        // Pulso do Dossel: -1 Crescimento de Árvore 2+ → +2 ATK no próximo combate em Seiva na mesma coluna ou adjacente
+        let bestPair: { treeCol: ColumnIndex; allyCol: ColumnIndex; gain: number } | null = null;
+        for (const tc of COLUMNS) {
+          const tree = ps.spells[tc];
+          if (!tree || !isTreeSpell(tree.cardId) || tree.counters < 2) continue;
+          for (const ac of COLUMNS) {
+            if (ac !== tc && !isAdjacent(tc, ac)) continue;
+            const ally = ps.monsters[ac];
+            if (!ally || !ally.isReady || getCard(ally.cardId).archetype !== 'seiva') continue;
+            const enemy = opp.monsters[ac];
+            const curAtk = getCombatAtk(state, aiId, ally, { isAttacker: true, defender: enemy, activeCombat: false });
+            let gain = 0;
+            if (enemy) {
+              const eAtk = getCurrentAtk(enemy);
+              const flips = curAtk <= eAtk && curAtk + 2 > eAtk;
+              const tiesHero = curAtk < eAtk && curAtk + 2 === eAtk && getCard(enemy.cardId).isHero;
+              if (flips) gain = 12 + (tree.counters > 2 ? 2 : 0);
+              else if (tiesHero) gain = 7;
+              else if (curAtk > eAtk && tree.counters >= 3) gain = 2;
+            } else {
+              const dmgAfter = Math.floor((curAtk + 2) / 3);
+              const dmgBefore = Math.floor(curAtk / 3);
+              if (dmgAfter >= opp.pv && dmgAfter > dmgBefore) gain = 25;
+              else if (dmgAfter > dmgBefore && tree.counters >= 3) gain = 3;
+            }
+            if (gain > 0 && (!bestPair || gain > bestPair.gain)) {
+              bestPair = { treeCol: tc, allyCol: ac, gain };
+            }
+          }
+        }
+        if (bestPair) {
+          return {
+            type: 'ACTIVATE_SPELL',
+            player: aiId,
+            handInstanceId: inst.instanceId,
+            target: { col: bestPair.treeCol, secondCol: bestPair.allyCol },
+          };
         }
         break;
       }

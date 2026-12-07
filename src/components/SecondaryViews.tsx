@@ -65,11 +65,11 @@ export const TutorialView: React.FC<{ onBack: () => void }> = ({ onBack }) => {
     },
     {
       title: '13. Invocação vs. Classe e Controles',
-      body: 'Invocação é a categoria da unidade. Apenas Invocações possuem Classe (Guardião, Guerreiro, Mago, Ladino ou Monstro); Magias e Cartas Resposta nunca possuem Classe. Durante o duelo, você pode arrastar qualquer carta jogável da mão diretamente até a zona destacada ou usar clique e teclado.',
+      body: 'Invocação é a categoria da unidade. Apenas Invocações possuem Classe (Guardião, Guerreiro, Mago, Ladino, Monstro ou Arqueiro); Magias e Cartas Resposta nunca possuem Classe. Durante o duelo, você pode arrastar qualquer carta jogável da mão diretamente até a zona destacada ou usar clique e teclado.',
     },
     {
       title: '14. Jornada da Estrela Oca (Modo Roguelike)',
-      body: 'Encare uma sequência ramificada de 5 etapas contra adversários com decks gerados aleatoriamente a partir de todo o catálogo de 126 cartas. Concluir a 5.ª etapa concede +100 Pontos de bônus além das recompensas normais de partida.',
+      body: 'Encare uma sequência ramificada de 5 etapas contra adversários com decks gerados aleatoriamente a partir de todo o catálogo de 150 cartas. Concluir a 5.ª etapa concede +100 Pontos de bônus além das recompensas normais de partida.',
     },
     {
       title: '15. Transformar (Miríades e Seiva)',
@@ -81,7 +81,7 @@ export const TutorialView: React.FC<{ onBack: () => void }> = ({ onBack }) => {
     },
     {
       title: '17. Saída de Campo e Retornar vs. Recuperar',
-      body: 'Efeitos de saída de campo (#81, #86, #89, #101, #114, #118) disparam apenas por destruição ou sacrifício. Retornar devolve uma carta do campo à mão do dono (Equipamentos vão ao descarte); recuperar traz uma carta do descarte à mão (#114). Mover e Transformar não disparam saída de campo. Balanceamento da expansão (#64–#126) segue experimental.',
+      body: 'Efeitos de saída de campo (#81, #86, #89, #101, #114, #118, #136) disparam apenas por destruição ou sacrifício. Retornar devolve uma carta do campo à mão do dono (Equipamentos vão ao descarte); recuperar traz uma carta do descarte à mão (#114, #139). Mover e Transformar não disparam saída de campo. Balanceamento da expansão (#64–#150) segue experimental.',
     },
   ];
 

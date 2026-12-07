@@ -166,6 +166,9 @@ export interface PendingEvent {
   modDuration?: PersistentModifier['duration'];
   modLabel?: string;
   modCancelled?: boolean;
+  /** Reuses apply_negative_mod for both persistent and next-combat negative ATK modifiers. */
+  modKind?: 'persistent' | 'combat';
+  modUntilNextCombatOrEndTurn?: boolean;
   /** Extra damage reduction applied during this attack (e.g. Instinto de Sobrevivência #61). */
   emptyColumnDamageReduction?: number;
   /** Continuation payload for multi-target spells like Tremor de Terra #33 */
@@ -259,7 +262,11 @@ export interface ChoicePromptState {
     | 'combat_death_buff'
     | 'tree_growth_pick'
     | 'dama_lua_debuff'
-    | 'coracao_column';
+    | 'coracao_column'
+    // Expansão Final 150 choice keys
+    | 'arqueiro_desperta_debuff'
+    | 'batedor_caravana_swap'
+    | 'recover_ferruneos_equip';
   context?: Record<string, unknown>;
 }
 

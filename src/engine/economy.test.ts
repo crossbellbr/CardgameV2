@@ -23,41 +23,41 @@ import {
 import { CARD_ART_PROMPTS } from '../data/cardArtPrompts';
 import { BUILTIN_CARD_ART, BUILTIN_CARD_ART_COUNT } from '../data/assets';
 
-test('catalog integrity: 126 official cards, exact rarities, pools, parcels, and Hero ATK cap', () => {
-  assert.equal(CARDS.length, 126);
+test('catalog integrity: 150 official cards, exact rarities, pools, parcels, and Hero ATK cap', () => {
+  assert.equal(CARDS.length, 150);
   const ids = new Set(CARDS.map((c) => c.id));
-  assert.equal(ids.size, 126);
-  for (let i = 1; i <= 126; i++) {
+  assert.equal(ids.size, 150);
+  for (let i = 1; i <= 150; i++) {
     assert.ok(ids.has(i), `Missing card ID ${i}`);
     assert.ok(findCard(i)?.id === i);
     assert.ok(CARD_ART_PROMPTS[i]?.prompt.length > 50, `Missing art prompt for card ${i}`);
   }
   assert.equal(findCard(0), undefined);
-  assert.equal(findCard(127), undefined);
+  assert.equal(findCard(151), undefined);
   assert.equal(findCard(-5), undefined);
 
-  // Built-in painted artwork registry matches count (63 base + 12 expansion painted = 75/126)
+  // Built-in painted artwork registry matches count (63 base + 12 expansion painted = 75/150)
   assert.equal(BUILTIN_CARD_ART_COUNT, Object.keys(BUILTIN_CARD_ART).length);
   assert.equal(BUILTIN_CARD_ART_COUNT, 75);
 
-  // Exact base + expansion rarity counts (24 + 32 + 39 + 25 + 6 = 126)
+  // Exact base + expansion rarity counts (30 + 44 + 45 + 25 + 6 = 150)
   const rarityCounts: Record<string, number> = {};
   for (const c of CARDS) {
     rarityCounts[c.rarity] = (rarityCounts[c.rarity] ?? 0) + 1;
   }
-  assert.equal(rarityCounts.common, 24);
-  assert.equal(rarityCounts.uncommon, 32);
-  assert.equal(rarityCounts.rare, 39);
+  assert.equal(rarityCounts.common, 30);
+  assert.equal(rarityCounts.uncommon, 44);
+  assert.equal(rarityCounts.rare, 45);
   assert.equal(rarityCounts.epic, 25);
   assert.equal(rarityCounts.legendary, 6);
 
-  // Exact pools (6 playable archetypes × 14 + 42 independent = 126)
-  assert.equal(ARCHETYPE_POOLS.ferruneos.length, 14);
-  assert.equal(ARCHETYPE_POOLS.vigilia.length, 14);
-  assert.equal(ARCHETYPE_POOLS.orun.length, 14);
-  assert.equal(ARCHETYPE_POOLS.miriades.length, 14);
-  assert.equal(ARCHETYPE_POOLS.companhia.length, 14);
-  assert.equal(ARCHETYPE_POOLS.seiva.length, 14);
+  // Exact pools (6 playable archetypes × 18 + 42 independent = 150)
+  assert.equal(ARCHETYPE_POOLS.ferruneos.length, 18);
+  assert.equal(ARCHETYPE_POOLS.vigilia.length, 18);
+  assert.equal(ARCHETYPE_POOLS.orun.length, 18);
+  assert.equal(ARCHETYPE_POOLS.miriades.length, 18);
+  assert.equal(ARCHETYPE_POOLS.companhia.length, 18);
+  assert.equal(ARCHETYPE_POOLS.seiva.length, 18);
   assert.equal(ARCHETYPE_POOLS.independent.length, 42);
 
   // Exact disjoint independent parcels (6 × 7 = 42)

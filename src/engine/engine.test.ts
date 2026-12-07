@@ -188,7 +188,7 @@ test('cumulative damage reduction: Tartaruga Couraçada (#45) + Placa de Têmper
     forceFirstPlayer: 'player',
   });
   forceHand(state, 'player', [45, 8]); // Tartaruga (3) + Placa de Têmpera (-1)
-  forceHand(state, 'ai', [26]); // Golias Rúnico (6)
+  forceHand(state, 'ai', [70]); // Grifo das Correntes (6)
 
   state = dispatchAction(state, {
     type: 'NORMAL_SUMMON',
@@ -206,12 +206,12 @@ test('cumulative damage reduction: Tartaruga Couraçada (#45) + Placa de Têmper
   state = dispatchAction(state, {
     type: 'NORMAL_SUMMON',
     player: 'ai',
-    handInstanceId: state.players.ai.hand.find((c) => c.cardId === 26)!.instanceId,
+    handInstanceId: state.players.ai.hand.find((c) => c.cardId === 70)!.instanceId,
     col: 0,
   }).state;
   state = dispatchAction(state, { type: 'END_TURN', player: 'ai' }).state;
 
-  // Player attacks Golias (6) with Tartaruga (3): raw diff = 3, minus 1 (Tartaruga) minus 1 (Placa) = 1 PV lost!
+  // Player attacks Grifo (6) with Tartaruga (3): raw diff = 3, minus 1 (Tartaruga) minus 1 (Placa) = 1 PV lost!
   state = dispatchAction(state, { type: 'ENTER_COMBAT', player: 'player' }).state;
   state = dispatchAction(state, { type: 'DECLARE_ATTACK', player: 'player', col: 0 }).state;
   assert.equal(state.players.player.monsters[0], null); // still destroyed

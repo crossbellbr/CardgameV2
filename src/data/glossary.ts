@@ -125,7 +125,7 @@ export const GLOSSARY_KEYWORDS: GlossaryEntry[] = [
       'Vincula uma carta de Equipamento diretamente a uma Invocação aliada em campo. Todo Equipamento em campo conta como Magia Permanente para efeitos de contagem e destruição. Equipamentos comuns não ocupam a Zona de Magia (salvo quando possuem selo permanente).',
     examples: [
       'Lâmina Rubra (#07): Equipe em uma Invocação aliada sem modificador de ATK ativo (+2 ATK).',
-      'Muralha de Pedra (#34): evita 1 destruição em combate e a perda de PV daquele ataque.',
+      'Muralha de Pedra (#34): evita 1 destruição em combate, mantendo a perda normal de PV (sem dano em empate).',
     ],
     interactions: [
       'Equipamentos acompanham a Invocação em Reposicionar e em Transformar.',
@@ -287,9 +287,9 @@ export const COMPLEMENTARY_CONCEPTS: ComplementaryConcept[] = [
   {
     id: 'invocacao-classe',
     term: 'Invocação vs. Classe',
-    shortDef: 'Invocação é a categoria da carta; Monstro, Guerreiro, Guardião, Mago e Ladino são classes.',
+    shortDef: 'Invocação é a categoria da carta; Monstro, Guerreiro, Guardião, Mago, Ladino e Arqueiro são classes.',
     fullDef:
-      'Toda carta de unidade tem a categoria Invocação (e ocupa uma Zona de Invocação). Sua linha de tipo exibe "Invocação — <Classe>" (ex.: Invocação — Monstro, Invocação — Guerreiro). "Monstro" continua sendo uma classe oficial (ex.: #51 Instinto de Matilha). Magias e Cartas Resposta não possuem classe.',
+      'Toda carta de unidade tem a categoria Invocação (e ocupa uma Zona de Invocação). Sua linha de tipo exibe "Invocação — <Classe>" (ex.: Invocação — Monstro, Invocação — Arqueiro). "Monstro" continua sendo uma classe oficial (ex.: #51 Instinto de Matilha), e "Arqueiro" não possui regra universal de alcance — atua exclusivamente via interações de carta. Magias e Cartas Resposta não possuem classe.',
   },
   {
     id: 'modificador-vs-combate',

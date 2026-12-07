@@ -175,8 +175,8 @@ function passAllResponses(state: GameState): GameState {
 // 1. CATALOG INTEGRITY, BASE PRESERVATION, ECONOMY & ART MANIFEST
 // ============================================================================
 
-test('Expansion catalog integrity: 126 unique cards, 6 archetypes, 6 Heroes, base #01-#63 preserved', () => {
-  assert.equal(CARDS.length, 126);
+test('Expansion catalog integrity: 150 unique cards, 6 archetypes, 6 Heroes, base #01-#63 preserved', () => {
+  assert.equal(CARDS.length, 150);
   assert.deepEqual(PLAYABLE_ARCHETYPES, [
     'ferruneos',
     'vigilia',
@@ -187,7 +187,7 @@ test('Expansion catalog integrity: 126 unique cards, 6 archetypes, 6 Heroes, bas
   ]);
 
   for (const arch of PLAYABLE_ARCHETYPES) {
-    assert.equal(ARCHETYPE_POOLS[arch].length, 14, `Pool ${arch} must have 14 cards`);
+    assert.equal(ARCHETYPE_POOLS[arch].length, 18, `Pool ${arch} must have 18 cards`);
     assert.equal(ARCHETYPE_INDEPENDENT_PARCELS[arch].length, 7, `Parcel ${arch} must have 7 cards`);
     assert.ok(ARCHETYPE_META[arch].label.length > 0);
   }
@@ -231,7 +231,7 @@ test('Expansion catalog integrity: 126 unique cards, 6 archetypes, 6 Heroes, bas
   twoHeroes[twoHeroes.length - 1] = 78;
   assert.equal(validateDeck(twoHeroes).valid, false);
   const badId = [...mir.cards];
-  badId[0] = 127;
+  badId[0] = 151;
   assert.equal(validateDeck(badId).valid, false);
 });
 
@@ -277,10 +277,10 @@ test('Expansion economy: 8 packs, 700 pts for new archetypes, Seiva 4th-slot zer
   }
 });
 
-test('Art manifest: 75 painted (1..63 + 12 expansion cards) on disk and 51 pending_illustration', () => {
-  assert.equal(CARD_ART_MANIFEST.length, 126);
+test('Art manifest: 75 painted (1..63 + 12 expansion cards) on disk and 75 pending_illustration', () => {
+  assert.equal(CARD_ART_MANIFEST.length, 150);
   assert.equal(PAINTED_CARD_IDS.length, 75);
-  assert.equal(PENDING_CARD_IDS.length, 51);
+  assert.equal(PENDING_CARD_IDS.length, 75);
   for (const id of [64, 65, 68, 71, 78, 79, 80, 84, 92, 100, 102, 103]) {
     assert.ok(BUILTIN_CARD_ART[id], `Expected painted art for expansion card #${id}`);
     const disk = path.join(process.cwd(), BUILTIN_CARD_ART[id].slice(1));

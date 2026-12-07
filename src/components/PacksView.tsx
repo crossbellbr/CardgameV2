@@ -43,7 +43,7 @@ const BOOSTER_THEMES: Record<PackType, BoosterTheme> = {
     foilEdge: '#8A7348',
     sealColor: '#D6B676',
     stripeColor: 'rgba(214, 182, 118, 0.22)',
-    tagline: 'Catálogo Completo · 01–126',
+    tagline: 'Catálogo Completo · 01–150',
     emblemTint: '#E5CA90',
   },
   independent: {

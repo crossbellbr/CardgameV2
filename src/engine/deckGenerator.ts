@@ -92,6 +92,7 @@ const STRATEGY_PROFILES: Record<OpponentStrategy, StrategyProfile> = {
       if (c.isEquipment) s += 5;
       if (c.id === 1 || c.id === 2 || c.id === 7 || c.id === 8) s += 6;
       if (c.id === 4 || c.id === 6 || c.id === 9 || c.id === 55 || c.id === 56) s += 4;
+      if (c.id === 127 || c.id === 128 || c.id === 139 || c.id === 145) s += 5;
       if (c.id === 37 || c.id === 41 || c.id === 45 || c.id === 63) s += 3;
       return s;
     },
@@ -112,6 +113,7 @@ const STRATEGY_PROFILES: Record<OpponentStrategy, StrategyProfile> = {
       else return 0.15;
       if (c.id === 14 || c.id === 15 || c.id === 16 || c.id === 19 || c.id === 20 || c.id === 22) s += 6;
       if (c.id === 13 || c.id === 17 || c.id === 18 || c.id === 21 || c.id === 57 || c.id === 58) s += 4;
+      if (c.id === 129 || c.id === 130 || c.id === 140 || c.id === 146) s += 5;
       if (c.id === 38 || c.id === 46 || c.id === 48 || c.id === 62) s += 3;
       if (c.isEquipment) s *= 0.25; // Respects Vigia das Cinzas (#18) & Arauto (#14)
       return s;
@@ -133,6 +135,7 @@ const STRATEGY_PROFILES: Record<OpponentStrategy, StrategyProfile> = {
       else return 0.15;
       if (c.id === 25 || c.id === 26 || c.id === 27 || c.id === 28 || c.id === 30 || c.id === 34) s += 6;
       if (c.id === 29 || c.id === 31 || c.id === 32 || c.id === 35 || c.id === 59 || c.id === 60) s += 4;
+      if (c.id === 131 || c.id === 132 || c.id === 141 || c.id === 150) s += 5;
       if (c.id === 39 || c.id === 41 || c.id === 45 || c.id === 61) s += 3;
       return s;
     },
@@ -152,9 +155,9 @@ const STRATEGY_PROFILES: Record<OpponentStrategy, StrategyProfile> = {
       else if (c.id >= 106 && c.id <= 112) s += 9;
       else if (c.archetype === 'independent') s += 4;
       else return 0.12;
-      if (c.id === 64 || c.id === 65 || c.id === 66 || c.id === 67) s += 7;
-      if (c.id === 68 || c.id === 69 || c.id === 70 || c.id === 71) s += 7;
-      if (c.id === 72 || c.id === 74 || c.id === 75 || c.id === 76 || c.id === 77) s += 5;
+      if (c.id === 64 || c.id === 65 || c.id === 66 || c.id === 67 || c.id === 133) s += 7;
+      if (c.id === 68 || c.id === 69 || c.id === 70 || c.id === 71 || c.id === 134) s += 7;
+      if (c.id === 72 || c.id === 74 || c.id === 75 || c.id === 76 || c.id === 77 || c.id === 142 || c.id === 147) s += 5;
       if (c.id === 108 || c.id === 110 || c.id === 111 || c.id === 112) s += 4;
       return s;
     },
@@ -176,6 +179,7 @@ const STRATEGY_PROFILES: Record<OpponentStrategy, StrategyProfile> = {
       else return 0.12;
       if (c.id === 78 || c.id === 79 || c.id === 80 || c.id === 81 || c.id === 84 || c.id === 86) s += 6;
       if (c.id === 88 || c.id === 89 || c.id === 90 || c.id === 91 || c.id === 117 || c.id === 118) s += 5;
+      if (c.id === 135 || c.id === 136 || c.id === 143 || c.id === 148) s += 6;
       if (c.id === 37 || c.id === 46) s += 3;
       return s;
     },
@@ -197,6 +201,7 @@ const STRATEGY_PROFILES: Record<OpponentStrategy, StrategyProfile> = {
       else return 0.12;
       if (c.id === 100 || c.id === 102 || c.id === 103 || c.id === 92 || c.id === 93 || c.id === 98 || c.id === 99) s += 7;
       if (c.id === 94 || c.id === 95 || c.id === 96 || c.id === 97 || c.id === 104 || c.id === 105) s += 5;
+      if (c.id === 137 || c.id === 138 || c.id === 144 || c.id === 149) s += 6;
       if (c.id === 121 || c.id === 124 || c.id === 125 || c.id === 126) s += 4;
       return s;
     },
@@ -212,10 +217,11 @@ const STRATEGY_PROFILES: Record<OpponentStrategy, StrategyProfile> = {
     targetResponses: 4,
     heroWeight: 0.9,
     scoreCard: (c) => {
-      if (c.archetype === 'orun') return 0.1;
+      if (c.archetype !== 'ferruneos' && c.archetype !== 'vigilia' && c.archetype !== 'independent') return 0.1;
       let s = c.archetype === 'independent' ? 4 : 11;
       if (c.id === 2 || c.id === 3 || c.id === 6 || c.id === 7 || c.id === 10 || c.id === 12) s += 5;
       if (c.id === 15 || c.id === 16 || c.id === 19 || c.id === 21 || c.id === 23 || c.id === 58) s += 5;
+      if ([127, 128, 129, 130, 139, 140, 145, 146].includes(c.id)) s += 4;
       if (c.id === 1 || c.id === 14) s += 4;
       if (c.id === 18) s *= 0.4;
       return s;
@@ -232,10 +238,11 @@ const STRATEGY_PROFILES: Record<OpponentStrategy, StrategyProfile> = {
     targetResponses: 4,
     heroWeight: 0.9,
     scoreCard: (c) => {
-      if (c.archetype === 'vigilia') return 0.1;
+      if (c.archetype !== 'ferruneos' && c.archetype !== 'orun' && c.archetype !== 'independent') return 0.1;
       let s = c.archetype === 'independent' ? 4 : 11;
       if (c.id === 4 || c.id === 7 || c.id === 8 || c.id === 11 || c.id === 55 || c.id === 56) s += 5;
       if (c.id === 26 || c.id === 27 || c.id === 28 || c.id === 30 || c.id === 34 || c.id === 60) s += 5;
+      if ([127, 128, 131, 132, 139, 141, 145, 150].includes(c.id)) s += 4;
       if (c.id === 1 || c.id === 25) s += 4;
       return s;
     },
@@ -251,10 +258,11 @@ const STRATEGY_PROFILES: Record<OpponentStrategy, StrategyProfile> = {
     targetResponses: 4,
     heroWeight: 0.9,
     scoreCard: (c) => {
-      if (c.archetype === 'ferruneos') return 0.1;
+      if (c.archetype !== 'vigilia' && c.archetype !== 'orun' && c.archetype !== 'independent') return 0.1;
       let s = c.archetype === 'independent' ? 4 : 11;
       if (c.id === 13 || c.id === 15 || c.id === 19 || c.id === 22 || c.id === 24 || c.id === 58) s += 5;
       if (c.id === 27 || c.id === 29 || c.id === 31 || c.id === 32 || c.id === 33 || c.id === 36) s += 5;
+      if ([129, 130, 131, 132, 140, 141, 146, 150].includes(c.id)) s += 4;
       if (c.id === 14 || c.id === 25) s += 4;
       return s;
     },
@@ -272,8 +280,8 @@ const STRATEGY_PROFILES: Record<OpponentStrategy, StrategyProfile> = {
     scoreCard: (c) => {
       if (c.archetype !== 'miriades' && c.archetype !== 'companhia' && c.archetype !== 'independent') return 0.1;
       let s = c.archetype === 'independent' ? 4 : 11;
-      if ([64, 66, 68, 70, 71, 75, 76, 77, 108, 111].includes(c.id)) s += 5;
-      if ([78, 79, 80, 84, 88, 90, 91, 117].includes(c.id)) s += 5;
+      if ([64, 66, 68, 70, 71, 75, 76, 77, 108, 111, 133, 134, 142, 147].includes(c.id)) s += 5;
+      if ([78, 79, 80, 84, 88, 90, 91, 117, 135, 136, 143, 148].includes(c.id)) s += 5;
       return s;
     },
   },
@@ -290,8 +298,8 @@ const STRATEGY_PROFILES: Record<OpponentStrategy, StrategyProfile> = {
     scoreCard: (c) => {
       if (c.archetype !== 'miriades' && c.archetype !== 'seiva' && c.archetype !== 'independent') return 0.1;
       let s = c.archetype === 'independent' ? 4 : 11;
-      if ([64, 65, 68, 69, 71, 72, 74, 75, 111].includes(c.id)) s += 5;
-      if ([92, 93, 95, 98, 99, 100, 102, 103, 121].includes(c.id)) s += 5;
+      if ([64, 65, 68, 69, 71, 72, 74, 75, 111, 133, 134, 142, 147].includes(c.id)) s += 5;
+      if ([92, 93, 95, 98, 99, 100, 102, 103, 121, 137, 138, 144, 149].includes(c.id)) s += 5;
       return s;
     },
   },
@@ -308,8 +316,8 @@ const STRATEGY_PROFILES: Record<OpponentStrategy, StrategyProfile> = {
     scoreCard: (c) => {
       if (c.archetype !== 'companhia' && c.archetype !== 'seiva' && c.archetype !== 'independent') return 0.1;
       let s = c.archetype === 'independent' ? 4 : 11;
-      if ([78, 80, 81, 83, 86, 88, 91, 118].includes(c.id)) s += 5;
-      if ([94, 96, 97, 100, 101, 102, 103, 104, 125].includes(c.id)) s += 5;
+      if ([78, 80, 81, 83, 86, 88, 91, 118, 135, 136, 143, 148].includes(c.id)) s += 5;
+      if ([94, 96, 97, 100, 101, 102, 103, 104, 125, 137, 138, 144, 149].includes(c.id)) s += 5;
       return s;
     },
   },
@@ -326,8 +334,8 @@ const STRATEGY_PROFILES: Record<OpponentStrategy, StrategyProfile> = {
     scoreCard: (c) => {
       if (c.archetype !== 'ferruneos' && c.archetype !== 'companhia' && c.archetype !== 'independent') return 0.1;
       let s = c.archetype === 'independent' ? 4 : 11;
-      if ([1, 2, 4, 7, 8, 9, 55, 56].includes(c.id)) s += 5;
-      if ([78, 79, 80, 84, 85, 88, 91, 117].includes(c.id)) s += 5;
+      if ([1, 2, 4, 7, 8, 9, 55, 56, 127, 128, 139, 145].includes(c.id)) s += 5;
+      if ([78, 79, 80, 84, 85, 88, 91, 117, 135, 136, 143, 148].includes(c.id)) s += 5;
       return s;
     },
   },
@@ -344,8 +352,8 @@ const STRATEGY_PROFILES: Record<OpponentStrategy, StrategyProfile> = {
     scoreCard: (c) => {
       if (c.archetype !== 'orun' && c.archetype !== 'seiva' && c.archetype !== 'independent') return 0.1;
       let s = c.archetype === 'independent' ? 4 : 11;
-      if ([25, 26, 28, 30, 34, 59, 60].includes(c.id)) s += 5;
-      if ([96, 97, 100, 102, 103, 104, 105, 125].includes(c.id)) s += 5;
+      if ([25, 26, 28, 30, 34, 59, 60, 131, 132, 141, 150].includes(c.id)) s += 5;
+      if ([96, 97, 100, 102, 103, 104, 105, 125, 137, 138, 144, 149].includes(c.id)) s += 5;
       return s;
     },
   },
@@ -362,8 +370,8 @@ const STRATEGY_PROFILES: Record<OpponentStrategy, StrategyProfile> = {
     scoreCard: (c) => {
       if (c.archetype !== 'vigilia' && c.archetype !== 'miriades' && c.archetype !== 'independent') return 0.1;
       let s = c.archetype === 'independent' ? 4 : 11;
-      if ([14, 15, 16, 17, 19, 20, 57, 58].includes(c.id)) s += 5;
-      if ([65, 66, 69, 70, 71, 75, 76, 77, 108].includes(c.id)) s += 5;
+      if ([14, 15, 16, 17, 19, 20, 57, 58, 129, 130, 140, 146].includes(c.id)) s += 5;
+      if ([65, 66, 69, 70, 71, 75, 76, 77, 108, 133, 134, 142, 147].includes(c.id)) s += 5;
       if (c.isEquipment) s *= 0.25;
       return s;
     },
@@ -381,7 +389,7 @@ const STRATEGY_PROFILES: Record<OpponentStrategy, StrategyProfile> = {
       let s = c.archetype === 'independent' ? 14 : 4;
       if (c.id === 37 || c.id === 38 || c.id === 40 || c.id === 41 || c.id === 42 || c.id === 46 || c.id === 47 || c.id === 48) s += 6;
       if (c.id === 51 || c.id === 54 || c.id === 62 || c.id === 63) s += 5;
-      if (c.id === 3 || c.id === 15 || c.id === 17 || c.id === 31) s += 3;
+      if ([3, 15, 17, 31, 127, 129, 130, 135, 136].includes(c.id)) s += 3;
       return s;
     },
   },
@@ -400,13 +408,13 @@ const STRATEGY_PROFILES: Record<OpponentStrategy, StrategyProfile> = {
       if (c.category === 'response') s += 8;
       if (c.id === 49 || c.id === 50 || c.id === 53 || c.id === 63) s += 7;
       if (c.id === 8 || c.id === 10 || c.id === 12 || c.id === 24 || c.id === 34 || c.id === 36) s += 6;
-      if (c.id === 4 || c.id === 28 || c.id === 30 || c.id === 39 || c.id === 45) s += 5;
+      if ([4, 28, 30, 39, 45, 128, 131, 132, 138, 141, 145, 149, 150].includes(c.id)) s += 5;
       return s;
     },
   },
   tri_risk: {
     label: 'Pacto Instável',
-    summary: 'Combinação rara e arriscada das três facções buscando alto impacto individual.',
+    summary: 'Combinação rara e arriscada de múltiplas facções buscando alto impacto individual.',
     primary: 'independent',
     deckNames: ['Convergência Oca', 'Três Estilhaços', 'Câmara do Eclipse'],
     targetMonsters: 17,
@@ -418,7 +426,7 @@ const STRATEGY_PROFILES: Record<OpponentStrategy, StrategyProfile> = {
       if (c.rarity === 'epic') s += 5;
       if (c.rarity === 'rare') s += 4;
       if (c.isHero) s += 5;
-      if (c.id === 2 || c.id === 7 || c.id === 15 || c.id === 22 || c.id === 27 || c.id === 34 || c.id === 41 || c.id === 46 || c.id === 63) {
+      if ([2, 7, 15, 22, 27, 34, 41, 46, 63, 128, 130, 134, 136, 138, 145, 146, 147, 148, 149, 150].includes(c.id)) {
         s += 5;
       }
       return s;
@@ -550,6 +558,7 @@ function buildValid30CardList(
       [67, 71],
       [92, 98],
       [93, 99],
+      [133, 134],
     ];
     let pairBoost = 1;
     for (const [smallId, bigId] of transformPairs) {
@@ -562,12 +571,39 @@ function buildValid30CardList(
     }
     // Avoid #67 Criatura de Névoa without #71 Quimera das Muitas Formas
     if (card.id === 67 && (counts.get(71) ?? 0) === 0) return 0.25;
+    // Guard Arqueiro-gated instant spells (#139–#144) so decks do not run dead spells without matching Arqueiro
+    const archerSpellReq: Record<number, [number, number]> = {
+      139: [127, 128],
+      140: [129, 130],
+      141: [131, 132],
+      142: [133, 134],
+      143: [135, 136],
+      144: [137, 138],
+    };
+    const reqPair = archerSpellReq[card.id];
+    if (reqPair) {
+      const archerCount = (counts.get(reqPair[0]) ?? 0) + (counts.get(reqPair[1]) ?? 0);
+      if (archerCount === 0) return 0.02;
+      pairBoost *= 1.35;
+    }
+    // #139 also needs Ferrúneos equipment (#07/#08); #145 prefers equipped builds
+    const ferrEquipCount = (counts.get(7) ?? 0) + (counts.get(8) ?? 0);
+    if (card.id === 139 && ferrEquipCount === 0) return 0.04;
+    if (card.id === 145 && profile.targetEquipment === 0) return 0.08;
+    // #146 Cinza que Amortece needs #22 Pira de Cinzas (boost synergy when present)
+    if (card.id === 146 && (counts.get(22) ?? 0) === 0 && profile.primary !== 'vigilia' && profile.secondary !== 'vigilia') {
+      return 0.08;
+    }
     // Pair trees (#102, #103) strongly with Seiva growth synergies
     const treeCount = (counts.get(102) ?? 0) + (counts.get(103) ?? 0);
     if ((card.id === 102 || card.id === 103) && (profile.primary === 'seiva' || profile.secondary === 'seiva') && treeCount < 3) {
       pairBoost *= 2.2;
     }
-    if ([92, 93, 94, 97, 101, 121].includes(card.id) && treeCount === 0 && profile.primary !== 'seiva' && profile.secondary !== 'seiva') {
+    if (card.id === 144 && treeCount === 0) return 0.04;
+    if (card.id === 149 && treeCount === 0 && profile.primary !== 'seiva' && profile.secondary !== 'seiva') {
+      return 0.1;
+    }
+    if ([92, 93, 94, 97, 101, 121, 137, 138].includes(card.id) && treeCount === 0 && profile.primary !== 'seiva' && profile.secondary !== 'seiva') {
       pairBoost *= 0.35;
     }
 
@@ -692,7 +728,7 @@ function buildValid30CardList(
 }
 
 /**
- * Generates a fresh, legal 30-card opponent deck directly from the full 126-card catalog,
+ * Generates a fresh, legal 30-card opponent deck directly from the full 150-card catalog,
  * completely independent of the player's owned collection.
  */
 export function generateOpponentDeck(options: GenerateOpponentOptions = {}): GeneratedOpponent {

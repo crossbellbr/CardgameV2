@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeftRight,
   BookOpen,
@@ -30,6 +30,14 @@ import {
 } from '../data/glossary';
 import { GlossaryDirectory, KeywordCalloutStack, KeywordText } from './KeywordText';
 import {
+  AnchorRect,
+  computeFieldPreviewPlacement,
+  computeHandPreviewPlacement,
+  computeScrollState,
+  normalizeWheelDeltaY,
+  PreviewScrollState,
+} from '../utils/cardPreviewLayout';
+import {
   AttachedEquipment,
   CardInstance,
   ColumnIndex,
@@ -59,6 +67,7 @@ import {
   isProtectedFromEnemyMove,
   isSpellZoneLocked,
   isTransformConditionMet,
+  isTreeSpell,
 } from '../engine/engine';
 import { decideAiAction } from '../engine/ai';
 import { getMatchReward } from '../engine/economy';
@@ -123,6 +132,36 @@ interface DuelArenaProps {
   onExitToMenu: () => void;
 }
 
+type HoveredCardPreview =
+  | {
+      source: 'hand';
+      instanceId: string;
+      anchorRect: AnchorRect;
+    }
+  | {
+      source: 'field-monster';
+      side: PlayerId;
+      col: ColumnIndex;
+      instanceId: string;
+      anchorRect: AnchorRect;
+    }
+  | {
+      source: 'field-spell';
+      side: PlayerId;
+      col: ColumnIndex;
+      instanceId: string;
+      anchorRect: AnchorRect;
+    }
+  | {
+      source: 'field-equipment';
+      side: PlayerId;
+      col: ColumnIndex;
+      instanceId: string;
+      cardId: number;
+      hostCardName: string;
+      anchorRect: AnchorRect;
+    };
+
 interface DragCandidate {
   instanceId: string;
   cardId: number;
@@ -163,7 +202,7 @@ const PHASE_LABELS: Record<GameState['phase'], string> = {
   finished: 'Duelo Encerrado',
 };
 
-const NO_TARGET_SPELLS = new Set([11, 20, 33, 35, 54]);
+const NO_TARGET_SPELLS = new Set([11, 20, 35, 54, 139, 140, 141, 143]);
 const PERMANENT_SPELLS = new Set([9, 22, 49, 50, 74, 88, 102, 103, 110, 111, 119, 124, 125]);
 const EQUIPMENT_SPELLS = new Set([7, 8, 34, 117, 118]);
 
@@ -188,8 +227,13 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
   const [selection, setSelection] = useState<DuelSelectionState>(createInitialDuelSelection);
   const selectedHandId = selection.selectedHandId;
   const selectedFieldCol = selection.selectedFieldCol;
-  const [hoveredHandId, setHoveredHandId] = useState<string | null>(null);
-  const [hoveredHandX, setHoveredHandX] = useState<number>(320);
+  const [hoveredPreview, setHoveredPreview] = useState<HoveredCardPreview | null>(null);
+  const previewScrollRef = useRef<HTMLDivElement | null>(null);
+  const [previewScrollState, setPreviewScrollState] = useState<PreviewScrollState>({
+    canScroll: false,
+    atTop: true,
+    atBottom: true,
+  });
   const speedFactors = useMemo(() => getAnimationSpeedFactors(animationSpeed), [animationSpeed]);
   const [zoneAnimMap, setZoneAnimMap] = useState<
     Record<string, { cls: string; durationMs: number }>
@@ -350,6 +394,157 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
   const [respSwapCol, setRespSwapCol] = useState<ColumnIndex | undefined>(undefined);
 
   const arenaRef = useRef<HTMLDivElement | null>(null);
+
+  // Resolve live card data for the currently hovered hand, allied, or enemy board card
+  const resolvedHoverPreview = useMemo(() => {
+    if (!hoveredPreview) return null;
+    if (hoveredPreview.source === 'hand') {
+      const inst = game.players.player.hand.find((c) => c.instanceId === hoveredPreview.instanceId);
+      if (!inst) return null;
+      return {
+        key: `hand:${inst.instanceId}`,
+        source: 'hand' as const,
+        side: 'player' as PlayerId,
+        col: null as ColumnIndex | null,
+        card: getCard(inst.cardId),
+        anchorRect: hoveredPreview.anchorRect,
+        monster: null as FieldMonster | null,
+        currentAtk: null as number | null,
+        combatAtk: null as number | null,
+        protectedMove: false,
+        counters: undefined as number | undefined,
+        maxCounters: undefined as number | undefined,
+        hostCardName: null as string | null,
+      };
+    }
+    if (hoveredPreview.source === 'field-monster') {
+      const m = game.players[hoveredPreview.side].monsters[hoveredPreview.col];
+      if (!m || m.instanceId !== hoveredPreview.instanceId) return null;
+      const c = getCard(m.cardId);
+      const curAtk = getCurrentAtk(m);
+      const cbtAtk = getCombatAtk(game, hoveredPreview.side, m, {
+        isAttacker: game.activePlayer === hoveredPreview.side,
+      });
+      return {
+        key: `fm:${hoveredPreview.side}:${hoveredPreview.col}:${m.instanceId}`,
+        source: 'field-monster' as const,
+        side: hoveredPreview.side,
+        col: hoveredPreview.col,
+        card: c,
+        anchorRect: hoveredPreview.anchorRect,
+        monster: m,
+        currentAtk: curAtk,
+        combatAtk: cbtAtk,
+        protectedMove: isProtectedFromEnemyMove(game, hoveredPreview.side, m),
+        counters: undefined as number | undefined,
+        maxCounters: undefined as number | undefined,
+        hostCardName: null as string | null,
+      };
+    }
+    if (hoveredPreview.source === 'field-spell') {
+      const sp = game.players[hoveredPreview.side].spells[hoveredPreview.col];
+      if (!sp || sp.instanceId !== hoveredPreview.instanceId) return null;
+      const c = getCard(sp.cardId);
+      const hasCounters = c.id === 22 || c.growthCounterMax !== undefined;
+      return {
+        key: `fs:${hoveredPreview.side}:${hoveredPreview.col}:${sp.instanceId}`,
+        source: 'field-spell' as const,
+        side: hoveredPreview.side,
+        col: hoveredPreview.col,
+        card: c,
+        anchorRect: hoveredPreview.anchorRect,
+        monster: null as FieldMonster | null,
+        currentAtk: null as number | null,
+        combatAtk: null as number | null,
+        protectedMove: false,
+        counters: hasCounters ? sp.counters : undefined,
+        maxCounters: c.growthCounterMax ?? (c.id === 22 ? 3 : undefined),
+        hostCardName: null as string | null,
+      };
+    }
+    const host = game.players[hoveredPreview.side].monsters[hoveredPreview.col];
+    const eq = host?.attachedEquipment.find((e) => e.instanceId === hoveredPreview.instanceId);
+    if (!host || !eq) return null;
+    return {
+      key: `fe:${hoveredPreview.side}:${hoveredPreview.col}:${eq.instanceId}`,
+      source: 'field-equipment' as const,
+      side: hoveredPreview.side,
+      col: hoveredPreview.col,
+      card: getCard(eq.cardId),
+      anchorRect: hoveredPreview.anchorRect,
+      monster: null as FieldMonster | null,
+      currentAtk: null as number | null,
+      combatAtk: null as number | null,
+      protectedMove: false,
+      counters: undefined as number | undefined,
+      maxCounters: undefined as number | undefined,
+      hostCardName: getCard(host.cardId).name,
+    };
+  }, [game, hoveredPreview]);
+
+  const showFloatingPreview = Boolean(
+    resolvedHoverPreview &&
+      !dragState &&
+      !modalInspectCard &&
+      !showPause &&
+      !showRules &&
+      !discardTab &&
+      game.pending?.kind !== 'choice'
+  );
+
+  const hoverPreviewKey = resolvedHoverPreview?.key ?? null;
+
+  useLayoutEffect(() => {
+    const el = previewScrollRef.current;
+    if (!showFloatingPreview || !el) {
+      setPreviewScrollState({ canScroll: false, atTop: true, atBottom: true });
+      return;
+    }
+    el.scrollTop = 0;
+    setPreviewScrollState(computeScrollState(0, el.scrollHeight, el.clientHeight));
+  }, [showFloatingPreview, hoverPreviewKey]);
+
+  // Allow mouse-wheel scrolling the hovered card's rule text without moving the cursor off the card
+  useEffect(() => {
+    if (!showFloatingPreview) return;
+    const onWheel = (e: WheelEvent) => {
+      const el = previewScrollRef.current;
+      if (!el) return;
+      if (el.scrollHeight <= el.clientHeight + 2) return;
+      if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+      const target = e.target as HTMLElement | null;
+      if (target?.closest('[data-testid="inspector-rail"]')) return;
+      const dy = normalizeWheelDeltaY(e.deltaY, e.deltaMode, el.clientHeight);
+      if (dy === 0) return;
+      e.preventDefault();
+      const maxScroll = Math.max(0, el.scrollHeight - el.clientHeight);
+      const nextTop = Math.max(0, Math.min(maxScroll, el.scrollTop + dy));
+      el.scrollTop = nextTop;
+      setPreviewScrollState(computeScrollState(nextTop, el.scrollHeight, el.clientHeight));
+    };
+    window.addEventListener('wheel', onWheel, { passive: false });
+    return () => {
+      window.removeEventListener('wheel', onWheel);
+    };
+  }, [showFloatingPreview, hoverPreviewKey]);
+
+  const displayedInspected = resolvedHoverPreview
+    ? {
+        card: resolvedHoverPreview.card,
+        monster: resolvedHoverPreview.monster,
+        combatAtk: resolvedHoverPreview.combatAtk,
+        isHoverPreview: true as const,
+        side: resolvedHoverPreview.source === 'hand' ? null : resolvedHoverPreview.side,
+        hostCardName: resolvedHoverPreview.hostCardName,
+      }
+    : inspected
+    ? {
+        ...inspected,
+        isHoverPreview: false as const,
+        side: null as PlayerId | null,
+        hostCardName: null as string | null,
+      }
+    : null;
   const zoneRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const vfxRef = useRef<VfxOverlayHandle | null>(null);
   const processedVfxCountRef = useRef<number>(initialState.visualEvents.length);
@@ -1199,7 +1394,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
           (id) => res.state.players.player.hand.some((h) => h.instanceId === id)
         )
       );
-      setHoveredHandId(null);
+      setHoveredPreview(null);
       return true;
     },
     [showNotice]
@@ -1428,10 +1623,44 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
       }
       if (cardId === 12) return side === 'ai' && zone === 'monster' && Boolean(o.monsters[col]?.persistentModifier);
       if (cardId === 21) return side === 'ai' && zone === 'monster' && Boolean(o.monsters[col] && o.monsters[col]!.persistentModifier === null);
+      if (cardId === 33) {
+        return (['player', 'ai'] as PlayerId[]).some((s) => {
+          const m = state.players[s].monsters[col];
+          return Boolean(m && getCurrentAtk(m) <= 3 && m.persistentModifier === null);
+        });
+      }
       if (cardId === 36) {
         if (side !== 'ai' || zone !== 'monster') return false;
         const m = o.monsters[col];
-        return Boolean(m && ((m.persistentModifier && m.persistentModifier.value > 0) || m.combatModifiers.some((cm) => cm.value > 0)));
+        return Boolean(
+          m &&
+            (getCard(m.cardId).baseAtk ?? 99) <= 4 &&
+            ((m.persistentModifier && m.persistentModifier.value > 0) || m.combatModifiers.some((cm) => cm.value > 0))
+        );
+      }
+      if (cardId === 142) {
+        if (side !== 'player' || zone !== 'monster') return false;
+        const m = p.monsters[col];
+        if (!m) return false;
+        const d = getCard(m.cardId);
+        return d.archetype === 'miriades' && (d.baseAtk ?? 99) <= 3;
+      }
+      if (cardId === 144) {
+        if (side !== 'player') return false;
+        if (step === 1) {
+          if (zone !== 'spell') return false;
+          const sp = p.spells[col];
+          if (!sp || !isTreeSpell(sp.cardId) || sp.counters < 2) return false;
+          return COLUMNS.some(
+            (ac) =>
+              (ac === col || isAdjacent(col, ac)) &&
+              p.monsters[ac] !== null &&
+              getCard(p.monsters[ac]!.cardId).archetype === 'seiva'
+          );
+        }
+        if (zone !== 'monster' || firstCol === undefined) return false;
+        const m = p.monsters[col];
+        return Boolean(m && getCard(m.cardId).archetype === 'seiva' && (col === firstCol || isAdjacent(col, firstCol)));
       }
       if (cardId === 63) return side === 'ai' && zone === 'monster' && Boolean(o.monsters[col] && getCurrentAtk(o.monsters[col]!) >= 6);
       if (cardId === 51) {
@@ -1538,7 +1767,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
       if (!active) {
         const dist = Math.hypot(e.clientX - cand.startX, e.clientY - cand.startY);
         if (dist < DRAG_THRESHOLD_PX) return;
-        setHoveredHandId(null);
+        setHoveredPreview(null);
         setMode({ kind: 'idle' });
       }
 
@@ -1639,7 +1868,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
         ) {
           const cid = cand.cardId;
           // 2-step spells seamlessly transition to step 2 after dragging onto the 1st valid target
-          if (cid === 19 || cid === 23 || cid === 52) {
+          if (cid === 19 || cid === 23 || cid === 52 || cid === 144) {
             setMode({
               kind: 'spell_target',
               handInstanceId: cand.instanceId,
@@ -1781,7 +2010,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
 
     if (mode.kind === 'spell_target' && isZoneLegalTarget(side, zone, col)) {
       const cid = mode.cardId;
-      if ((cid === 19 || cid === 23 || cid === 52) && mode.step === 1) {
+      if ((cid === 19 || cid === 23 || cid === 52 || cid === 144) && mode.step === 1) {
         setMode({ ...mode, step: 2, firstCol: col });
         return;
       }
@@ -1790,7 +2019,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
       if (cid === 19 || cid === 52) {
         payload.col = mode.firstCol;
         payload.destCol = col;
-      } else if (cid === 23) {
+      } else if (cid === 23 || cid === 144) {
         payload.col = mode.firstCol;
         payload.secondCol = col;
       } else if (cid === 53) {
@@ -1863,6 +2092,9 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
         if (mode.cardId === 19) return mode.step === 1 ? `${name}: escolha a Invocação inimiga para Mover.` : `${name}: escolha a coluna inimiga vazia de destino.`;
         if (mode.cardId === 23) return mode.step === 1 ? `${name}: escolha a 1.ª Invocação aliada.` : `${name}: escolha a 2.ª Invocação aliada para Reposicionar.`;
         if (mode.cardId === 52) return mode.step === 1 ? `${name}: escolha a Invocação aliada para Mover.` : `${name}: escolha a coluna aliada vazia de destino.`;
+        if (mode.cardId === 33) return `${name}: escolha 1 coluna com Invocação de ATK atual ≤ 3 e sem modificador persistente.`;
+        if (mode.cardId === 142) return `${name}: clique em uma Invocação Miríades aliada com ATK base ≤ 3 (+2 ATK no próximo combate).`;
+        if (mode.cardId === 144) return mode.step === 1 ? `${name}: escolha uma Árvore Permanente aliada com 2+ marcadores de Crescimento.` : `${name}: escolha a Invocação da Seiva na mesma coluna ou adjacente (+2 ATK no próximo combate).`;
         return `${name}: clique no alvo destacado em campo.`;
       }
       default:
@@ -1998,6 +2230,32 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
             ? { borderColor: `${selectedZoneAccent}99` }
             : undefined
         }
+        onMouseEnter={(e) => {
+          if (dragStateRef.current || !monster || !card) return;
+          const rect = e.currentTarget.getBoundingClientRect();
+          setHoveredPreview({
+            source: 'field-monster',
+            side,
+            col,
+            instanceId: monster.instanceId,
+            anchorRect: {
+              left: rect.left,
+              top: rect.top,
+              width: rect.width,
+              height: rect.height,
+            },
+          });
+        }}
+        onMouseLeave={() => {
+          setHoveredPreview((cur) =>
+            cur &&
+            (cur.source === 'field-monster' || cur.source === 'field-equipment') &&
+            cur.side === side &&
+            cur.col === col
+              ? null
+              : cur
+          );
+        }}
         onClick={() => handleZoneClick(side, 'monster', col)}
         onDoubleClick={() => {
           if (card && monster) {
@@ -2075,6 +2333,50 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
                       onPointerDown={(e) => e.stopPropagation()}
                       onMouseDown={(e) => e.stopPropagation()}
                       onDoubleClick={(e) => e.stopPropagation()}
+                      onMouseEnter={(e) => {
+                        e.stopPropagation();
+                        if (dragStateRef.current) return;
+                        const rect = e.currentTarget.getBoundingClientRect();
+                        setHoveredPreview({
+                          source: 'field-equipment',
+                          side,
+                          col,
+                          instanceId: eq.instanceId,
+                          cardId: eq.cardId,
+                          hostCardName: card.name,
+                          anchorRect: {
+                            left: rect.left,
+                            top: rect.top,
+                            width: rect.width,
+                            height: rect.height,
+                          },
+                        });
+                      }}
+                      onMouseLeave={(e) => {
+                        const zoneEl = zoneRefs.current[zoneKey];
+                        const related = e.relatedTarget as Node | null;
+                        if (zoneEl && related && zoneEl.contains(related) && monster && card) {
+                          const rect = zoneEl.getBoundingClientRect();
+                          setHoveredPreview({
+                            source: 'field-monster',
+                            side,
+                            col,
+                            instanceId: monster.instanceId,
+                            anchorRect: {
+                              left: rect.left,
+                              top: rect.top,
+                              width: rect.width,
+                              height: rect.height,
+                            },
+                          });
+                        } else {
+                          setHoveredPreview((cur) =>
+                            cur && cur.source === 'field-equipment' && cur.instanceId === eq.instanceId
+                              ? null
+                              : cur
+                          );
+                        }
+                      }}
                       onClick={(e) => {
                         e.stopPropagation();
                         if (isDismantleTarget) {
@@ -2276,6 +2578,27 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
         }}
         data-zone-key={spellZoneKey}
         data-testid={`zone-${spellZoneKey}`}
+        onMouseEnter={(e) => {
+          if (dragStateRef.current || !sp || !card) return;
+          const rect = e.currentTarget.getBoundingClientRect();
+          setHoveredPreview({
+            source: 'field-spell',
+            side,
+            col,
+            instanceId: sp.instanceId,
+            anchorRect: {
+              left: rect.left,
+              top: rect.top,
+              width: rect.width,
+              height: rect.height,
+            },
+          });
+        }}
+        onMouseLeave={() => {
+          setHoveredPreview((cur) =>
+            cur && cur.source === 'field-spell' && cur.side === side && cur.col === col ? null : cur
+          );
+        }}
         onClick={() => handleZoneClick(side, 'spell', col)}
         onDoubleClick={() => {
           if (card) {
@@ -2803,51 +3126,85 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
 
         {/* RIGHT INSPECTOR & DUEL LOG RAIL */}
         {showRail && (
-          <aside className="hidden lg:flex w-[248px] xl:w-[280px] shrink-0 flex-col border-l border-white/12 bg-[#0E1015]/92 min-h-0">
-            {/* Live Card Inspector */}
+          <aside
+            data-testid="inspector-rail"
+            className="hidden lg:flex w-[248px] xl:w-[280px] shrink-0 flex-col border-l border-white/12 bg-[#0E1015]/92 min-h-0"
+          >
+            {/* Live Card Inspector (updates immediately on hover for allied & enemy cards; click pins) */}
             <div className="p-3 border-b border-white/12 space-y-2 shrink-0 max-h-[54%] overflow-y-auto">
-              <div className="flex items-center justify-between">
-                <h2 className="text-[10px] font-semibold uppercase tracking-wider text-[#9C9588]">
-                  Inspetor de Carta
-                </h2>
-                {inspected && (
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <h2 className="text-[10px] font-semibold uppercase tracking-wider text-[#9C9588] truncate">
+                    Inspetor de Carta
+                  </h2>
+                  {displayedInspected?.isHoverPreview && (
+                    <span
+                      className={`text-[9px] uppercase tracking-wider font-medium shrink-0 ${
+                        displayedInspected.side === 'ai'
+                          ? 'text-[#D99B8C]'
+                          : 'text-[#81A7A0]'
+                      }`}
+                    >
+                      {displayedInspected.side === 'ai' ? '· Inimiga' : '· Prévia'}
+                    </span>
+                  )}
+                </div>
+                {displayedInspected && (
                   <button
                     type="button"
-                    onClick={() => setModalInspectCard(inspected)}
-                    className="text-[10px] text-[#F2B45B] hover:underline cursor-pointer"
+                    onClick={() =>
+                      setModalInspectCard({
+                        card: displayedInspected.card,
+                        monster: displayedInspected.monster,
+                        combatAtk: displayedInspected.combatAtk,
+                      })
+                    }
+                    className="text-[10px] text-[#F2B45B] hover:underline cursor-pointer shrink-0"
                   >
                     Ampliar
                   </button>
                 )}
               </div>
 
-              {inspected ? (
+              {displayedInspected ? (
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between gap-1">
                     <div className="flex items-center gap-1.5 min-w-0">
-                      <ArchetypeCrest archetype={inspected.card.archetype} size={13} className="shrink-0" />
+                      <ArchetypeCrest
+                        archetype={displayedInspected.card.archetype}
+                        size={13}
+                        className="shrink-0"
+                      />
                       <h3 className="font-display text-xs font-bold text-[#F4EFE4] truncate">
-                        {inspected.card.name}
+                        {displayedInspected.card.name}
                       </h3>
                     </div>
-                    {inspected.card.baseAtk !== null && (
+                    {displayedInspected.card.baseAtk !== null && (
                       <span className="inline-flex items-center gap-0.5 text-xs font-bold tabular-nums text-[#F2B45B] shrink-0">
                         <AtkBladeIcon size={11} />
-                        {inspected.monster ? getCurrentAtk(inspected.monster) : inspected.card.baseAtk}
+                        {displayedInspected.monster
+                          ? getCurrentAtk(displayedInspected.monster)
+                          : displayedInspected.card.baseAtk}
                       </span>
                     )}
                   </div>
                   <p className="text-[10px] text-[#9C9588]">
-                    {ARCHETYPE_META[inspected.card.archetype].label} · {getCardFullTypeLine(inspected.card, true)} ·{' '}
-                    <span style={{ color: RARITY_META[inspected.card.rarity].color }}>
-                      {RARITY_META[inspected.card.rarity].label}
+                    {ARCHETYPE_META[displayedInspected.card.archetype].label} ·{' '}
+                    {getCardFullTypeLine(displayedInspected.card, true)} ·{' '}
+                    <span style={{ color: RARITY_META[displayedInspected.card.rarity].color }}>
+                      {RARITY_META[displayedInspected.card.rarity].label}
                     </span>
                   </p>
-                  {inspected.card.triggerText && (
+                  {displayedInspected.hostCardName && (
+                    <p className="text-[10px] text-[#A9CDC6]">
+                      Anexado a: <strong className="font-semibold">{displayedInspected.hostCardName}</strong>
+                    </p>
+                  )}
+                  {displayedInspected.card.triggerText && (
                     <p className="text-[10.5px] text-[#F2B45B] leading-snug">
                       <strong>Gatilho:</strong>{' '}
                       <KeywordText
-                        text={inspected.card.triggerText}
+                        text={displayedInspected.card.triggerText}
                         interactive={true}
                         onOpenGlossary={openGlossary}
                       />
@@ -2855,40 +3212,51 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
                   )}
                   <p className="text-[10.5px] text-[#D8D0C0] leading-snug">
                     <KeywordText
-                      text={inspected.card.effectText}
+                      text={displayedInspected.card.effectText}
                       interactive={true}
                       onOpenGlossary={openGlossary}
                     />
                   </p>
-                  {inspected.card.downsideText && (
+                  {displayedInspected.card.downsideText && (
                     <p className="text-[10px] text-[#D99B8C] leading-snug">
                       <KeywordText
-                        text={inspected.card.downsideText}
+                        text={displayedInspected.card.downsideText}
                         interactive={true}
                         onOpenGlossary={openGlossary}
                       />
                     </p>
                   )}
                   <KeywordCalloutStack
-                    keywords={extractCardKeywords(inspected.card)}
+                    keywords={extractCardKeywords(displayedInspected.card)}
                     compact={true}
                     maxVisible={3}
                     className="pt-1"
                   />
-                  {inspected.card.flavorText && (
+                  {displayedInspected.card.flavorText && (
                     <p className="text-[9.5px] italic text-[#8F887A] leading-snug pt-1 border-t border-white/6">
-                      “{inspected.card.flavorText}”
+                      “{displayedInspected.card.flavorText}”
                     </p>
                   )}
-                  {inspected.monster?.persistentModifier && (
+                  {displayedInspected.monster?.persistentModifier && (
                     <p className="text-[10px] text-[#F2B45B] pt-1 border-t border-white/8">
-                      Mod. único: {inspected.monster.persistentModifier.label}
+                      Mod. único: {displayedInspected.monster.persistentModifier.label}
                     </p>
                   )}
+                  {displayedInspected.monster &&
+                    displayedInspected.monster.attachedEquipment.length > 0 && (
+                      <p className="text-[10px] text-[#C8C0B0] pt-0.5">
+                        Equipamentos:{' '}
+                        <span className="text-[#F1EBE0]">
+                          {displayedInspected.monster.attachedEquipment
+                            .map((eq) => getCard(eq.cardId).name)
+                            .join(', ')}
+                        </span>
+                      </p>
+                    )}
                 </div>
               ) : (
                 <p className="text-[11px] text-[#7D766A]">
-                  Clique em qualquer carta da mão ou do tabuleiro para ler seu texto completo.
+                  Passe o mouse ou clique em qualquer carta da mão ou do tabuleiro para ler seu texto completo.
                 </p>
               )}
             </div>
@@ -2984,42 +3352,151 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
         )}
       </div>
 
-      {/* Floating enlarged preview card for hovered hand card (hidden while dragging) */}
-      {hoveredHandId &&
-        !dragState &&
-        !modalInspectCard &&
-        !showPause &&
-        !showRules &&
-        !game.pending &&
+      {/* Floating enlarged preview card for hovered hand, allied, or enemy board card (wheel-scrollable!) */}
+      {showFloatingPreview &&
+        resolvedHoverPreview &&
         (() => {
-          const hInst = player.hand.find((c) => c.instanceId === hoveredHandId);
-          if (!hInst) return null;
-          const hCard = getCard(hInst.cardId);
+          const hCard = resolvedHoverPreview.card;
           const hKeywords = extractCardKeywords(hCard);
           const vw = typeof window !== 'undefined' ? window.innerWidth : 1280;
-          const halfW = 112;
-          const clampedX = Math.max(halfW + 12, Math.min(vw - halfW - 12, hoveredHandX));
-          const placeCalloutsLeft = clampedX > vw - 350;
+          const vh = typeof window !== 'undefined' ? window.innerHeight : 800;
+          const railW = showRail && vw >= 1024 ? (vw >= 1280 ? 280 : 248) : 0;
+          const cardW = 244;
+          const cardH = Math.round((cardW * 7.1) / 5);
+          const calloutW = 196;
+          const isHand = resolvedHoverPreview.source === 'hand';
+          const hasCallouts = hKeywords.length > 0 && vw >= 768;
+
+          const handPos = isHand
+            ? computeHandPreviewPlacement({
+                anchorCenterX:
+                  resolvedHoverPreview.anchorRect.left +
+                  resolvedHoverPreview.anchorRect.width * 0.5,
+                viewportWidth: vw,
+                rightRailWidth: railW,
+                cardWidth: cardW,
+                calloutWidth: calloutW,
+                hasCallouts,
+              })
+            : null;
+
+          const fieldPos = !isHand
+            ? computeFieldPreviewPlacement({
+                anchorRect: resolvedHoverPreview.anchorRect,
+                col: resolvedHoverPreview.col ?? 0,
+                viewportWidth: vw,
+                viewportHeight: vh,
+                rightRailWidth: railW,
+                cardWidth: cardW,
+                cardHeight: cardH + 28,
+                calloutWidth: calloutW,
+                hasCallouts,
+                topInset: 52,
+                bottomInset: vw >= 1280 ? 172 : 156,
+              })
+            : null;
+
+          const calloutsSide = handPos ? handPos.calloutsSide : fieldPos!.calloutsSide;
+          const containerStyle: React.CSSProperties = handPos
+            ? { left: `${handPos.cardLeft}px` }
+            : { left: `${fieldPos!.cardLeft}px`, top: `${fieldPos!.cardTop}px` };
+
+          const isEnemyField = !isHand && resolvedHoverPreview.side === 'ai';
+          const fieldMetaParts: string[] = [];
+          if (!isHand && resolvedHoverPreview.col !== null) {
+            fieldMetaParts.push(
+              `${isEnemyField ? 'Inimiga' : 'Aliada'} · Col. ${resolvedHoverPreview.col + 1}`
+            );
+          }
+          if (resolvedHoverPreview.hostCardName) {
+            fieldMetaParts.push(`Em ${resolvedHoverPreview.hostCardName}`);
+          } else if (resolvedHoverPreview.monster?.persistentModifier) {
+            fieldMetaParts.push(`Mod. ${resolvedHoverPreview.monster.persistentModifier.label}`);
+          } else if (
+            resolvedHoverPreview.monster &&
+            resolvedHoverPreview.monster.attachedEquipment.length > 0
+          ) {
+            fieldMetaParts.push(
+              `${resolvedHoverPreview.monster.attachedEquipment.length} equip.`
+            );
+          }
+
           return (
             <div
-              data-testid="hand-hover-preview"
-              style={{ left: `${clampedX}px` }}
-              className="pointer-events-none fixed bottom-[158px] xl:bottom-[174px] -translate-x-1/2 z-40"
+              data-testid={isHand ? 'hand-hover-preview' : 'field-hover-preview'}
+              data-preview-source={resolvedHoverPreview.source}
+              data-preview-side={resolvedHoverPreview.side}
+              data-preview-card-id={hCard.id}
+              style={containerStyle}
+              className={`pointer-events-none fixed z-40 ${
+                isHand ? 'bottom-[156px] xl:bottom-[172px]' : ''
+              }`}
             >
-              <div className="relative w-[212px] aspect-[5/7.1] drop-shadow-[0_18px_36px_rgba(0,0,0,0.88)]">
-                <GameCard
-                  card={hCard}
-                  size="inspect"
-                  customArtUrl={customArtMap[hCard.id]}
-                  reducedMotion={true}
-                />
-                {hKeywords.length > 0 && (
+              <div
+                style={{ width: `${cardW}px` }}
+                className="relative flex flex-col gap-1 drop-shadow-[0_18px_36px_rgba(0,0,0,0.9)]"
+              >
+                <div className="relative w-full aspect-[5/7.1]">
+                  <GameCard
+                    card={hCard}
+                    size="inspect"
+                    textScrollRef={previewScrollRef}
+                    customArtUrl={customArtMap[hCard.id]}
+                    currentAtk={resolvedHoverPreview.currentAtk ?? undefined}
+                    combatAtkDelta={
+                      resolvedHoverPreview.currentAtk !== null &&
+                      resolvedHoverPreview.combatAtk !== null
+                        ? resolvedHoverPreview.combatAtk - resolvedHoverPreview.currentAtk
+                        : 0
+                    }
+                    isReady={resolvedHoverPreview.monster?.isReady}
+                    isPreparing={
+                      resolvedHoverPreview.monster ? !resolvedHoverPreview.monster.isReady : undefined
+                    }
+                    isProtectedMove={resolvedHoverPreview.protectedMove}
+                    isSuspendedMod={resolvedHoverPreview.monster?.suspendPositiveNextCombat}
+                    hasAttacked={resolvedHoverPreview.monster?.hasAttackedThisTurn}
+                    counters={resolvedHoverPreview.counters}
+                    maxCounters={resolvedHoverPreview.maxCounters}
+                    reducedMotion={true}
+                  />
+                  {hKeywords.length > 0 && (
+                    <div
+                      className={`hidden md:block absolute top-1 w-[196px] ${
+                        calloutsSide === 'left'
+                          ? 'right-[calc(100%+10px)]'
+                          : 'left-[calc(100%+10px)]'
+                      }`}
+                    >
+                      <KeywordCalloutStack keywords={hKeywords} compact={true} maxVisible={3} />
+                    </div>
+                  )}
+                </div>
+
+                {(fieldMetaParts.length > 0 || previewScrollState.canScroll) && (
                   <div
-                    className={`hidden md:block absolute top-1 w-[196px] ${
-                      placeCalloutsLeft ? 'right-[calc(100%+10px)]' : 'left-[calc(100%+10px)]'
+                    data-testid="hover-preview-caption"
+                    className={`flex items-center justify-between gap-2 px-2 py-1 rounded-[4px] border text-[9.5px] leading-none bg-[#0D1016]/95 ${
+                      isEnemyField
+                        ? 'border-[#C98A7A]/55 text-[#E5B8AC]'
+                        : 'border-[#C5A46D]/40 text-[#D4CBB8]'
                     }`}
                   >
-                    <KeywordCalloutStack keywords={hKeywords} compact={true} maxVisible={3} />
+                    <span className="truncate font-medium">
+                      {fieldMetaParts.join(' · ') || 'Texto estendido'}
+                    </span>
+                    {previewScrollState.canScroll && (
+                      <span
+                        data-testid="hover-preview-scroll-hint"
+                        className="shrink-0 text-[#F2B45B] font-semibold tracking-wide"
+                      >
+                        {previewScrollState.atTop
+                          ? '↓ Scroll p/ ler'
+                          : previewScrollState.atBottom
+                          ? '↑ Scroll p/ topo'
+                          : '⇅ Scroll'}
+                      </span>
+                    )}
                   </div>
                 )}
               </div>
@@ -3135,11 +3612,23 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
                   onMouseEnter={(e) => {
                     if (dragStateRef.current) return;
                     const rect = e.currentTarget.getBoundingClientRect();
-                    setHoveredHandX(rect.left + rect.width * 0.5);
-                    setHoveredHandId(inst.instanceId);
+                    setHoveredPreview({
+                      source: 'hand',
+                      instanceId: inst.instanceId,
+                      anchorRect: {
+                        left: rect.left,
+                        top: rect.top,
+                        width: rect.width,
+                        height: rect.height,
+                      },
+                    });
                   }}
                   onMouseLeave={() => {
-                    setHoveredHandId((cur) => (cur === inst.instanceId ? null : cur));
+                    setHoveredPreview((cur) =>
+                      cur && cur.source === 'hand' && cur.instanceId === inst.instanceId
+                        ? null
+                        : cur
+                    );
                   }}
                   className={`relative w-[84px] h-[119px] xl:w-[95px] xl:h-[135px] shrink-0 hover:z-30 focus-within:z-30 transition-opacity ${
                     isSelected ? 'z-30' : ''
@@ -3909,7 +4398,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
                     <strong>Zero Mana:</strong> 1 Invocação Normal por turno em uma Zona de Invocação vazia (2 no 1.º turno do 2.º jogador). <strong>Convocar</strong> entra por efeito sem gastar a Invocação Normal.
                   </li>
                   <li>
-                    <strong>Invocação vs. Classe:</strong> Invocação é a categoria da unidade; <em>Monstro, Guerreiro, Guardião, Mago</em> e <em>Ladino</em> são classes.
+                    <strong>Invocação vs. Classe:</strong> Invocação é a categoria da unidade; <em>Monstro, Guerreiro, Guardião, Mago, Ladino</em> e <em>Arqueiro</em> são classes.
                   </li>
                   <li>
                     <strong>Preparação:</strong> Invocações sobrevivem a 1 turno completo do oponente antes de atacar ou sofrer <strong>Sacrifício</strong> voluntário.

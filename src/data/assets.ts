@@ -295,7 +295,7 @@ export interface CardArtManifestEntry {
 }
 
 /**
- * Formal artwork manifest covering all 126 cards truthfully.
+ * Formal artwork manifest covering all 150 cards truthfully (75 painted, 75 pending_illustration).
  * Never marks procedural SVG fallbacks as completed painted illustrations.
  */
 export const CARD_ART_MANIFEST: CardArtManifestEntry[] = CARDS.map((card) => {

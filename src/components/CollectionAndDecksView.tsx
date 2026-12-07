@@ -356,6 +356,7 @@ export const CollectionAndDecksView: React.FC<CollectionAndDecksViewProps> = ({
           <option value="Guardião">Guardião</option>
           <option value="Ladino">Ladino</option>
           <option value="Monstro">Monstro</option>
+          <option value="Arqueiro">Arqueiro</option>
         </select>
 
         <select

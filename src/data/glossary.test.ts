@@ -515,10 +515,10 @@ test('§11.10 & §11.11 Retornar (#91) sends equip to discard and skips leave-fi
   assert.ok((state.players.player.companhiaLeftColsThisTurn ?? []).includes(2));
 });
 
-test('§11.12 All 126 cards have unique IDs, non-empty rules, zero forbidden legacy terms, and canonical Invocação type lines', () => {
-  assert.equal(CARDS.length, 126);
+test('§11.12 All 150 cards have unique IDs, non-empty rules, zero forbidden legacy terms, and canonical Invocação type lines', () => {
+  assert.equal(CARDS.length, 150);
   const ids = new Set(CARDS.map((c) => c.id));
-  assert.equal(ids.size, 126);
+  assert.equal(ids.size, 150);
 
   const forbiddenPatterns: Array<[string, RegExp]> = [
     ['Trocar de Posição', /trocar de posição/i],
@@ -530,7 +530,7 @@ test('§11.12 All 126 cards have unique IDs, non-empty rules, zero forbidden leg
     ['ambiguous Crescimento N', /\bcrescimento\s+\d+\b/i],
   ];
 
-  for (let id = 1; id <= 126; id++) {
+  for (let id = 1; id <= 150; id++) {
     const card = getCard(id);
     assert.ok(card, `Missing card #${id}`);
     const combined = [card.triggerText, card.effectText, card.downsideText].filter(Boolean).join(' ');
@@ -561,7 +561,7 @@ test('§11.12 All 126 cards have unique IDs, non-empty rules, zero forbidden leg
   }
 });
 
-test('Editorial conciseness: total normative words reduced well below 3,000 and zero cards exceed 60 words', () => {
+test('Editorial conciseness: total normative words remain concise across all 150 cards and zero cards exceed 60 words', () => {
   const countWords = (s?: string) => (s ? s.trim().split(/\s+/).filter(Boolean).length : 0);
   let total = 0;
   let over60 = 0;
@@ -573,6 +573,6 @@ test('Editorial conciseness: total normative words reduced well below 3,000 and 
     total += words;
     if (words > 60) over60++;
   }
-  assert.ok(total <= 2900, `Expected <= 2900 total normative words, got ${total}`);
+  assert.ok(total <= 3700, `Expected <= 3700 total normative words across 150 cards, got ${total}`);
   assert.equal(over60, 0, `Expected 0 cards over 60 words, got ${over60}`);
 });

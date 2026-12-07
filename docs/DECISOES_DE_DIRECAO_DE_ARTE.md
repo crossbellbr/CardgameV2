@@ -1,6 +1,6 @@
 # Decisões de Direção de Arte e Notas de Implementação
 
-**Última sincronização:** 2026-12-06 (Build 126 cartas · 6 arquétipos · Frentes 1, 2 e 3)
+**Última sincronização:** 2026-12-07 (Build 150 cartas · 6 arquétipos · Frentes 1, 2, 3 e Atualização 150)
 
 ## 1. Identidade Visual, Paletas e Tipografia
 - **Título adotado:** *Estrela Oca — Duelo de Colunas* (derivado diretamente da premissa *A Queda da Estrela Oca*, GDD 1.0.3 §1.2).
@@ -15,15 +15,16 @@
   - **Independentes:** `#AEB6B7`, `#D6C9A7`, `#3D4148` (sem brasão de facção)
 - **Símbolos e proibição de emojis:** zero emojis ou ícones Unicode decorativos como arte; todos os brasões, selos de raridade, marcadores táticos e a **seta curva de retorno** das Cartas Resposta são desenhados em SVG inline próprio (`src/components/GameIcons.tsx`).
 - **Proporção canônica unificada:** `5 : 7.1` (`aspect-[5/7.1]`) em todas as telas, incluindo miniaturas de equipamentos em escadinha e cartas em voo.
+- **Placas de texto por categoria (`GameCard.tsx`):** Invocações `#12151A` (carvão original), Magias `#17232D` (azul ardósia) e Cartas Resposta `#2A191B` (vinho escuro), preservando a moldura externa `#14171C` e as bordas padronizadas estilo Rara.
 
 ## 2. Sistema de Artes e Progresso (`78` arquivos em `src/assets/images/`)
 - **Peças de ambiente/estrutura (3/3 integradas):**
   - Key art da tela inicial (`title_hollow_star`) com espaço negativo escuro à esquerda para legibilidade.
   - Superfície da arena de pedra esculpida (`arena_battle_board`).
   - Verso oficial das cartas (`card_back_hollow_star`).
-- **Ilustrações pintadas das cartas (`75/126` integradas):**
+- **Ilustrações pintadas das cartas (`75/150` integradas):**
   - **Base (`#01–#63`):** **`63/63` concluídas** e integradas em `src/assets/images/` (preservadas intactas).
-  - **Expansão (`#64–#126`):** **`12/63` concluídas** — **Lote 1:** `#64`, `#71`, `#78`, `#80`, `#100`, `#102`; **Lote 2 (Frente 3):** `#65` (*Filhote de Vidrálida*), `#68` (*Brumálio Tempestuoso*), `#79` (*Domadora das Trilhas*), `#84` (*Grifo de Carga*), `#92` (*Botão de Orvalho*), `#103` (*Bosque de Raízes Cruzadas*). **`51` pendentes** registradas como `pending_illustration` no `CARD_ART_MANIFEST`, exibindo fallback vetorial provisório em `src/components/CardArtwork.tsx` e prompts oficiais em `src/data/cardArtPrompts.ts`.
+  - **Expansão (`#64–#150`):** **`12/87` concluídas** — **Lote 1:** `#64`, `#71`, `#78`, `#80`, `#100`, `#102`; **Lote 2 (Frente 3):** `#65` (*Filhote de Vidrálida*), `#68` (*Brumálio Tempestuoso*), `#79` (*Domadora das Trilhas*), `#84` (*Grifo de Carga*), `#92` (*Botão de Orvalho*), `#103` (*Bosque de Raízes Cruzadas*). **`75` pendentes** (`51` de `#64–#126` + `24` de `#127–#150`) registradas como `pending_illustration` no `CARD_ART_MANIFEST`, exibindo fallback vetorial provisório em `src/components/CardArtwork.tsx` e prompts oficiais em `src/data/cardArtPrompts.ts`.
 - **Enquadramento e visualização ampliada:**
   - `CARD_ART_CROP_CLASS` (`src/data/assets.ts`) define ajustes focais individuais por carta pintada, com degradê escuro sutil nas zonas de sobreposição de texto (janela da arte em `GameCard.tsx` preservada intacta na Frente 3).
   - Na Coleção, clicar na ilustração dentro do `CardInspectModal` abre a visualização ampliada da imagem original completa (`object-contain`, sem cortes) ao lado do *flavor text* (vertical em telas menores; fecha por botão, `ESC` ou clique fora).
@@ -53,5 +54,5 @@
 7. **Raízes do Florescimento** *(Círculo da Seiva · Expansão Experimental)* — Herói: `#100 Coração da Floresta`.
 
 ## 5. Notas sobre Pools de Raridades em Pacotes
-- **Despertos de Orun (0 Comuns nos 3 slots de arquétipo):** sem alterar a tabela oficial de raridades, os pesos disponíveis (`25:14:5:1`) são redistribuídos proporcionalmente e exibidos antes da compra.
+- **Despertos de Orun (odds padrão restauradas):** a partir da carta `#131 Batedor dos Despertos` (Comum), o pool de 18 cartas de Orun contém todas as 5 raridades e usa os pesos padrão `55% / 25% / 14% / 5% / 1%`.
 - **Círculo da Seiva (0 Épicas no 4.º slot independente `#120–#126`):** os pesos disponíveis (`55:25:14`) são redistribuídos proporcionalmente (`58,51% / 26,60% / 14,89%`) com nota explícita pré-compra.

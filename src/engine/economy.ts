@@ -78,7 +78,7 @@ export const PACK_SPECS: PackSpec[] = [
     type: 'general',
     name: 'Pacote Geral',
     price: 350,
-    composition: '4 cartas de qualquer pool do catálogo (01–126)',
+    composition: '4 cartas de qualquer pool do catálogo (01–150)',
     description: 'Opção mais acessível com acesso a todo o catálogo, incluindo os seis Heróis Lendários.',
     oddsRows: [
       { rarity: 'common', primaryPercent: '85%' },
@@ -107,7 +107,7 @@ export const PACK_SPECS: PackSpec[] = [
     name: 'Pacote Ferrúneos',
     price: 700,
     archetype: 'ferruneos',
-    composition: '3 cartas de Ferrúneos (14) + 1 independente da parcela Ferrúnea (7)',
+    composition: '3 cartas de Ferrúneos (18) + 1 independente da parcela Ferrúnea (7)',
     description: 'Maior direcionamento para equipamentos, forja e o Herói Colosso da Bigorna.',
     oddsRows: [
       { rarity: 'common', primaryPercent: '55%', fourthSlotPercent: '55,56%' },
@@ -122,7 +122,7 @@ export const PACK_SPECS: PackSpec[] = [
     name: 'Pacote Vigília de Véspera',
     price: 700,
     archetype: 'vigilia',
-    composition: '3 cartas da Vigília (14) + 1 independente da parcela Vigília (7)',
+    composition: '3 cartas da Vigília (18) + 1 independente da parcela Vigília (7)',
     description: 'Maior direcionamento para mobilidade, desgaste e o Herói Arauto da Cinza.',
     oddsRows: [
       { rarity: 'common', primaryPercent: '55%', fourthSlotPercent: '55,56%' },
@@ -137,24 +137,22 @@ export const PACK_SPECS: PackSpec[] = [
     name: 'Pacote Despertos de Orun',
     price: 700,
     archetype: 'orun',
-    composition: '3 cartas de Orun (14) + 1 independente da parcela Orun (7)',
+    composition: '3 cartas de Orun (18) + 1 independente da parcela Orun (7)',
     description: 'Maior direcionamento para domínio territorial e o Herói Titã de Obsidiana.',
     oddsRows: [
-      { rarity: 'common', primaryPercent: '0%*', fourthSlotPercent: '55,56%' },
-      { rarity: 'uncommon', primaryPercent: '55,56%*', fourthSlotPercent: '25,25%' },
-      { rarity: 'rare', primaryPercent: '31,11%*', fourthSlotPercent: '14,14%' },
-      { rarity: 'epic', primaryPercent: '11,11%*', fourthSlotPercent: '5,05%' },
-      { rarity: 'legendary', primaryPercent: '2,22%*', fourthSlotPercent: '0%' },
+      { rarity: 'common', primaryPercent: '55%', fourthSlotPercent: '55,56%' },
+      { rarity: 'uncommon', primaryPercent: '25%', fourthSlotPercent: '25,25%' },
+      { rarity: 'rare', primaryPercent: '14%', fourthSlotPercent: '14,14%' },
+      { rarity: 'epic', primaryPercent: '5%', fourthSlotPercent: '5,05%' },
+      { rarity: 'legendary', primaryPercent: '1%', fourthSlotPercent: '0%' },
     ],
-    poolNote:
-      '*A tabela oficial (§12.1) não possui cartas Comuns em Despertos de Orun; nos 3 espaços do arquétipo os pesos exatos 25:14:5:1 são redistribuídos entre as raridades existentes.',
   },
   {
     type: 'miriades',
     name: 'Pacote Miríades',
     price: 700,
     archetype: 'miriades',
-    composition: '3 cartas de Miríades (14) + 1 independente da parcela Miríades (7)',
+    composition: '3 cartas de Miríades (18) + 1 independente da parcela Miríades (7)',
     description: 'Maior direcionamento para transformações entre mão e deck e a Heroína Quimera das Muitas Formas.',
     oddsRows: [
       { rarity: 'common', primaryPercent: '55%', fourthSlotPercent: '55,56%' },
@@ -169,7 +167,7 @@ export const PACK_SPECS: PackSpec[] = [
     name: 'Pacote Companhia do Elo',
     price: 700,
     archetype: 'companhia',
-    composition: '3 cartas da Companhia do Elo (14) + 1 independente da parcela Companhia (7)',
+    composition: '3 cartas da Companhia do Elo (18) + 1 independente da parcela Companhia (7)',
     description: 'Maior direcionamento para vínculos, saídas de campo, trocas táticas e o Herói Mestre dos Laços.',
     oddsRows: [
       { rarity: 'common', primaryPercent: '55%', fourthSlotPercent: '55,56%' },
@@ -184,7 +182,7 @@ export const PACK_SPECS: PackSpec[] = [
     name: 'Pacote Círculo da Seiva',
     price: 700,
     archetype: 'seiva',
-    composition: '3 cartas do Círculo da Seiva (14) + 1 independente da parcela Seiva (7)',
+    composition: '3 cartas do Círculo da Seiva (18) + 1 independente da parcela Seiva (7)',
     description: 'Maior direcionamento para árvores permanentes, marcadores de crescimento e o Herói Coração da Floresta.',
     oddsRows: [
       { rarity: 'common', primaryPercent: '55%', fourthSlotPercent: '58,51%*' },

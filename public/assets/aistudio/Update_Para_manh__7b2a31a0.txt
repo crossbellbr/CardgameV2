@@ -1,0 +1,231 @@
+No GameCard.tsx, a área de texto utiliza:
+
+#12151A
+
+RGB 18, 21, 26 — cinza-azulado quase preto.
+
+O fundo externo da carta utiliza #14171C, também muito escuro.
+
+Ver GameCard.tsx
+2. Minha proposta de cores
+Eu faria assim:
+Invocações — carvão original
+Colosso da Bigorna
+
+Uma presença firme no campo de batalha.
+#12151A · Sem mudança
+
+
+Magias — azul profundo
+Magia
+
+Uma presença fria, arcana e discreta.
+#17232D · Azul ardósia
+
+
+Cartas Resposta — vermelho escuro
+Carta Resposta
+
+Uma identidade de ameaça, reação e perigo.
+#2A191B · Vinho escuro
+
+
+# ESTRELA OCA — EXPANSÃO FINAL DOS SEIS ARQUÉTIPOS
+
+Execute uma expansão completa e integrada no projeto atual. Não faça apenas um relatório ou uma proposta: implemente as alterações no código, no motor, na coleção, na economia, na IA e nos testes.
+
+**Referência:** repositório atual `crossbellbr/CardgameV2`, branch `main`, catálogo de 126 cartas.
+
+## 1. Direção e limites
+
+Use Hearthstone como referência de qualidade de design: efeitos claros, textos curtos, funções distintas, condições compreensíveis, contrajogo e decisões relevantes. Não importe regras de Hearthstone.
+
+Preserve integralmente a identidade e o funcionamento de Estrela Oca:
+
+- Duelo tático de 4 colunas, 20 PV e decks de 30 cartas.
+- Sem mana ou custos de recursos inventados.
+- Combate, fases, Invocação Normal, Convocar, Mover, Reposicionar, Transformar, Crescimento, Equipamentos e Cartas Resposta seguem as regras existentes.
+- Mover e Reposicionar continuam sendo ações diferentes: Mover destrói Equipamentos vinculados e remove modificadores; Reposicionar troca duas unidades e preserva esses elementos.
+- Cartas Resposta continuam usando a pilha LIFO, as janelas existentes e o limite de uma cópia por nome por evento.
+- Somente Invocações possuem classe. Magias e Cartas Resposta não recebem classe.
+- **Arqueiro é uma nova classe de Invocação, não um novo arquétipo.** Não crie alcance, ataque à distância, ataque em outras colunas, ataques extras ou qualquer regra universal para Arqueiros. A classe serve para identificar unidades e permitir as interações descritas nesta expansão.
+
+Não crie palavras-chave novas quando as existentes forem suficientes. Prefira reutilizar os recursos atuais do motor.
+
+## 2. Novas cartas — IDs 127 a 150
+
+Implemente exatamente 24 cartas: 12 Invocações Arqueiro, 6 Magias Instantâneas e 6 Cartas Resposta.
+
+### Invocações Arqueiro
+
+Todas são `category: monster`, `subType: monster`, `cardClass: Arqueiro`, `isHero: false` e pertencem ao arquétipo indicado.
+
+**Ferrúneos**
+
+**#127 Batedor da Forja — ATK 3 — Comum**
+
+Ao entrar em campo: se você controlar ao menos uma Magia Permanente de Ferrúneos, incluindo Equipamentos, compre 1 carta.
+
+**#128 Vigia da Muralha Rubra — ATK 4 — Incomum**
+
+Enquanto estiver equipada, recebe +1 ATK ao defender.
+
+**Vigília**
+
+**#129 Arqueiro das Brasas Mortas — ATK 3 — Comum**
+
+Início da sua Fase de Ação: se o oponente tiver 3 ou menos cartas na mão, esta carta recebe +1 ATK até o fim do turno.
+
+**#130 Sentinela do Último Fogo — ATK 4 — Incomum**
+
+Após destruir uma Invocação inimiga em combate e permanecer em campo, o oponente perde 1 PV.
+
+**Orun**
+
+**#131 Batedor dos Despertos — ATK 3 — Comum**
+
+Ao entrar em campo: se você controlar outra Invocação de Orun com ATK base 5 ou mais, olhe a carta do topo do seu deck. Você pode mantê-la no topo ou colocá-la no fundo.
+
+**#132 Arqueiro das Fendas — ATK 3 — Incomum**
+
+Ao defender: se você controlar outra Invocação de Orun com ATK base 5 ou mais em uma coluna adjacente, recebe +1 ATK neste combate.
+
+**Miríades**
+
+**#133 Arqueiro das Plumas Errantes — ATK 2 — Comum**
+
+Enquanto controlar outra Invocação Miríades aliada em uma coluna adjacente, esta carta não pode ser alvo de Mover por efeitos inimigos.
+
+**#134 Arqueiro da Forma Desperta — ATK 4 — Incomum**
+
+Ao entrar por Transformar: escolha 1 Invocação inimiga em uma coluna adjacente. Ela recebe -1 ATK no próximo combate deste turno.
+
+**Companhia**
+
+**#135 Batedor da Caravana — ATK 3 — Comum**
+
+Ao entrar em campo: pode Reposicionar esta carta com 1 Invocação Companhia aliada em uma coluna adjacente.
+
+**#136 Guarda da Estrada Velha — ATK 4 — Incomum**
+
+Ao sair do campo por destruição ou sacrifício: 1 Invocação Companhia aliada em uma coluna adjacente recebe +1 ATK no próximo combate deste turno.
+
+**Seiva**
+
+**#137 Arqueiro do Primeiro Broto — ATK 2 — Comum**
+
+Ao entrar em campo: adicione 1 marcador de Crescimento a 1 Árvore Permanente aliada que esteja abaixo do limite.
+
+**#138 Guardião do Dossel — ATK 4 — Incomum**
+
+Enquanto controlar uma Árvore Permanente aliada com 2 ou mais marcadores de Crescimento na mesma coluna ou em uma coluna adjacente, recebe +1 ATK ao defender.
+
+### Magias Instantâneas
+
+Todas são `category: spell`, `subType: instant_spell`, raridade Incomum e exigem controlar uma Invocação Arqueiro do próprio arquétipo. A exigência deve ser validada pelo motor e aparecer claramente no texto da carta.
+
+**#139 Ferrúneos — Recuperação da Bigorna**
+
+Requer controlar um Arqueiro de Ferrúneos. Escolha 1 Equipamento de Ferrúneos no seu descarte e adicione-o à sua mão.
+
+**#140 Vigília — Fôlego da Última Brasa**
+
+Requer controlar um Arqueiro da Vigília. Restaure 2 PV. Se controlar uma Pira de Cinzas com 2 ou mais marcadores de Cinza, restaure 3 PV em vez disso. Não ultrapasse 20 PV.
+
+**#141 Orun — Ressonância das Fendas**
+
+Requer controlar um Arqueiro de Orun. Olhe as 2 cartas do topo do seu deck. Escolha 1 para permanecer no topo e coloque a outra no fundo do deck.
+
+**#142 Miríades — Instinto de Adaptação**
+
+Requer controlar um Arqueiro de Miríades. Escolha 1 Invocação Miríades aliada com ATK base 3 ou menos. Ela recebe +2 ATK somente no próximo combate deste turno.
+
+**#143 Companhia — Chamado da Caravana**
+
+Requer controlar um Arqueiro da Companhia. Vasculhe 3 para uma Invocação Companhia do Elo.
+
+**#144 Seiva — Pulso do Dossel**
+
+Requer controlar um Arqueiro da Seiva. Escolha uma Árvore Permanente aliada com 2 ou mais marcadores de Crescimento e uma Invocação da Seiva na mesma coluna ou em uma coluna adjacente. Remova 1 marcador daquela Árvore. A Invocação escolhida recebe +2 ATK somente no próximo combate deste turno.
+
+### Cartas Resposta
+
+Todas são `category: response`, `subType: response`, raridade Rara. Nenhuma deve depender de o adversário jogar um arquétipo específico. Cada uma protege ou complementa a identidade do próprio arquétipo.
+
+**#145 Ferrúneos — Trava de Rebites**
+
+Gatilho: quando um efeito inimigo for aplicar um modificador negativo de ATK a uma Invocação Ferrúneos aliada equipada.
+
+Efeito: cancele somente essa penalidade no alvo. Os demais alvos e efeitos continuam normalmente. Máximo de 1 por evento.
+
+**#146 Vigília — Cinza que Amortece**
+
+Gatilho: quando o oponente declarar ataque contra uma Invocação da Vigília aliada na mesma coluna de uma Pira de Cinzas sua com pelo menos 1 marcador.
+
+Efeito: remova 1 marcador de Cinza daquela Pira. A defensora recebe +2 ATK somente neste combate. Máximo de 1 por ataque.
+
+**#147 Miríades — Reflexo da Forma Plena**
+
+Gatilho: quando o oponente declarar ataque contra uma Invocação Miríades aliada que entrou em campo por Transformar.
+
+Efeito: a defensora recebe +2 ATK somente neste combate. Máximo de 1 por ataque.
+
+**#148 Companhia — Guarda da Retaguarda**
+
+Gatilho: quando o oponente declarar ataque contra uma Invocação Companhia aliada que não tenha outra Invocação Companhia aliada em coluna adjacente.
+
+Efeito: a defensora recebe +2 ATK somente neste combate. Máximo de 1 por ataque.
+
+**#149 Seiva — Casca Ancestral**
+
+Gatilho: quando um efeito inimigo for aplicar um modificador negativo de ATK a uma Invocação da Seiva aliada na mesma coluna ou adjacente a uma Árvore Permanente aliada com 2 ou mais marcadores de Crescimento.
+
+Efeito: cancele somente essa penalidade no alvo. Os demais alvos e efeitos continuam normalmente. Máximo de 1 por evento.
+
+**#150 Orun — Guarda de Basalto**
+
+Gatilho: quando o oponente declarar ataque contra uma Invocação Orun aliada com ATK base 4 ou menos.
+
+Efeito: a defensora recebe +1 ATK somente neste combate. Máximo de 1 por ataque.
+
+## 3. Nerfs obrigatórios de Orun
+
+Aplique todos os ajustes abaixo, inclusive os que anteriormente estavam apenas sob observação. Não deixe nenhum deles de fora.
+
+- **#25 Titã de Obsidiana:** ATK base de 8 para 7. Preserve a contrapartida atual de entrada.
+- **#26 Golias Rúnico:** ATK base de 6 para 5. Preserve sua restrição da Coluna 4.
+- **#27 Devorador de Pedra:** ATK base de 6 para 5. Preserve o efeito de destruir uma Magia Permanente inimiga após vencer combate e permanecer em campo.
+- **#28 Guardião do Monólito:** sua proteção contra Mover por efeitos inimigos passa a abranger somente Invocações de Orun com ATK base 4 ou menos em colunas adjacentes.
+- **#29 Escavador de Rocha:** só compra 1 carta ao entrar se controlar outra Invocação de Orun com ATK base 6 ou mais e tiver 3 ou menos cartas na mão.
+- **#30 Baluarte de Basalto:** substitua a imunidade ampla atual por: efeitos inimigos que aplicariam penalidade de ATK a Invocações de Orun com ATK base 6 ou mais reduzem essa penalidade em 1 (ex.: -2 vira -1; -1 é anulado). Não protege contra remoção ou suspensão de bônus positivos.
+- **#31 Demolidor de Colunas:** seu bônus ao atacar uma Invocação inimiga com ATK atual 5 ou mais passa de +2 para +1 ATK neste combate.
+- **#32 Arauto Sísmico:** ao entrar em campo, pode Reposicionar esta carta com uma Invocação Orun aliada em uma coluna adjacente. Remova a capacidade atual de Reposicionar livremente duas Invocações aliadas quaisquer.
+- **#33 Tremor de Terra:** deixa de afetar todas as colunas. O jogador escolhe 1 coluna; todas as Invocações nessa coluna com ATK atual 3 ou menos recebem -1 ATK até o fim do turno. O efeito continua simétrico para os dois lados naquela coluna.
+- **#34 Muralha de Pedra:** quando substituir a destruição da portadora em combate, a portadora permanece em campo, mas seu controlador sofre normalmente a perda de PV daquele combate. Em empate, mantenha a regra geral de ausência de dano por diferença de ATK.
+- **#36 Fratura Tectônica:** só pode escolher Invocação inimiga com ATK base 4 ou menos e modificador positivo de ATK. Suspenda seus bônus positivos somente no próximo combate dela neste turno.
+
+Atualize todos os textos, descrições, validações, cálculos, decisões da IA e testes afetados por esses nerfs. Não altere cartas de Orun fora desta lista sem necessidade comprovada.
+
+## 4. Integração obrigatória
+
+Não basta cadastrar os efeitos no catálogo. Integre a expansão ao jogo completo.
+
+1. Adicione `Arqueiro` ao tipo `CardClass` e a todos os locais pertinentes da interface: identificação da classe, filtros, coleção, construtor de decks, inspeção e exibição das cartas. Não atribua classe a Magias ou Respostas.
+2. Registre as 24 cartas em `src/data/expansionCards.ts`, mantendo `CardDefinition` completo, IDs únicos, texto de efeito separado de flavor text e metadados visuais.
+3. Atualize `ARCHETYPE_POOLS` com 4 novas cartas por arquétipo:
+
+   - Ferrúneos: 127, 128, 139, 145.
+   - Vigília: 129, 130, 140, 146.
+   - Orun: 131, 132, 141, 150.
+   - Miríades: 133, 134, 142, 147.
+   - Companhia: 135, 136, 143, 148.
+   - Seiva: 137, 138, 144, 149.
+
+   Cada pool principal passa de 14 para 18 cartas. Preserve os pacotes, preços, pesos de raridade e a distribuição do quarto espaço independente. Não coloque essas novas cartas nos pools independentes.
+4. Atualize o gerador de decks para que as 18 estratégias atuais considerem as novas cartas de maneira coerente com suas funções. Preserve decks válidos de 30 cartas e o limite de cópias. Não aumente a quantidade de estratégias ou arquétipos.
+5. Atualize a IA para compreender as novas Magias e Cartas Resposta. Ela deve avaliar corretamente quando ativá-las, cumprir suas condições, escolher alvos legais e evitar gastar Respostas que não alterariam o resultado ou protegeriam algo relevante. Nenhuma carta nova pode ficar funcional para o jogador, mas inerte para a IA.
+6. Atualize `canSpellBeActivated`, validação de alvos, resolução das Magias, `getLegalResponses`, resolução da pilha e os auxiliares de combate/movimentação necessários. Reaproveite os eventos existentes sempre que possível. Não crie um novo tipo de evento quando uma extensão de um evento atual resolver corretamente.
+7. Mantenha o funcionamento da Reciclagem das Magias Instantâneas: Magias cuja condição ou alvo não esteja disponível continuam podendo ser recicladas conforme as regras existentes.
+8. Atualize `cardArtPrompts.ts` e o fluxo de artes para as 24 cartas. Registre os prompts em fantasia sombria, respeitando a direção visual existente. Se uma arte não for realmente produzida, mantenha-a como `pending_illustration` com o fallback atual. Nunca referencie arquivo de imagem inexistente.
+9. Atualize `CARD_ART_MANIFEST`, contagens, documentação e referências do catálogo para 150 cartas. Preserve as 6 classes de arquétipo existentes e os 6 Heróis.
+10. Preserve a compatibilidade dos salvamentos. Não altere a versão do esquema de save se a implementação não exigir novos dados persistentes. Não introduza campos persistentes desnecessários.

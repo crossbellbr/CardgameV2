@@ -1,8 +1,8 @@
 # Estrela Oca — Matriz de Auditoria Integral (19 Fluxos)
 
-**Auditoria original:** 2026-12-04 (base 63 cartas) · **Sincronizado em:** 2026-12-06 (build **126 cartas / 6 arquétipos**, Save `v3`, Roguelike 5 estágios, 18 estratégias de IA, Frentes 1 e 2).  
-**Status:** Todas as falhas críticas e visuais levantadas na auditoria original abaixo foram **corrigidas** (`62/62` testes automatizados passando via `npm test`, `tsc --noEmit` e `vite build` limpos). A tabela é mantida como registro histórico; para o estado consolidado atual, ver `docs/REFERENCIA_ATUAL.md`.  
-Hierarquia normativa: **GDD 1.0.3** (+ **Expansão 126**, *experimental*) > **Documento Complementar 1.0.0** > **Direção Visual v1.1.0** (+ Frentes 1 e 2) > **Referências de Qualidade Visual**.
+**Auditoria original:** 2026-12-04 (base 63 cartas) · **Sincronizado em:** 2026-12-07 (build **150 cartas / 6 arquétipos**, Save `v3`, Roguelike 5 estágios, 18 estratégias de IA, Frentes 1, 2, 3 e Atualização 150).  
+**Status:** Todas as falhas críticas e visuais levantadas na auditoria original abaixo foram **corrigidas**. A tabela é mantida como registro histórico; para o estado consolidado atual, ver `docs/REFERENCIA_ATUAL.md`.  
+Hierarquia normativa: **GDD 1.0.3** (+ 11 nerfs em Orun + **Expansão `#64–#150`**, *experimental*) > **Documento Complementar 1.0.0** > **Direção Visual v1.1.0** (+ Frentes 1 e 2) > **Referências de Qualidade Visual**.
 
 ---
 
@@ -34,8 +34,8 @@ Hierarquia normativa: **GDD 1.0.3** (+ **Expansão 126**, *experimental*) > **Do
 
 ## 2. Contradições / Pontos de Atenção Documentais
 
-1. **Despertos de Orun sem cartas Comuns (Doc Complementar §12.1 vs §12.2):** A tabela oficial de raridades classifica `0` cartas Comuns dentro das 14 cartas de `Despertos de Orun` (`25–36, 59–60`). Nos 3 espaços de arquétipo do *Pacote Despertos de Orun*, os pesos exatos das raridades existentes (`25:14:5:1`) são redistribuídos proporcionalmente (`55,56% / 31,11% / 11,11% / 2,22%`), mantendo o 4.º espaço independente exatamente em `55,56% / 25,25% / 14,14% / 5,05% / 0%`. Documentado abertamente na tabela pré-compra.
-2. **Tremor de Terra (#33) e Reciclagem (GDD §7.1, §11.3 #33, §12.2):** Pelo texto literal do GDD, `#33` é um efeito global sem cláusula de alvo ("todos os monstros em campo com ATK atual igual ou inferior a 3 recebem -1 ATK até o fim do turno"). Seguindo §7.1 ("Uma magia que exige alvo só pode ser ativada quando houver pelo menos um alvo legal") e §12.2 ("Efeitos sem alvo não exigem alvo artificial"), `#33` é sempre legalmente ativável na Fase de Ação (afetando 0 ou mais monstros elegíveis), não exigindo alvo artificial e portanto não ficando elegível para Reciclagem de magia morta.
+1. **Despertos de Orun — odds padrão restauradas (Atualização 150):** originalmente Orun não possuía cartas Comuns (`14` cartas). Com a adição de `#131 Batedor dos Despertos` (Comum) no pool de `18` cartas, o *Pacote Despertos de Orun* voltou às probabilidades padrão (`55% / 25% / 14% / 5% / 1%`) nos 3 espaços de arquétipo.
+2. **Tremor de Terra (#33) e Reciclagem (Atualização 150):** originalmente efeito global sem alvo. Após o rebalanceamento de Orun, `#33` passou a exigir escolha de **1 coluna** contendo pelo menos 1 Invocação elegível (`ATK atual <= 3` e sem modificador persistente em qualquer lado), tornando-se **reciclável** quando não houver alvo elegível em campo.
 3. **Referência interna "01–62" no GDD §7.2:** O texto menciona "cartas 01–62 desta versão" em uma frase sobre equipamentos comuns, embora a própria lista oficial do GDD inclua a carta `#63 Quebra-Rocha` (Magia Instantânea, não equipamento). Sem impacto mecânico.
 4. **Expansão 126 cartas — Círculo da Seiva sem cartas Épicas na parcela independente (`#120–#126`):** A parcela independente do *Pacote Círculo da Seiva* possui `2` Comuns, `2` Incomuns, `3` Raras e **`0` Épicas**. No 4.º espaço desse pacote, os pesos `55:25:14` (soma `94`) são redistribuídos proporcionalmente em **`58,51%* / 26,60%* / 14,89%* / 0%* / 0%`**, exibidos abertamente antes da compra (`poolNote`). Ver detalhes completos e status experimental de balanceamento em `docs/EXPANSAO_126_INTEGRACAO.md`.
 
