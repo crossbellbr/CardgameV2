@@ -3,8 +3,8 @@ import { OpponentDifficulty, OpponentStrategy } from '../engine/deckGenerator';
 import { ColumnIndex, PlayerId, TurnPhase } from '../engine/types';
 import { ExperimentDiffEntry, ExperimentOverrides } from './experimentRegistry';
 
-export const BALANCE_LAB_VERSION = '1.0.0';
-export const REPORT_SCHEMA_VERSION = '1.0.0';
+export const BALANCE_LAB_VERSION = '1.1.0';
+export const REPORT_SCHEMA_VERSION = '1.1.0';
 export const GAME_VERSION_LABEL = 'Estrela Oca — Expansão 150/6 (GDD 1.0.3+)';
 
 export type SimulationMode = 'audit' | 'controlled' | 'scenario';
@@ -182,7 +182,12 @@ export interface MatchCardContribution {
   turnsInHand: number;
   played: number;
   legalOpportunities: number;
-  aiSkippedOpportunities: number;
+  /** Times the card was legally playable in a turn/window, but another chosen action consumed the limit/target or ended eligibility. */
+  alternativeNotChosen: number;
+  /** Times the AI explicitly exited the Action Phase or passed a Response Window while this exact card remained strictly legal. */
+  passedWhileLegal: number;
+  /** Disabled (null) in v1.1.0: decideAiAction does not expose internal deliberation to distinguish tactical hold from AI oversight. */
+  aiSkippedOpportunities: number | null;
   unusedAtEnd: number;
   effectsResolved: number;
   recycled: number;
@@ -262,9 +267,12 @@ export interface SingleMatchTelemetry {
   /** Compact list of non-zero per-card stats per side. */
   p1Cards: MatchCardContribution[];
   p2Cards: MatchCardContribution[];
-  /** Distinct card IDs seen simultaneously on field during the match (for field synergy). */
-  p1FieldCardIds: number[];
-  p2FieldCardIds: number[];
+  /** Distinct sorted card ID pairs [a, b] (a < b) that coexisted simultaneously on field at least once (max once per match per side). */
+  p1FieldCoexistingPairs: Array<[number, number]>;
+  p2FieldCoexistingPairs: Array<[number, number]>;
+  /** Distinct sorted card ID trios [a, b, c] (a < b < c) that coexisted simultaneously on field at least once (max once per match per side). */
+  p1FieldCoexistingTrios: Array<[number, number, number]>;
+  p2FieldCoexistingTrios: Array<[number, number, number]>;
 }
 
 export interface ConfidenceInterval {
@@ -379,7 +387,12 @@ export interface CardReportRow {
   playedWinRate: number | null;
   playedWinRateDeltaVsDeck: number | null;
   legalOpportunities: number;
-  aiSkippedOpportunities: number;
+  /** Times legally available during a turn/window, then superseded by another chosen play (summon cap, occupied slot, consumed target). */
+  alternativeNotChosen: number;
+  /** Times still strictly legal when the AI exited Action Phase or passed a Response Window (may reflect tactical hold, NOT automatically an AI error). */
+  passedWhileLegal: number;
+  /** Unavailable (null) in schema 1.1.0: cannot reliably separate tactical hold from unconsidered cards in decideAiAction. */
+  aiSkippedOpportunities: number | null;
   unusedAtEnd: number;
   effectsResolved: number;
   recycled: number;
@@ -660,6 +673,8 @@ export interface BalanceLabReport {
     specificCount: number;
     partialCount: number;
     genericCount: number;
+    skipMetricStatus: 'unavailable';
+    skipMetricNote: string;
     knownHeuristicsNotes: string[];
     highestSkipRateCards: Array<{
       cardId: number;
@@ -671,6 +686,7 @@ export interface BalanceLabReport {
     }>;
   };
   synergies: {
+    fieldCoexistenceMethod: 'simultaneous_state_once_per_match';
     minPairSample: number;
     correlationDisclaimer: string;
     topPairs: SynergyPairRow[];

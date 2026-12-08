@@ -93,7 +93,8 @@ interface CardAccum {
   turnsInHand: number;
   played: number;
   legalOpportunities: number;
-  aiSkippedOpportunities: number;
+  alternativeNotChosen: number;
+  passedWhileLegal: number;
   unusedAtEnd: number;
   effectsResolved: number;
   recycled: number;
@@ -165,7 +166,8 @@ function makeEmptyCardAccum(): CardAccum {
     turnsInHand: 0,
     played: 0,
     legalOpportunities: 0,
-    aiSkippedOpportunities: 0,
+    alternativeNotChosen: 0,
+    passedWhileLegal: 0,
     unusedAtEnd: 0,
     effectsResolved: 0,
     recycled: 0,
@@ -412,7 +414,8 @@ class ArmAccumulator {
       primaryArch: Archetype,
       secondaryArch: Archetype | undefined,
       cards: MatchCardContribution[],
-      fieldCardIds: number[]
+      fieldCoexistingPairs: Array<[number, number]>,
+      fieldCoexistingTrios: Array<[number, number, number]>
     ) => {
       this.totalCompletedSides += 1;
       for (const ent of [archEnt, stratEnt]) {
@@ -486,7 +489,8 @@ class ArmAccumulator {
         acc.turnsInHand += c.turnsInHand;
         acc.played += c.played;
         acc.legalOpportunities += c.legalOpportunities;
-        acc.aiSkippedOpportunities += c.aiSkippedOpportunities;
+        acc.alternativeNotChosen += c.alternativeNotChosen;
+        acc.passedWhileLegal += c.passedWhileLegal;
         acc.unusedAtEnd += c.unusedAtEnd;
         acc.effectsResolved += c.effectsResolved;
         acc.recycled += c.recycled;
@@ -537,39 +541,38 @@ class ArmAccumulator {
         }
       }
 
-      // Field co-occurrence pairs & trios (bounded for speed)
-      const fIds = fieldCardIds.slice().sort((x, y) => x - y);
-      for (let i = 0; i < fIds.length; i++) {
-        const a = fIds[i];
-        const aBase = a * 1000;
-        for (let j = i + 1; j < fIds.length; j++) {
-          const pk = aBase + fIds[j];
-          let p = this.pairs.get(pk);
-          if (!p) {
-            p = { coDeckMatches: 0, coDeckWins: 0, coFieldMatches: 0, coFieldWins: 0 };
-            this.pairs.set(pk, p);
-          }
-          p.coFieldMatches += 1;
-          if (won) p.coFieldWins += 1;
+      // Simultaneous field coexistence pairs & trios (deduplicated once per match per side)
+      const seenPairKeys = new Set<number>();
+      for (const pair of fieldCoexistingPairs) {
+        const a = Math.min(pair[0], pair[1]);
+        const b = Math.max(pair[0], pair[1]);
+        if (a === b) continue;
+        const pk = a * 1000 + b;
+        if (seenPairKeys.has(pk)) continue;
+        seenPairKeys.add(pk);
+        let p = this.pairs.get(pk);
+        if (!p) {
+          p = { coDeckMatches: 0, coDeckWins: 0, coFieldMatches: 0, coFieldWins: 0 };
+          this.pairs.set(pk, p);
         }
+        p.coFieldMatches += 1;
+        if (won) p.coFieldWins += 1;
       }
-      const trioCap = Math.min(fIds.length, 9);
-      for (let i = 0; i < trioCap; i++) {
-        for (let j = i + 1; j < trioCap; j++) {
-          for (let k = j + 1; k < trioCap; k++) {
-            const a = fIds[i];
-            const b = fIds[j];
-            const c = fIds[k];
-            const tk = `${a}-${b}-${c}`;
-            let t = this.trios.get(tk);
-            if (!t) {
-              t = { cardIds: [a, b, c], matches: 0, wins: 0 };
-              this.trios.set(tk, t);
-            }
-            t.matches += 1;
-            if (won) t.wins += 1;
-          }
+
+      const seenTrioKeys = new Set<string>();
+      for (const trio of fieldCoexistingTrios) {
+        const sorted = [trio[0], trio[1], trio[2]].sort((x, y) => x - y);
+        if (sorted[0] === sorted[1] || sorted[1] === sorted[2]) continue;
+        const tk = `${sorted[0]}-${sorted[1]}-${sorted[2]}`;
+        if (seenTrioKeys.has(tk)) continue;
+        seenTrioKeys.add(tk);
+        let t = this.trios.get(tk);
+        if (!t) {
+          t = { cardIds: [sorted[0], sorted[1], sorted[2]], matches: 0, wins: 0 };
+          this.trios.set(tk, t);
         }
+        t.matches += 1;
+        if (won) t.wins += 1;
       }
     };
 
@@ -586,7 +589,8 @@ class ArmAccumulator {
       m.p1Archetype,
       m.p1SecondaryArchetype,
       m.p1Cards,
-      m.p1FieldCardIds
+      m.p1FieldCoexistingPairs,
+      m.p1FieldCoexistingTrios
     );
     recordSide(
       a2,
@@ -601,7 +605,8 @@ class ArmAccumulator {
       m.p2Archetype,
       m.p2SecondaryArchetype,
       m.p2Cards,
-      m.p2FieldCardIds
+      m.p2FieldCoexistingPairs,
+      m.p2FieldCoexistingTrios
     );
   }
 }
@@ -728,15 +733,7 @@ function finalizeCardRows(
       );
     }
 
-    if (
-      a.legalOpportunities >= MIN_CARD_PLAY_SAMPLE &&
-      a.aiSkippedOpportunities / a.legalOpportunities >= 0.72
-    ) {
-      diagnostics.push('possible_ai_bias');
-      diagnosticSummary.push(
-        `IA pulou ${((a.aiSkippedOpportunities / a.legalOpportunities) * 100).toFixed(0)}% das oportunidades legais (${aiCov.tier}).`
-      );
-    } else if (aiCov.tier === 'generic' && a.decksIncluded >= MIN_SAMPLE_MATCHES) {
+    if (aiCov.tier === 'generic' && a.decksIncluded >= MIN_SAMPLE_MATCHES) {
       diagnostics.push('possible_ai_bias');
       diagnosticSummary.push('Heurística genérica em ai.ts — pode sofrer subutilização.');
     }
@@ -790,7 +787,9 @@ function finalizeCardRows(
       playedWinRate: playedWR,
       playedWinRateDeltaVsDeck: playedDelta,
       legalOpportunities: a.legalOpportunities,
-      aiSkippedOpportunities: a.aiSkippedOpportunities,
+      alternativeNotChosen: a.alternativeNotChosen,
+      passedWhileLegal: a.passedWhileLegal,
+      aiSkippedOpportunities: null,
       unusedAtEnd: a.unusedAtEnd,
       effectsResolved: a.effectsResolved,
       recycled: a.recycled,
@@ -1114,7 +1113,7 @@ export class BalanceAggregator {
         sampleSufficient: p.coDeckMatches >= MIN_SAMPLE_MATCHES,
         note:
           p.coFieldMatches >= 4
-            ? `Co-ocorreram em campo em ${p.coFieldMatches} aparições.`
+            ? `Coexistiram simultaneamente em campo em ${p.coFieldMatches} partida(s).`
             : 'Correlação principalmente de co-presença no deck.',
       });
     }
@@ -1190,18 +1189,9 @@ export class BalanceAggregator {
       else if (r.aiCoverage === 'partial') partialCount += 1;
       else genericCount += 1;
     }
-    const highestSkipRateCards = cardRows
-      .filter((r) => r.legalOpportunities >= 6)
-      .map((r) => ({
-        cardId: r.id,
-        name: r.name,
-        legalOpportunities: r.legalOpportunities,
-        aiSkipped: r.aiSkippedOpportunities,
-        skipRate: round4(r.aiSkippedOpportunities / r.legalOpportunities),
-        aiCoverage: r.aiCoverage,
-      }))
-      .sort((a, b) => b.skipRate - a.skipRate || b.legalOpportunities - a.legalOpportunities)
-      .slice(0, 12);
+    const skipMetricNote =
+      'Classificação de "oportunidades ignoradas pela IA" desativada (indisponível) na versão 1.1.0: decideAiAction não expõe quais cartas foram efetivamente avaliadas nem distingue retenção tática de omissão heurística. Use as contagens factuais jogada, reciclada, alternativeNotChosen e passedWhileLegal.';
+    const highestSkipRateCards: BalanceLabReport['aiBiasSummary']['highestSkipRateCards'] = [];
 
     // Paired A/B comparison
     const diffs = diffOverrides(cleanOv);
@@ -1517,7 +1507,8 @@ export class BalanceAggregator {
     const limitations: string[] = [
       'Simulação executada 100% offline com a IA heurística local oficial (IA × IA), sem jogadores humanos.',
       'Inclusão no gerador de decks reflete os pesos de deckGenerator.ts e é reportada separadamente da força em partida.',
-      'Sinergias representam correlação observada em co-ocorrência; utilize ablação no Modo B ou A/B para validar causalidade.',
+      'Sinergias em campo (v1.1.0) contabilizam apenas pares/trios presentes simultaneamente no mesmo estado de campo (no máx. 1× por partida/lado), não compatível com relatórios v1.0.0; representam correlação observada, utilize ablação no Modo B ou A/B para validar causalidade.',
+      'Métrica de "oportunidades ignoradas pela IA" indisponível na v1.1.0 (aiSkippedOpportunities: null): alternativas não escolhidas são separadas em alternativeNotChosen e passadas legais em passedWhileLegal.',
       'Nenhum dado oficial (catálogo CARDS, starters, SaveData, pontos ou coleção) foi modificado.',
     ];
     if (cancelled) {
@@ -1603,13 +1594,16 @@ export class BalanceAggregator {
         specificCount,
         partialCount,
         genericCount,
+        skipMetricStatus: 'unavailable',
+        skipMetricNote,
         knownHeuristicsNotes: KNOWN_AI_BIAS_NOTES,
         highestSkipRateCards,
       },
       synergies: {
+        fieldCoexistenceMethod: 'simultaneous_state_once_per_match',
         minPairSample: MIN_SYNERGY_SAMPLE,
         correlationDisclaimer:
-          'Sinergia observada indica correlação estatística entre co-presença/vitória, NÃO causalidade comprovada. Valide removendo uma das cartas no Modo B.',
+          'Sinergia observada indica correlação estatística entre co-presença/vitória, NÃO causalidade comprovada. Coexistência em campo (v1.1.0) exige presença simultânea no mesmo estado de campo (máx. 1× por partida).',
         topPairs,
         weakPairs,
         heroPairs,

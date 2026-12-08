@@ -44,7 +44,9 @@ function makeEmptyContribution(cardId: number): MatchCardContribution {
     turnsInHand: 0,
     played: 0,
     legalOpportunities: 0,
-    aiSkippedOpportunities: 0,
+    alternativeNotChosen: 0,
+    passedWhileLegal: 0,
+    aiSkippedOpportunities: null,
     unusedAtEnd: 0,
     effectsResolved: 0,
     recycled: 0,
@@ -257,6 +259,8 @@ interface PendingResponseSnapshot {
   preDirectDmg?: number;
   preSummonedCol?: number;
   activatedEntries: Array<{ player: PlayerId; cardId: number; instanceId: string }>;
+  legalEntries: Map<string, { player: PlayerId; cardId: number; instanceId: string }>;
+  passedInstanceKeys: Set<string>;
 }
 
 function collectPlayerDeckCardIdsFromState(state: GameState, player: PlayerId): number[] {
@@ -276,23 +280,47 @@ function collectPlayerDeckCardIdsFromState(state: GameState, player: PlayerId): 
   return ids;
 }
 
-function recordFieldCooccurrence(
+/**
+ * Records distinct pairs [a, b] (a < b) and trios [a, b, c] (a < b < c)
+ * that are SIMULTANEOUSLY present on a player's field in the exact same state snapshot.
+ * Stored in Sets so each pair/trio is recorded at most once per match per side.
+ */
+export function recordFieldCoexistence(
   state: GameState,
   player: PlayerId,
-  fieldSeen: Set<number>
+  pairKeys: Set<number>,
+  trioKeys: Set<string>
 ): void {
   const ps = state.players[player];
-  const present: number[] = [];
+  const distinct = new Set<number>();
   for (const m of ps.monsters) {
     if (!m) continue;
-    present.push(m.cardId);
-    for (const eq of m.attachedEquipment) present.push(eq.cardId);
+    distinct.add(m.cardId);
+    for (const eq of m.attachedEquipment) distinct.add(eq.cardId);
   }
   for (const s of ps.spells) {
-    if (s) present.push(s.cardId);
+    if (s) distinct.add(s.cardId);
   }
-  if (present.length >= 2) {
-    for (const id of present) fieldSeen.add(id);
+  if (distinct.size < 2) return;
+  const present = Array.from(distinct).sort((x, y) => x - y);
+  for (let i = 0; i < present.length; i++) {
+    const a = present[i];
+    const aBase = a * 1000;
+    for (let j = i + 1; j < present.length; j++) {
+      pairKeys.add(aBase + present[j]);
+    }
+  }
+  if (present.length >= 3) {
+    const trioCap = Math.min(present.length, 9);
+    for (let i = 0; i < trioCap; i++) {
+      const a = present[i];
+      for (let j = i + 1; j < trioCap; j++) {
+        const b = present[j];
+        for (let k = j + 1; k < trioCap; k++) {
+          trioKeys.add(`${a}-${b}-${present[k]}`);
+        }
+      }
+    }
   }
 }
 
@@ -336,7 +364,11 @@ export function runSingleMatch(job: MatchJob): SingleMatchTelemetry {
     player: new Map(),
     ai: new Map(),
   };
-  const fieldSeen: Record<PlayerId, Set<number>> = {
+  const fieldPairKeys: Record<PlayerId, Set<number>> = {
+    player: new Set(),
+    ai: new Set(),
+  };
+  const fieldTrioKeys: Record<PlayerId, Set<string>> = {
     player: new Set(),
     ai: new Set(),
   };
@@ -427,8 +459,10 @@ export function runSingleMatch(job: MatchJob): SingleMatchTelemetry {
       p2SpellsPlayed: 0,
       p1Cards: [],
       p2Cards: [],
-      p1FieldCardIds: [],
-      p2FieldCardIds: [],
+      p1FieldCoexistingPairs: [],
+      p2FieldCoexistingPairs: [],
+      p1FieldCoexistingTrios: [],
+      p2FieldCoexistingTrios: [],
     };
   }
 
@@ -467,13 +501,14 @@ export function runSingleMatch(job: MatchJob): SingleMatchTelemetry {
         if (m.enteredByTransform) row.invEnteredByTransform += 1;
       }
     }
-    recordFieldCooccurrence(state, 'player', fieldSeen.player);
-    recordFieldCooccurrence(state, 'ai', fieldSeen.ai);
+    recordFieldCoexistence(state, 'player', fieldPairKeys.player, fieldTrioKeys.player);
+    recordFieldCoexistence(state, 'ai', fieldPairKeys.ai, fieldTrioKeys.ai);
   }
 
   const countedActionOpp = new Set<string>();
-  const countedActionSkipped = new Set<string>();
+  const finalizedActionOpp = new Set<string>();
   const playedThisTurn = new Set<string>();
+  const recycledThisTurn = new Set<string>();
   const countedRespCompat = new Set<string>();
   const countedRespLegal = new Set<string>();
   const activeRespSnapshots = new Map<string, PendingResponseSnapshot>();
@@ -488,21 +523,61 @@ export function runSingleMatch(job: MatchJob): SingleMatchTelemetry {
     for (const m of state.players[active].monsters) {
       if (m) getOrCreateContrib(contrib[active], m.cardId).invTurnsOnField += 1;
     }
-    recordFieldCooccurrence(state, 'player', fieldSeen.player);
-    recordFieldCooccurrence(state, 'ai', fieldSeen.ai);
+    recordFieldCoexistence(state, 'player', fieldPairKeys.player, fieldTrioKeys.player);
+    recordFieldCoexistence(state, 'ai', fieldPairKeys.ai, fieldTrioKeys.ai);
   };
   tickTurnStartCounters(state.activePlayer);
 
-  const flushSkippedActionOpps = (turnKey: string, leavingPlayer: PlayerId) => {
+  /**
+   * Called at the EXACT moment the active player exits the Action Phase (ENTER_COMBAT or END_TURN).
+   * Distinguishes cards that ceased to be legal because another action was chosen (alternativeNotChosen)
+   * from cards that remained strictly legal when passing (passedWhileLegal).
+   * Never classifies either as an AI error (aiSkippedOpportunities stays null).
+   */
+  const finalizeActionPhaseOpportunities = (
+    leavingPlayer: PlayerId,
+    turnKey: string,
+    exitState: GameState
+  ) => {
+    const ps = exitState.players[leavingPlayer];
+    const hasOpenMonsterSlotNow =
+      ps.normalSummonsUsed < ps.maxNormalSummons &&
+      COLUMNS.some((c) => ps.monsters[c] === null && !isColumnLockedForSummon(exitState, leavingPlayer, c));
+    const handInstanceIds = new Set(ps.hand.map((c) => c.instanceId));
+
     for (const key of countedActionOpp) {
       if (!key.startsWith(`${turnKey}:`)) continue;
-      if (countedActionSkipped.has(key)) continue;
+      if (finalizedActionOpp.has(key)) continue;
+      finalizedActionOpp.add(key);
+
       const parts = key.split(':');
       const instId = parts[2];
       const cardId = Number(parts[3]);
-      if (!playedThisTurn.has(`${turnKey}:${instId}`)) {
-        getOrCreateContrib(contrib[leavingPlayer], cardId).aiSkippedOpportunities += 1;
-        countedActionSkipped.add(key);
+      const instKey = `${turnKey}:${instId}`;
+      if (playedThisTurn.has(instKey) || recycledThisTurn.has(instKey)) continue;
+
+      const row = getOrCreateContrib(contrib[leavingPlayer], cardId);
+      if (!handInstanceIds.has(instId)) {
+        // Left hand due to another play (e.g. discard or special summon effect)
+        row.alternativeNotChosen += 1;
+        continue;
+      }
+
+      const def = getCard(cardId);
+      if (def.category === 'monster') {
+        if (hasOpenMonsterSlotNow) {
+          row.passedWhileLegal += 1;
+        } else {
+          // Normal summon cap was used on another monster or all open columns were filled
+          row.alternativeNotChosen += 1;
+        }
+      } else if (def.category === 'spell') {
+        if (canSpellBeActivated(exitState, leavingPlayer, cardId).valid) {
+          row.passedWhileLegal += 1;
+        } else {
+          // Earlier action consumed spell zone, target, or activation condition
+          row.alternativeNotChosen += 1;
+        }
       }
     }
   };
@@ -524,18 +599,6 @@ export function runSingleMatch(job: MatchJob): SingleMatchTelemetry {
       }
     }
 
-    const prio = rw.priorityPlayer;
-    const legals = getLegalResponses(state, prio, ev, rw.usedCardIds);
-    for (const item of legals) {
-      const lKey = `${ev.eventId}:${prio}:${item.instance.instanceId}`;
-      if (!countedRespLegal.has(lKey)) {
-        countedRespLegal.add(lKey);
-        const row = getOrCreateContrib(contrib[prio], item.card.id);
-        row.respLegalOpportunities += 1;
-        row.legalOpportunities += 1;
-      }
-    }
-
     if (!activeRespSnapshots.has(ev.eventId)) {
       const snap: PendingResponseSnapshot = {
         eventId: ev.eventId,
@@ -547,6 +610,8 @@ export function runSingleMatch(job: MatchJob): SingleMatchTelemetry {
         defenderPlayer: ev.type === 'attack_declared' ? getOpponent(ev.initiatorId) : undefined,
         preSummonedCol: ev.summonedCol,
         activatedEntries: [],
+        legalEntries: new Map(),
+        passedInstanceKeys: new Set(),
       };
       if (ev.type === 'attack_declared' && ev.attackColumn !== undefined) {
         const cs = computeCombatSnapshot(state, ev.initiatorId, ev.attackColumn);
@@ -554,6 +619,24 @@ export function runSingleMatch(job: MatchJob): SingleMatchTelemetry {
         snap.preDirectDmg = cs.directDmg;
       }
       activeRespSnapshots.set(ev.eventId, snap);
+    }
+
+    const snap = activeRespSnapshots.get(ev.eventId)!;
+    const prio = rw.priorityPlayer;
+    const legals = getLegalResponses(state, prio, ev, rw.usedCardIds);
+    for (const item of legals) {
+      const lKey = `${ev.eventId}:${prio}:${item.instance.instanceId}`;
+      if (!countedRespLegal.has(lKey)) {
+        countedRespLegal.add(lKey);
+        const row = getOrCreateContrib(contrib[prio], item.card.id);
+        row.respLegalOpportunities += 1;
+        row.legalOpportunities += 1;
+        snap.legalEntries.set(`${prio}:${item.instance.instanceId}`, {
+          player: prio,
+          cardId: item.card.id,
+          instanceId: item.instance.instanceId,
+        });
+      }
     }
   };
 
@@ -733,8 +816,6 @@ export function runSingleMatch(job: MatchJob): SingleMatchTelemetry {
 
     const curTurnKey = `${state.turnNumber}:${state.activePlayer}`;
     if (curTurnKey !== lastTurnKey) {
-      const prevPlayer = lastTurnKey.split(':')[1] as PlayerId;
-      flushSkippedActionOpps(lastTurnKey, prevPlayer);
       lastTurnKey = curTurnKey;
       tickTurnStartCounters(state.activePlayer);
     }
@@ -801,17 +882,34 @@ export function runSingleMatch(job: MatchJob): SingleMatchTelemetry {
       const found = state.players[actor].hand.find((c) => c.instanceId === action.handInstanceId);
       playedCardId = found?.cardId ?? null;
       if (found) {
-        playedThisTurn.add(`${curTurnKey}:${found.instanceId}`);
+        if (action.type === 'RECYCLE_SPELL') {
+          recycledThisTurn.add(`${curTurnKey}:${found.instanceId}`);
+        } else {
+          playedThisTurn.add(`${curTurnKey}:${found.instanceId}`);
+        }
       }
     }
 
-    // Record response pass skips & response activation
+    // Finalize Action Phase opportunities at the exact moment the player exits Action Phase
+    if (
+      prePhase === 'action' &&
+      !state.pending &&
+      (action.type === 'ENTER_COMBAT' || action.type === 'END_TURN')
+    ) {
+      finalizeActionPhaseOpportunities(actor, curTurnKey, state);
+    }
+
+    // Record response pass & response activation
     if (action.type === 'PASS_RESPONSE' && state.pending?.kind === 'response_window') {
       const legals = getLegalResponses(state, actor, state.pending.event, state.pending.usedCardIds);
+      const snap = prePendingEventId ? activeRespSnapshots.get(prePendingEventId) : undefined;
       for (const item of legals) {
+        const instKey = `${actor}:${item.instance.instanceId}`;
+        if (snap && snap.passedInstanceKeys.has(instKey)) continue;
+        snap?.passedInstanceKeys.add(instKey);
         const row = getOrCreateContrib(contrib[actor], item.card.id);
         row.respPassed += 1;
-        row.aiSkippedOpportunities += 1;
+        row.passedWhileLegal += 1;
       }
     } else if (action.type === 'ACTIVATE_RESPONSE' && playedCardId !== null && prePendingEventId) {
       const row = getOrCreateContrib(contrib[actor], playedCardId);
@@ -999,12 +1097,23 @@ export function runSingleMatch(job: MatchJob): SingleMatchTelemetry {
           }
         }
       }
+      if (snap) {
+        const activatedKeys = new Set(
+          snap.activatedEntries.map((e) => `${e.player}:${e.instanceId}`)
+        );
+        for (const [instKey, entry] of snap.legalEntries.entries()) {
+          if (!activatedKeys.has(instKey) && !snap.passedInstanceKeys.has(instKey)) {
+            // Was legal earlier in the response window, then became ineligible after another response
+            getOrCreateContrib(contrib[entry.player], entry.cardId).alternativeNotChosen += 1;
+          }
+        }
+      }
       activeRespSnapshots.delete(prePendingEventId);
     }
 
-    if (action.type === 'ENTER_COMBAT' || action.type === 'END_TURN') {
-      recordFieldCooccurrence(state, 'player', fieldSeen.player);
-      recordFieldCooccurrence(state, 'ai', fieldSeen.ai);
+    if (hadSignificantChange || action.type === 'ENTER_COMBAT' || action.type === 'END_TURN') {
+      recordFieldCoexistence(state, 'player', fieldPairKeys.player, fieldTrioKeys.player);
+      recordFieldCoexistence(state, 'ai', fieldPairKeys.ai, fieldTrioKeys.ai);
     }
   }
 
@@ -1064,7 +1173,21 @@ export function runSingleMatch(job: MatchJob): SingleMatchTelemetry {
     p2SpellsPlayed: state.spellsPlayed.ai,
     p1Cards: Array.from(contrib.player.values()),
     p2Cards: Array.from(contrib.ai.values()),
-    p1FieldCardIds: Array.from(fieldSeen.player.values()),
-    p2FieldCardIds: Array.from(fieldSeen.ai.values()),
+    p1FieldCoexistingPairs: Array.from(fieldPairKeys.player.values()).map((pk) => [
+      Math.floor(pk / 1000),
+      pk % 1000,
+    ]),
+    p2FieldCoexistingPairs: Array.from(fieldPairKeys.ai.values()).map((pk) => [
+      Math.floor(pk / 1000),
+      pk % 1000,
+    ]),
+    p1FieldCoexistingTrios: Array.from(fieldTrioKeys.player.values()).map((tk) => {
+      const [a, b, c] = tk.split('-').map(Number);
+      return [a, b, c] as [number, number, number];
+    }),
+    p2FieldCoexistingTrios: Array.from(fieldTrioKeys.ai.values()).map((tk) => {
+      const [a, b, c] = tk.split('-').map(Number);
+      return [a, b, c] as [number, number, number];
+    }),
   };
 }

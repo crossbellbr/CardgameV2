@@ -1212,7 +1212,7 @@ function beginTurn(state: GameState, player: PlayerId): void {
     ) {
       const candidates = ps.hand.filter((inst) => {
         const d = getCard(inst.cardId);
-        return d.category === 'monster' && (d.baseAtk ?? 0) <= 3;
+        return d.category === 'monster' && getEffectiveBaseAtk(state, inst.cardId) <= 3;
       });
       if (candidates.length > 0) {
         enqueueChoice(state, {
@@ -1226,7 +1226,7 @@ function beginTurn(state: GameState, player: PlayerId): void {
           effectKey: 'estabulo_summon',
           options: candidates.map((inst) => ({
             id: inst.instanceId,
-            label: `${getCard(inst.cardId).name} (ATK ${getCard(inst.cardId).baseAtk})`,
+            label: `${getCard(inst.cardId).name} (ATK ${getEffectiveBaseAtk(state, inst.cardId)})`,
             cardId: inst.cardId,
             instanceId: inst.instanceId,
             col,
@@ -1633,7 +1633,7 @@ function queueTransformChoice(
     player,
     sourceCardId: srcDef.id,
     title: `Transformar ${srcDef.name}`,
-    subtitle: `Você pode transformar em ${targetDef.name} (ATK ${targetDef.baseAtk}) na ${colLabel(col)} (${reason}).`,
+    subtitle: `Você pode transformar em ${targetDef.name} (ATK ${getEffectiveBaseAtk(state, targetDef.id)}) na ${colLabel(col)} (${reason}).`,
     optional: true,
     effectKey: 'transform_choice',
     options: candidates.map((cand) => ({
@@ -2607,7 +2607,7 @@ export function getLegalResponses(
           const def = state.players[responderId].monsters[event.attackColumn];
           if (def) {
             const dd = getCard(def.cardId);
-            if (dd.archetype === 'miriades' && (dd.baseAtk ?? 0) <= 3) {
+            if (dd.archetype === 'miriades' && getEffectiveBaseAtk(state, def.cardId) <= 3) {
               const adjAllies = COLUMNS.filter(
                 (c) => isAdjacent(c, event.attackColumn!) && state.players[responderId].monsters[c] !== null
               );
@@ -3044,7 +3044,7 @@ function resolveResponseStack(state: GameState, rw: ResponseWindowState): void {
           if (
             def &&
             getCard(def.cardId).archetype === 'miriades' &&
-            (getCard(def.cardId).baseAtk ?? 0) <= 3 &&
+            getEffectiveBaseAtk(state, def.cardId) <= 3 &&
             entry.chosenSwapCol !== undefined &&
             isAdjacent(entry.chosenSwapCol, event.attackColumn) &&
             state.players[p].monsters[entry.chosenSwapCol] !== null
@@ -3575,7 +3575,7 @@ function placeMonsterOnField(
   });
   addLog(
     state,
-    `${state.players[summonerId].name} invocou${isSpecial ? ' especialmente' : ''} ${def.name} (ATK ${def.baseAtk}) na ${colLabel(col)}.`,
+    `${state.players[summonerId].name} invocou${isSpecial ? ' especialmente' : ''} ${def.name} (ATK ${getEffectiveBaseAtk(state, def.id)}) na ${colLabel(col)}.`,
     'summon',
     def.id
   );
@@ -3828,7 +3828,7 @@ function resolveMonsterEntrance(
           moveTargets.push({
             id: `${c}`,
             label: `${getCard(em.cardId).name} (${colLabel(c)})`,
-            description: `ATK ${getCurrentAtk(em)} · Mover para coluna adjacente vazia`,
+            description: `ATK ${getCurrentAtk(em, state)} · Mover para coluna adjacente vazia`,
             cardId: em.cardId,
             instanceId: em.instanceId,
             player: oppId,
@@ -3882,7 +3882,7 @@ function resolveMonsterEntrance(
       );
       const eligibleCards = oppState.hand.filter((c) => {
         const d = getCard(c.cardId);
-        return d.category === 'monster' && (d.baseAtk ?? 99) <= 4;
+        return d.category === 'monster' && getEffectiveBaseAtk(state, c.cardId) <= 4;
       });
       if (emptyCols.length > 0 && eligibleCards.length > 0) {
         enqueueChoice(state, {
@@ -3896,7 +3896,7 @@ function resolveMonsterEntrance(
           effectKey: 'tita_opponent_summon_card',
           options: eligibleCards.map((c) => ({
             id: c.instanceId,
-            label: `${getCard(c.cardId).name} (ATK ${getCard(c.cardId).baseAtk})`,
+            label: `${getCard(c.cardId).name} (ATK ${getEffectiveBaseAtk(state, c.cardId)})`,
             description: getCard(c.cardId).roleSummary,
             cardId: c.cardId,
             instanceId: c.instanceId,
@@ -4177,7 +4177,7 @@ function resolveMonsterEntrance(
         const sorted = [...enemies].sort((a, b) => {
           if (a.col === col) return -1;
           if (b.col === col) return 1;
-          return getCurrentAtk(b.m) - getCurrentAtk(a.m);
+          return getCurrentAtk(b.m, state) - getCurrentAtk(a.m, state);
         });
         for (const target of sorted.slice(0, 2)) {
           const finalVal = adjustEnemyAtkPenalty(state, oppId, target.m, controller, -1);
@@ -4216,7 +4216,7 @@ function resolveMonsterEntrance(
           effectKey: 'quimera_debuff_1',
           options: enemies.map(({ col: oc, m: om }) => ({
             id: om.instanceId,
-            label: `${getCard(om.cardId).name} (${colLabel(oc)}, ATK ${getCurrentAtk(om)})`,
+            label: `${getCard(om.cardId).name} (${colLabel(oc)}, ATK ${getCurrentAtk(om, state)})`,
             cardId: om.cardId,
             instanceId: om.instanceId,
             col: oc,
@@ -4727,7 +4727,7 @@ function resolveMonsterEntrance(
       const hasHeavyOrun = ps.monsters.some((m) => {
         if (!m || m.instanceId === monster.instanceId) return false;
         const d = getCard(m.cardId);
-        return d.archetype === 'orun' && (d.baseAtk ?? 0) >= 5;
+        return d.archetype === 'orun' && getEffectiveBaseAtk(state, m.cardId) >= 5;
       });
       if (hasHeavyOrun && ps.deck.length >= 1) {
         queueScryTopOne(state, controller, 131, 'Batedor dos Despertos');
@@ -4742,7 +4742,7 @@ function resolveMonsterEntrance(
           (x): x is { col: ColumnIndex; m: FieldMonster } => isAdjacent(x.col, col) && Boolean(x.m)
         );
         if (opts?.inCombatResponse && adjEnemies.length > 0) {
-          const sorted = [...adjEnemies].sort((a, b) => getCurrentAtk(b.m) - getCurrentAtk(a.m));
+          const sorted = [...adjEnemies].sort((a, b) => getCurrentAtk(b.m, state) - getCurrentAtk(a.m, state));
           const tgt = sorted[0];
           const finalVal = adjustEnemyAtkPenalty(state, oppId, tgt.m, controller, -1);
           if (finalVal < 0) {
@@ -4800,7 +4800,7 @@ function resolveMonsterEntrance(
             effectKey: 'arqueiro_desperta_debuff',
             options: adjEnemies.map(({ col: oc, m: om }) => ({
               id: om.instanceId,
-              label: `${getCard(om.cardId).name} (${colLabel(oc)}, ATK ${getCurrentAtk(om)})`,
+              label: `${getCard(om.cardId).name} (${colLabel(oc)}, ATK ${getCurrentAtk(om, state)})`,
               cardId: om.cardId,
               instanceId: om.instanceId,
               col: oc,
@@ -5658,7 +5658,7 @@ export function canSpellBeActivated(
       }
       const hasHandTarget = ps.hand.some((c) => {
         const d = getCard(c.cardId);
-        return d.category === 'monster' && d.archetype === 'companhia' && (d.baseAtk ?? 0) <= 3;
+        return d.category === 'monster' && d.archetype === 'companhia' && getEffectiveBaseAtk(state, c.cardId) <= 3;
       });
       return hasHandTarget
         ? { valid: true }
@@ -7047,7 +7047,7 @@ function resolveSpellActivation(
       sendToOwnerDiscard(state, inst);
       const handMatches = ps.hand.filter((c) => {
         const d = getCard(c.cardId);
-        return d.category === 'monster' && d.archetype === 'companhia' && (d.baseAtk ?? 0) <= 3;
+        return d.category === 'monster' && d.archetype === 'companhia' && getEffectiveBaseAtk(state, c.cardId) <= 3;
       });
       if (col !== undefined && handMatches.length > 0) {
         const explicit = target.targetInstanceId
@@ -7073,7 +7073,7 @@ function resolveSpellActivation(
             effectKey: 'asobio_summon_card',
             options: handMatches.map((h) => ({
               id: h.instanceId,
-              label: `${getCard(h.cardId).name} (ATK ${getCard(h.cardId).baseAtk})`,
+              label: `${getCard(h.cardId).name} (ATK ${getEffectiveBaseAtk(state, h.cardId)})`,
               cardId: h.cardId,
               instanceId: h.instanceId,
               col,
@@ -7686,7 +7686,7 @@ function resolveChoiceOption(
           effectKey: 'quimera_debuff_2',
           options: remaining.map(({ col: oc, m: om }) => ({
             id: om.instanceId,
-            label: `${getCard(om.cardId).name} (${colLabel(oc)}, ATK ${getCurrentAtk(om)})`,
+            label: `${getCard(om.cardId).name} (${colLabel(oc)}, ATK ${getCurrentAtk(om, state)})`,
             cardId: om.cardId,
             instanceId: om.instanceId,
             col: oc,

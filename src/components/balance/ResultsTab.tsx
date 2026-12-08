@@ -189,7 +189,9 @@ export const ResultsTab: React.FC<ResultsTabProps> = ({
         case 'playedWinRate':
           return r.playedWinRate ?? -1;
         case 'aiSkippedOpportunities':
-          return r.legalOpportunities > 0 ? r.aiSkippedOpportunities / r.legalOpportunities : -1;
+          return r.aiSkippedOpportunities !== null && r.legalOpportunities > 0
+            ? r.aiSkippedOpportunities / r.legalOpportunities
+            : -1;
       }
     };
     return list.sort((a, b) => {
@@ -739,8 +741,8 @@ export const ResultsTab: React.FC<ResultsTabProps> = ({
                     WR Jog.
                   </th>
                   <th
-                    className="px-2.5 py-2 text-right cursor-pointer"
-                    onClick={() => toggleSort('aiSkippedOpportunities')}
+                    className="px-2.5 py-2 text-right text-[#7E786E]"
+                    title={report.aiBiasSummary.skipMetricNote}
                   >
                     Skip IA
                   </th>
@@ -751,7 +753,9 @@ export const ResultsTab: React.FC<ResultsTabProps> = ({
               <tbody className="divide-y divide-white/8">
                 {filteredCards.map((c) => {
                   const skipRate =
-                    c.legalOpportunities > 0 ? c.aiSkippedOpportunities / c.legalOpportunities : null;
+                    c.aiSkippedOpportunities !== null && c.legalOpportunities > 0
+                      ? c.aiSkippedOpportunities / c.legalOpportunities
+                      : null;
                   return (
                     <tr
                       key={c.id}
@@ -785,8 +789,15 @@ export const ResultsTab: React.FC<ResultsTabProps> = ({
                       <td className={`px-2.5 py-1.5 text-right ${wrColor(c.playedWinRate)}`}>
                         {formatPct(c.playedWinRate)}
                       </td>
-                      <td className="px-2.5 py-1.5 text-right text-[#B8B0A0]">
-                        {formatPct(skipRate, 0)}
+                      <td
+                        className="px-2.5 py-1.5 text-right text-[#7E786E] text-[10px]"
+                        title={
+                          c.aiSkippedOpportunities === null
+                            ? 'Indisponível (clique na carta para ver alternativas não escolhidas e passadas legais)'
+                            : undefined
+                        }
+                      >
+                        {c.aiSkippedOpportunities === null ? 'Indisp.' : formatPct(skipRate, 0)}
                       </td>
                       <td className="px-2.5 py-1.5 text-[10px] uppercase text-[#9E978B]">
                         {c.aiCoverage === 'specific'
@@ -859,7 +870,15 @@ export const ResultsTab: React.FC<ResultsTabProps> = ({
                   <div className="text-[#8E877A]">Utilização</div>
                   <div>Oportunidades legais: {selectedCard.legalOpportunities}</div>
                   <div>Jogada: {selectedCard.played}</div>
-                  <div>Pulada pela IA: {selectedCard.aiSkippedOpportunities}</div>
+                  <div>Reciclada: {selectedCard.recycled}</div>
+                  <div>Alternativa não escolhida: {selectedCard.alternativeNotChosen}</div>
+                  <div>Passada ainda legal: {selectedCard.passedWhileLegal}</div>
+                  <div className="text-[#8E877A]">
+                    Ignorada pela IA:{' '}
+                    {selectedCard.aiSkippedOpportunities === null
+                      ? 'Indisponível'
+                      : selectedCard.aiSkippedOpportunities}
+                  </div>
                   <div>Parada no fim: {selectedCard.unusedAtEnd}</div>
                 </div>
                 <div>
@@ -1274,6 +1293,9 @@ export const ResultsTab: React.FC<ResultsTabProps> = ({
               </span>
             </div>
             <ul className="space-y-1 text-[#ABA394] pt-1">
+              <li className="text-[#D6C9A7]">
+                • Oportunidades ignoradas: <strong>Indisponível</strong> — {report.aiBiasSummary.skipMetricNote}
+              </li>
               {report.aiBiasSummary.knownHeuristicsNotes.map((n, i) => (
                 <li key={i}>• {n}</li>
               ))}

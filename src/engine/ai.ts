@@ -471,7 +471,11 @@ function decideAiChoice(
       const needMonster = countAlliedMonsters(state, aiId) < 2;
       const score = (id: number) => {
         const c = getCard(id);
-        return (needMonster && c.category === 'monster' ? 6 : 0) + (c.baseAtk ?? 3) + (c.isHero ? 5 : 0);
+        return (
+          (needMonster && c.category === 'monster' ? 6 : 0) +
+          (c.category === 'monster' ? getEffectiveBaseAtk(state, id) : 3) +
+          (c.isHero ? 5 : 0)
+        );
       };
       const best = ch.options.slice().sort((a, b) => score(b.cardId!) - score(a.cardId!))[0];
       return { type: 'RESOLVE_CHOICE', player: aiId, optionId: best.id };
@@ -485,7 +489,12 @@ function decideAiChoice(
       const score = (id?: number) => {
         if (!id) return 0;
         const c = getCard(id);
-        return (c.isHero ? 12 : 0) + (c.baseAtk ?? 3) + (c.transformTargetCardId ? 4 : 0) + (c.growthCounterMax ? 6 : 0);
+        return (
+          (c.isHero ? 12 : 0) +
+          (c.category === 'monster' ? getEffectiveBaseAtk(state, id) : 3) +
+          (c.transformTargetCardId ? 4 : 0) +
+          (c.growthCounterMax ? 6 : 0)
+        );
       };
       const best = ch.options.slice().sort((a, b) => score(b.cardId) - score(a.cardId))[0];
       return { type: 'RESOLVE_CHOICE', player: aiId, optionId: best.id };
@@ -497,7 +506,7 @@ function decideAiChoice(
       const keep =
         !topCard ||
         topCard.isHero ||
-        (topCard.baseAtk ?? 0) >= 4 ||
+        (topCard.category === 'monster' && getEffectiveBaseAtk(state, topCard.id) >= 4) ||
         topCard.growthCounterMax !== undefined ||
         topCard.category === 'response';
       const preferred = ch.options.find((o) =>
@@ -583,7 +592,9 @@ function decideAiChoice(
       const ranked = ch.options.slice().sort((a, b) => {
         const ca = a.cardId ? getCard(a.cardId) : null;
         const cb = b.cardId ? getCard(b.cardId) : null;
-        return ((cb?.baseAtk ?? 0) + (cb?.isHero ? 6 : 0)) - ((ca?.baseAtk ?? 0) + (ca?.isHero ? 6 : 0));
+        const atkB = cb && cb.category === 'monster' ? getEffectiveBaseAtk(state, cb.id) : 0;
+        const atkA = ca && ca.category === 'monster' ? getEffectiveBaseAtk(state, ca.id) : 0;
+        return (atkB + (cb?.isHero ? 6 : 0)) - (atkA + (ca?.isHero ? 6 : 0));
       });
       return { type: 'RESOLVE_CHOICE', player: aiId, optionId: ranked[0].id };
     }
@@ -1059,7 +1070,11 @@ function decideAiActionPhase(state: GameState, aiId: PlayerId): GameAction {
       case 112: {
         // Pó das Escamas: cleanse negative ATK modifier on strongest debuffed ally
         const targets = COLUMNS.filter((c) => ps.monsters[c] && hasNegativeAtkModifier(ps.monsters[c]!))
-          .sort((a, b) => (getCard(ps.monsters[b]!.cardId).baseAtk ?? 0) - (getCard(ps.monsters[a]!.cardId).baseAtk ?? 0));
+          .sort(
+            (a, b) =>
+              getEffectiveBaseAtk(state, ps.monsters[b]!.cardId) -
+              getEffectiveBaseAtk(state, ps.monsters[a]!.cardId)
+          );
         if (targets.length > 0) {
           return { type: 'ACTIVATE_SPELL', player: aiId, handInstanceId: inst.instanceId, target: { col: targets[0] } };
         }
