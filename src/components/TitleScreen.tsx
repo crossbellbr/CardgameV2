@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { BookOpen, Compass, History, Layers, Package, Settings, Swords } from 'lucide-react';
+import { BookOpen, Compass, FlaskConical, History, Layers, Package, Settings, Swords } from 'lucide-react';
 import { CARDS, DeckDefinition } from '../data/cards';
 import { GENERATED_ASSETS } from '../data/assets';
 import { AiOpponentMode } from '../utils/storage';
@@ -22,6 +22,7 @@ interface TitleScreenProps {
   onOpenTutorial: () => void;
   onOpenHistory: () => void;
   onOpenSettings: () => void;
+  onOpenBalanceLab: () => void;
   recoveredNotice?: boolean;
   onDismissRecoveredNotice?: () => void;
   deckErrorNotice?: string | null;
@@ -45,6 +46,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
   onOpenTutorial,
   onOpenHistory,
   onOpenSettings,
+  onOpenBalanceLab,
   recoveredNotice,
   onDismissRecoveredNotice,
   deckErrorNotice,
@@ -293,6 +295,15 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
           >
             <Settings size={14} />
             <span>Configurações</span>
+          </button>
+          <button
+            type="button"
+            data-testid="open-balance-lab-btn"
+            onClick={onOpenBalanceLab}
+            className="inline-flex items-center gap-1.5 px-3 py-1 bg-[#161920]/90 hover:bg-[#211B15] border border-[#F2B45B]/45 hover:border-[#F2B45B]/85 text-[#F1DFC0] transition-colors cursor-pointer"
+          >
+            <FlaskConical size={13} className="text-[#F2B45B]" />
+            <span>Laboratório de Balanceamento</span>
           </button>
         </nav>
 

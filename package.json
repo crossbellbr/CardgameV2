@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test": "tsx --test src/data/*.test.ts src/engine/*.test.ts src/utils/*.test.ts src/vfx/*.test.ts"
+    "test": "tsx --test src/data/*.test.ts src/engine/*.test.ts src/utils/*.test.ts src/vfx/*.test.ts src/balance/*.test.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

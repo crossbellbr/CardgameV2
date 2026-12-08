@@ -353,6 +353,8 @@ export interface GameState {
   visualEvents: VisualEvent[];
   /** Cycle guard counter reset per top-level player action */
   eventBudget: number;
+  /** Optional state-scoped experimental overrides used strictly by the Balance Lab (undefined in normal matches). */
+  experimentOverrides?: import('../balance/experimentRegistry').ExperimentOverrides;
 }
 
 export interface SpellTargetPayload {

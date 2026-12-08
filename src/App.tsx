@@ -42,6 +42,7 @@ import { ArtStudioView } from './components/ArtStudioView';
 import { RoguelikeView } from './components/RoguelikeView';
 import { HistoryView, SettingsView, TutorialView } from './components/SecondaryViews';
 import { VisualFxLab } from './components/VisualFxLab';
+import { BalanceLabView } from './components/BalanceLabView';
 import { StarterOnboardingOverlay } from './components/StarterOnboardingOverlay';
 
 type Screen =
@@ -54,7 +55,8 @@ type Screen =
   | 'tutorial'
   | 'history'
   | 'settings'
-  | 'fx_lab';
+  | 'fx_lab'
+  | 'balance_lab';
 
 interface ActiveMatchSession {
   matchId: string;
@@ -290,6 +292,9 @@ export default function App() {
     const params = new URLSearchParams(window.location.search);
     if (params.get('lab') === '1') {
       setScreen('fx_lab');
+      document.body.dataset.state = 'title';
+    } else if (params.get('balance') === '1') {
+      setScreen('balance_lab');
       document.body.dataset.state = 'title';
     } else if (params.get('art') === '1') {
       setScreen('art_studio');
@@ -664,6 +669,20 @@ export default function App() {
     );
   }
 
+  if (screen === 'balance_lab') {
+    return (
+      <BalanceLabView
+        customDecks={save.customDecks}
+        onBack={() => {
+          if (window.location.search.includes('balance=1')) {
+            window.history.replaceState({}, '', window.location.pathname);
+          }
+          setScreen('title');
+        }}
+      />
+    );
+  }
+
   const activeRoguelikeStage =
     save.activeRoguelikeRun?.status === 'in_progress'
       ? save.activeRoguelikeRun.currentStage
@@ -701,6 +720,7 @@ export default function App() {
         onOpenTutorial={() => setScreen('tutorial')}
         onOpenHistory={() => setScreen('history')}
         onOpenSettings={() => setScreen('settings')}
+        onOpenBalanceLab={() => setScreen('balance_lab')}
         recoveredNotice={save.recoveredFromCorruption}
         onDismissRecoveredNotice={() =>
           setSave((prev) => ({ ...prev, recoveredFromCorruption: false }))
