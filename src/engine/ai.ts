@@ -2,7 +2,6 @@ import { getEffectiveBaseAtk, getExperimentParam } from '../balance/experimentRe
 import { getCard, getMonsterClass } from '../data/cards';
 import {
   canControllerMoveAllies,
-  canRecycleSpell,
   canSpellBeActivated,
   columnHasAnyPermanent,
   COLUMNS,
@@ -185,7 +184,7 @@ function decideAiResponse(
     // #59 Lastro de Basalto: cancel -2 or worse on Orun 6+, or -1 ATK when it flips combat outcome (accounting for #30 Baluarte reduction)
     if (id === 59) {
       const rawModVal = rw.event.modValue ?? 0;
-      const hasBaluarte = ps.spells.some((s) => s?.cardId === 30);
+      const hasBaluarte = ps.monsters.some((m) => m?.cardId === 30);
       const effModVal = hasBaluarte ? Math.min(0, rawModVal + 1) : rawModVal;
       if (effModVal === 0) continue;
       if (effModVal <= -2) {
@@ -756,7 +755,7 @@ function decideAiActionPhase(state: GameState, aiId: PlayerId): GameAction {
           if (def.id === 38 && (col === 0 || col === 3)) score += 2;
           if (def.id === 26 && col === 3) score += 1.5; // Occupy col 4 itself before locking it
           if (ps.spells[col]?.cardId === 9) score += 2;
-          if (ps.spells[col]?.cardId === 49 || opp.spells[col]?.cardId === 49) score -= 1.8;
+          if (opp.spells[col]?.cardId === 49) score -= 1.8;
 
           const enemy = opp.monsters[col];
           if (enemy) {
@@ -957,6 +956,166 @@ function decideAiActionPhase(state: GameState, aiId: PlayerId): GameAction {
             player: aiId,
             handInstanceId: inst.instanceId,
             target: { col: fromCol, destCol },
+          };
+        }
+        break;
+      }
+      case 23: {
+        // Vento de Brasa: Reposicionar (Swap Position) 2 allied monsters — preserves equipment & modifiers, does not trigger #49
+        const occupied = COLUMNS.filter((c) => ps.monsters[c] !== null);
+        if (occupied.length < 2) break;
+        const scoreSwapLane = (
+          ally: NonNullable<(typeof ps.monsters)[number]>,
+          laneCol: ColumnIndex,
+          otherCol: ColumnIndex,
+          otherAlly: NonNullable<(typeof ps.monsters)[number]>
+        ): number => {
+          const enemy = opp.monsters[laneCol];
+          let atk = ally.isReady
+            ? getCombatAtk(state, aiId, ally, { isAttacker: true, defender: enemy, activeCombat: false })
+            : getCurrentAtk(ally, state);
+          // Account for column-positional bonuses that shift on reposition
+          if (ally.cardId === 38) {
+            const wasEdge = ally.column === 0 || ally.column === 3;
+            const nowEdge = laneCol === 0 || laneCol === 3;
+            if (nowEdge && !wasEdge) atk += 1;
+            else if (!nowEdge && wasEdge) atk -= 1;
+          }
+          // Column aura synergies (#09 Fornalha, #102 Muda da Árvore-Mãe, #110 Ninho, #109 Serpe)
+          let synergy = 0;
+          if (ps.spells[laneCol]?.cardId === 9 && ally.attachedEquipment.length > 0) synergy += 0.9;
+          const mudaHere = ps.spells[laneCol]?.cardId === 102 && (ps.spells[laneCol]?.counters ?? 0) >= 1;
+          if (mudaHere) synergy += 0.7;
+          if (ally.cardId === 109) {
+            const adjEmptyEnemy = COLUMNS.every((c) => !isAdjacent(c, laneCol) || opp.monsters[c] === null);
+            if (adjEmptyEnemy) synergy += 0.8;
+          }
+          if (ps.spells[laneCol]?.cardId === 22 && getCard(ally.cardId).archetype === 'vigilia') synergy += 0.4;
+          if (ally.cardId === 84 && getCard(otherAlly.cardId).archetype === 'companhia' && isAdjacent(laneCol, otherCol)) {
+            synergy += 0.3;
+          }
+          const spikesLimit = 5;
+          if (!enemy) {
+            const direct = ally.isReady ? Math.floor(atk / 3) : 0;
+            const lethal = direct > 0 && direct >= opp.pv ? 24 : 0;
+            const spikesPen =
+              ally.isReady && opp.spells[laneCol]?.cardId === 50 && getCurrentAtk(ally, state) <= spikesLimit ? -1.4 : 0;
+            return 1.1 + direct * 1.45 + lethal + spikesPen + synergy;
+          }
+          const eAtk = getCurrentAtk(enemy, state);
+          const readyWeight = ally.isReady ? 1.25 : 0.75;
+          const heroBonus = getCard(enemy.cardId).isHero ? 2.0 : 0;
+          const equipValue = ally.attachedEquipment.length * 1.35 + (getCard(ally.cardId).isHero ? 1.6 : 0);
+          const wallBonus = ally.attachedEquipment.some((eq) => eq.cardId === 34) ? 2.0 : 0;
+          const spikesPen =
+            ally.isReady && opp.spells[laneCol]?.cardId === 50 && getCurrentAtk(ally, state) <= spikesLimit ? -1.0 : 0;
+          if (atk > eAtk) return (4.8 + (atk - eAtk) * 0.65 + heroBonus) * readyWeight + spikesPen + synergy;
+          if (atk === eAtk) return (0.4 + wallBonus + (getCard(enemy.cardId).isHero ? 2.6 : 0) - equipValue * 0.45) * readyWeight + spikesPen + synergy;
+          return -3.4 - (eAtk - atk) * 0.8 - equipValue + wallBonus * 0.5 + synergy;
+        };
+
+        let bestSwap: { cA: ColumnIndex; cB: ColumnIndex; gain: number } | null = null;
+        for (let i = 0; i < occupied.length; i++) {
+          for (let j = i + 1; j < occupied.length; j++) {
+            const cA = occupied[i];
+            const cB = occupied[j];
+            const mA = ps.monsters[cA]!;
+            const mB = ps.monsters[cB]!;
+            const cur = scoreSwapLane(mA, cA, cB, mB) + scoreSwapLane(mB, cB, cA, mA);
+            const nxt = scoreSwapLane(mB, cA, cB, mA) + scoreSwapLane(mA, cB, cA, mB);
+            const gain = nxt - cur;
+            if (gain >= 2.2 && (!bestSwap || gain > bestSwap.gain)) {
+              bestSwap = { cA, cB, gain };
+            }
+          }
+        }
+        if (bestSwap) {
+          return {
+            type: 'ACTIVATE_SPELL',
+            player: aiId,
+            handInstanceId: inst.instanceId,
+            target: { col: bestSwap.cA, secondCol: bestSwap.cB },
+          };
+        }
+        break;
+      }
+      case 52: {
+        // Troca de Trilha: Move allied monster to any empty allied column (detaches equipment & persistent mods)
+        const emptyCols = COLUMNS.filter((c) => ps.monsters[c] === null);
+        if (emptyCols.length === 0) break;
+        const spikesLimit = 5;
+        let bestMove52: { fromCol: ColumnIndex; destCol: ColumnIndex; gain: number } | null = null;
+        for (const fromCol of COLUMNS) {
+          const ally = ps.monsters[fromCol];
+          if (!ally) continue;
+          const enemyFrom = opp.monsters[fromCol];
+          const curAtk = getCurrentAtk(ally, state);
+          const baseAfterMove = getEffectiveBaseAtk(state, ally.cardId);
+          // Moving strips attached equipment and positive persistent modifiers, but cleanses negative persistent modifiers
+          const equipLoss = ally.attachedEquipment.length * 3.8;
+          const modVal = ally.persistentModifier?.value ?? 0;
+          const modDelta = modVal < 0 ? Math.abs(modVal) * 1.4 : -modVal * 1.9;
+          const curCombatAtk = ally.isReady
+            ? getCombatAtk(state, aiId, ally, { isAttacker: true, defender: enemyFrom, activeCombat: false })
+            : curAtk;
+          const curLaneScore = enemyFrom
+            ? curCombatAtk > getCurrentAtk(enemyFrom, state)
+              ? 4.8 + (curCombatAtk - getCurrentAtk(enemyFrom, state)) * 0.6
+              : curCombatAtk === getCurrentAtk(enemyFrom, state)
+                ? 0.4 + (getCard(enemyFrom.cardId).isHero ? 2.2 : 0)
+                : -3.5 - (getCurrentAtk(enemyFrom, state) - curCombatAtk) * 0.85 - (getCard(ally.cardId).isHero ? 1.8 : 0)
+            : 1.0 + (ally.isReady ? Math.floor(curCombatAtk / 3) * 1.45 : 0);
+
+          const piscoUnlock =
+            ally.cardId === 66 && findTransformCandidates(state, aiId, 70).length > 0 ? 5.0 : 0;
+
+          for (const destCol of emptyCols) {
+            const enemyDest = opp.monsters[destCol];
+            const enemyTerrainPen = opp.spells[destCol]?.cardId === 49 ? 1 : 0;
+            const loboEdge = ally.cardId === 38 && (destCol === 0 || destCol === 3) ? 1 : 0;
+            const mudaBonus = COLUMNS.some((c) => {
+              const sp = ps.spells[c];
+              return sp && sp.cardId === 102 && ((c === destCol && sp.counters >= 1) || (isAdjacent(c, destCol) && sp.counters >= 3));
+            })
+              ? 1
+              : 0;
+            const projAtk = Math.max(0, baseAfterMove + loboEdge - enemyTerrainPen);
+            const projCombatAtk = projAtk + mudaBonus;
+            let destScore = 0;
+            if (!enemyDest) {
+              const direct = ally.isReady ? Math.floor(projCombatAtk / 3) : 0;
+              const lethal = direct > 0 && direct >= opp.pv ? 26 : 0;
+              const spikesPen =
+                ally.isReady && opp.spells[destCol]?.cardId === 50 && projAtk <= spikesLimit ? -1.4 : 0;
+              // Leaving an enemy monster unblocked carries direct-damage risk
+              const exposedRisk = enemyFrom ? -Math.floor(getCurrentAtk(enemyFrom, state) / 3) * 1.1 : 0;
+              destScore = 1.0 + direct * 1.45 + lethal + spikesPen + exposedRisk;
+            } else {
+              const eDestAtk = getCurrentAtk(enemyDest, state);
+              const readyW = ally.isReady ? 1.25 : 0.75;
+              const heroKill = getCard(enemyDest.cardId).isHero ? 2.0 : 0;
+              const spikesPen =
+                ally.isReady && opp.spells[destCol]?.cardId === 50 && projAtk <= spikesLimit ? -1.0 : 0;
+              if (projCombatAtk > eDestAtk) destScore = (4.8 + (projCombatAtk - eDestAtk) * 0.65 + heroKill) * readyW + spikesPen;
+              else if (projCombatAtk === eDestAtk) destScore = (0.4 + heroKill) * readyW + spikesPen;
+              else destScore = -3.5 - (eDestAtk - projCombatAtk) * 0.85;
+            }
+            const synergyDest =
+              (enemyTerrainPen ? -0.9 : 0) +
+              (ally.cardId === 109 && COLUMNS.every((c) => !isAdjacent(c, destCol) || opp.monsters[c] === null) ? 0.8 : 0) +
+              (ps.spells[destCol]?.cardId === 22 && getCard(ally.cardId).archetype === 'vigilia' ? 0.4 : 0);
+            const gain = destScore + synergyDest + modDelta + piscoUnlock - equipLoss - curLaneScore;
+            if (gain >= 2.4 && (!bestMove52 || gain > bestMove52.gain)) {
+              bestMove52 = { fromCol, destCol, gain };
+            }
+          }
+        }
+        if (bestMove52) {
+          return {
+            type: 'ACTIVATE_SPELL',
+            player: aiId,
+            handInstanceId: inst.instanceId,
+            target: { col: bestMove52.fromCol, destCol: bestMove52.destCol },
           };
         }
         break;
@@ -1208,7 +1367,7 @@ function decideAiActionPhase(state: GameState, aiId: PlayerId): GameAction {
           const direct = ally.isReady ? Math.floor(atk / 3) : 0;
           const lethal = direct > 0 && direct >= opp.pv ? 25 : 0;
           const spikesPenalty =
-            ally.isReady && opp.spells[laneCol]?.cardId === 50 && getCurrentAtk(ally, state) <= 4 ? -1.5 : 0;
+            ally.isReady && opp.spells[laneCol]?.cardId === 50 && getCurrentAtk(ally, state) <= 5 ? -1.5 : 0;
           return 1.2 + direct * 1.4 + lethal + spikesPenalty;
         }
         const eAtk = getCurrentAtk(enemy, state);
@@ -1287,15 +1446,7 @@ function decideAiActionPhase(state: GameState, aiId: PlayerId): GameAction {
     }
   }
 
-  // G. Reciclagem on dead instant spell if hand has room and deck > 5
-  if (!ps.recycledThisTurn && ps.deck.length > 8) {
-    const recyclable = ps.hand.find((c) => canRecycleSpell(state, aiId, c.instanceId).valid);
-    if (recyclable) {
-      return { type: 'RECYCLE_SPELL', player: aiId, handInstanceId: recyclable.instanceId };
-    }
-  }
-
-  // H. Enter Combat if any monster is ready, otherwise End Turn directly
+  // G. Enter Combat if any monster is ready, otherwise End Turn directly
   const hasReady = ps.monsters.some((m) => m && m.isReady && !m.hasAttackedThisTurn);
   if (hasReady) {
     return { type: 'ENTER_COMBAT', player: aiId };
@@ -1318,7 +1469,7 @@ function decideAiCombatDecision(state: GameState, aiId: PlayerId): GameAction {
     });
     const dmg = Math.floor(atkVal / 3);
     // Avoid taking 1 PV from Fosso de Espinhos (#50) for 0 damage
-    const hasSpikes = state.players[oppId].spells[col]?.cardId === 50 && getCurrentAtk(attacker, state) <= 4;
+    const hasSpikes = state.players[oppId].spells[col]?.cardId === 50 && getCurrentAtk(attacker, state) <= 5;
     if (dmg >= 1 && (!hasSpikes || dmg >= 2 || state.players[oppId].pv <= dmg)) {
       return { type: 'DECLARE_ATTACK', player: aiId, col };
     }

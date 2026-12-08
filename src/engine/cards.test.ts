@@ -2,7 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { STARTER_DECKS } from '../data/cards';
 import {
-  canRecycleSpell,
   canSpellBeActivated,
   checkMatchEnd,
   createMatch,
@@ -381,7 +380,7 @@ test('Opponent #49 Terreno Instável opens Response window for #59 Lastro de Bas
   assert.equal(state.players.player.pv, 17); // 15 + 2 = 17!
 });
 
-test('#33 Tremor de Terra requires 1 column with eligible target (recyclable when empty, hits only chosen column)', () => {
+test('#33 Tremor de Terra requires 1 column with eligible target (blocked when empty, hits only chosen column)', () => {
   let state = createMatch({
     playerDeck: makeFillerDeck(),
     aiDeck: makeFillerDeck(),
@@ -393,13 +392,11 @@ test('#33 Tremor de Terra requires 1 column with eligible target (recyclable whe
   forceHand(state, 'player', [33]);
   const id33 = handId(state, 'player', 33);
   assert.equal(canSpellBeActivated(state, 'player', 33).valid, false);
-  assert.equal(canRecycleSpell(state, 'player', id33).valid, true);
 
   // Place eligible monster (ATK 2) in col 0 and another in col 2 -> #33 activates on col 0 ONLY
   state.players.ai.monsters[0] = makeFieldMonster('e0', 5, 'ai', 0);
   state.players.ai.monsters[2] = makeFieldMonster('e2', 5, 'ai', 2);
   assert.equal(canSpellBeActivated(state, 'player', 33).valid, true);
-  assert.equal(canRecycleSpell(state, 'player', id33).valid, false);
 
   const res = dispatchAction(state, {
     type: 'ACTIVATE_SPELL',

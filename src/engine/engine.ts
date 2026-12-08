@@ -465,13 +465,13 @@ export function getCombatAtk(
       combatSum += 1;
     }
 
-    // #102 Muda da Árvore-Mãe: stage 1 same col, stage 2+ same or adjacent col (+1 combat ATK, non-stacking)
+    // #102 Muda da Árvore-Mãe: 1+ same col, 3 counters same or adjacent col (+1 combat ATK, non-stacking)
     if (inAnyCombat) {
       const hasMudaBonus = COLUMNS.some((c) => {
         const sp = ps.spells[c];
         if (!sp || sp.cardId !== 102) return false;
         if (c === monster.column && sp.counters >= 1) return true;
-        if (isAdjacent(c, monster.column) && sp.counters >= 2) return true;
+        if (isAdjacent(c, monster.column) && sp.counters >= 3) return true;
         return false;
       });
       if (hasMudaBonus) combatSum += 1;
@@ -962,7 +962,6 @@ function makeEmptyPlayer(id: PlayerId, name: string, deckName: string): PlayerSt
     normalSummonsUsed: 0,
     maxNormalSummons: 1,
     bonusActionUsed: false,
-    recycledThisTurn: false,
     movedAnyMonsterThisTurn: false,
     rockOfferingCharges: 0,
     usedVidralidaTransformInMatch: false,
@@ -1100,7 +1099,6 @@ function beginTurn(state: GameState, player: PlayerId): void {
   // Universal 2nd player compensation: up to 2 Normal Summons on first personal turn (GDD §4.1)
   ps.maxNormalSummons = ps.personalTurns === 1 && player !== state.firstPlayer ? 2 : 1;
   ps.bonusActionUsed = false;
-  ps.recycledThisTurn = false;
   ps.movedAnyMonsterThisTurn = false;
   ps.rockOfferingCharges = 0;
   ps.usedChamadoDaFormaThisTurn = false;
@@ -1461,23 +1459,23 @@ function notifyMonsterDestructionsBatch(state: GameState, count: number): void {
         eventType: 'counter-added',
         cardId: 22,
         target: { player: p, zone: 'spell', col, instanceId: sp.instanceId },
-        value: Math.min(3, sp.counters),
-        result: `Cinzas: ${Math.min(3, sp.counters)}/3`,
+        value: Math.min(2, sp.counters),
+        result: `Cinzas: ${Math.min(2, sp.counters)}/2`,
       });
       addLog(
         state,
-        `Pira de Cinzas (${ps.name}, ${colLabel(col)}) recebeu +${count} marcador${count > 1 ? 'es' : ''} (${Math.min(3, sp.counters)}/3).`,
+        `Pira de Cinzas (${ps.name}, ${colLabel(col)}) recebeu +${count} marcador${count > 1 ? 'es' : ''} (${Math.min(2, sp.counters)}/2).`,
         'spell',
         22
       );
-      if (sp.counters >= 3) {
+      if (sp.counters >= 2) {
         ps.spells[col] = null;
         sendToOwnerDiscard(state, sp);
         emitVisual(state, {
           eventType: 'permanent-destroyed',
           cardId: 22,
           target: { player: p, zone: 'spell', col, instanceId: sp.instanceId },
-          result: 'Pira consumida (3/3)',
+          result: 'Pira consumida (2/2)',
         });
         changePv(state, getOpponent(p), -2, 22, 'Pira de Cinzas');
       }
@@ -1715,6 +1713,12 @@ export function transformMonster(
   if (!newInst || !chosenZone) return null;
   if (chosenZone === 'deck') {
     shuffleInPlace(state, ps.deck);
+    emitVisual(state, {
+      eventType: 'deck-shuffled',
+      cardId: newInst.cardId,
+      target: { player, zone: 'deck' },
+      result: 'Deck embaralhado',
+    });
   }
 
   const newDef = getCard(newInst.cardId);
@@ -2269,39 +2273,13 @@ function triggerTerrenoInstavel(
   const pendingEnemyTriggers: Array<{ owner: PlayerId; sourceInstanceId: string }> = [];
 
   for (const owner of ['player', 'ai'] as PlayerId[]) {
+    if (owner === targetPlayer) continue; // #49 Terreno Instável penalizes enemy Invocations only
     const sp = state.players[owner].spells[col];
     if (!sp || sp.cardId !== 49) continue;
 
-    if (owner !== targetPlayer) {
-      // Opponent's #49 applies a negative ATK modifier -> must open Response window for #59 Lastro de Basalto (GDD §11.5 #59).
-      if (monster.persistentModifier === null) {
-        pendingEnemyTriggers.push({ owner, sourceInstanceId: sp.instanceId });
-      }
-      continue;
-    }
-
-    if (
-      tryApplyPersistentModifier(
-        state,
-        targetPlayer,
-        monster,
-        {
-          sourceInstanceId: sp.instanceId,
-          sourceCardId: 49,
-          sourceOwnerId: owner,
-          value: -1,
-          duration: 'end_of_turn',
-          label: 'Terreno Instável (-1)',
-        },
-        owner
-      )
-    ) {
-      addLog(
-        state,
-        `Terreno Instável (${colLabel(col)}) aplicou -1 ATK em ${getCard(monster.cardId).name}.`,
-        'spell',
-        49
-      );
+    // Opponent's #49 applies a negative ATK modifier -> must open Response window for #59 Lastro de Basalto.
+    if (monster.persistentModifier === null) {
+      pendingEnemyTriggers.push({ owner, sourceInstanceId: sp.instanceId });
     }
   }
 
@@ -3755,7 +3733,20 @@ function resolveMonsterEntrance(
         const found = perms[0];
         ps.deck = ps.deck.filter((c) => c.instanceId !== found.instanceId);
         ps.hand.push(found);
+        emitVisual(state, {
+          eventType: 'card-drawn',
+          cardId: found.cardId,
+          source: { player: controller, zone: 'deck', instanceId: found.instanceId },
+          target: { player: controller, zone: 'hand', instanceId: found.instanceId },
+          result: 'Busca: Mestre da Forja',
+        });
         shuffleInPlace(state, ps.deck);
+        emitVisual(state, {
+          eventType: 'deck-shuffled',
+          cardId: 2,
+          target: { player: controller, zone: 'deck' },
+          result: 'Deck embaralhado',
+        });
         addLog(state, `Mestre da Forja buscou ${getCard(found.cardId).name} do deck.`, 'spell', 2);
       } else if (perms.length > 1) {
         const seen = new Set<number>();
@@ -4985,9 +4976,9 @@ function resolveDeclaredAttack(state: GameState, event: PendingEvent): void {
   const attacker = atkFound.monster;
   const defender = state.players[defenderPlayer].monsters[col];
 
-  // #50 Fosso de Espinhos: when enemy declares attack in this column with current ATK <= 4, attacker loses 1 PV
+  // #50 Fosso de Espinhos: when enemy declares attack in this column with current ATK <= 5, attacker loses 1 PV
   const defSpell = state.players[defenderPlayer].spells[col];
-  if (defSpell && defSpell.cardId === 50 && getCurrentAtk(attacker, state) <= 4) {
+  if (defSpell && defSpell.cardId === 50 && getCurrentAtk(attacker, state) <= 5) {
     changePv(state, attackerPlayer, -1, 50, 'Fosso de Espinhos');
   }
 
@@ -5762,36 +5753,6 @@ export function canSpellBeActivated(
   return { valid: false, reason: 'Carta inválida.' };
 }
 
-export function canRecycleSpell(
-  state: GameState,
-  player: PlayerId,
-  handInstanceId: string
-): ActionValidation {
-  if (state.outcome) return { valid: false, reason: 'A partida já terminou.' };
-  if (state.pending) return { valid: false, reason: 'Resolva a ação pendente primeiro.' };
-  if (state.activePlayer !== player || state.phase !== 'action') {
-    return { valid: false, reason: 'Reciclagem só pode ser usada na sua Fase de Ação.' };
-  }
-  const ps = state.players[player];
-  if (ps.recycledThisTurn) {
-    return { valid: false, reason: 'Reciclagem já foi usada neste turno (máx. 1× por turno).' };
-  }
-  if (ps.deck.length <= 5) {
-    return { valid: false, reason: 'Reciclagem bloqueada: o deck precisa ter mais de 5 cartas.' };
-  }
-  const inst = ps.hand.find((c) => c.instanceId === handInstanceId);
-  if (!inst) return { valid: false, reason: 'Carta não está na mão.' };
-  const card = getCard(inst.cardId);
-  if (card.subType !== 'instant_spell') {
-    return { valid: false, reason: 'Apenas Magias Instantâneas (não Resposta) podem ser recicladas.' };
-  }
-  const actCheck = canSpellBeActivated(state, player, card.id);
-  if (actCheck.valid) {
-    return { valid: false, reason: 'Só é possível reciclar uma Magia Instantânea sem alvo/condição legal.' };
-  }
-  return { valid: true };
-}
-
 export function validateAction(state: GameState, action: GameAction): ActionValidation {
   if (action.type === 'FORFEIT') {
     return state.outcome ? { valid: false, reason: 'Partida encerrada.' } : { valid: true };
@@ -5919,10 +5880,6 @@ export function validateAction(state: GameState, action: GameAction): ActionVali
         return validateExplicitSpellTarget(state, action.player, inst.cardId, action.target);
       }
       return { valid: true };
-    }
-
-    case 'RECYCLE_SPELL': {
-      return canRecycleSpell(state, action.player, action.handInstanceId);
     }
 
     case 'USE_MONSTER_ABILITY': {
@@ -6304,24 +6261,6 @@ export function dispatchAction(
       recalculateContinuousModifiers(state);
       checkMatchEnd(state);
       pumpPromptQueue(state);
-      break;
-    }
-
-    case 'RECYCLE_SPELL': {
-      const ps = state.players[action.player];
-      const idx = ps.hand.findIndex((c) => c.instanceId === action.handInstanceId);
-      const [inst] = ps.hand.splice(idx, 1);
-      ps.recycledThisTurn = true;
-      sendToOwnerDiscard(state, inst);
-      emitVisual(state, {
-        eventType: 'card-discarded',
-        cardId: inst.cardId,
-        source: { player: action.player, zone: 'hand', instanceId: inst.instanceId },
-        target: { player: action.player, zone: 'discard' },
-        result: 'Reciclagem',
-      });
-      addLog(state, `${ps.name} reciclou ${getCard(inst.cardId).name} e comprou 1 carta.`, 'spell', inst.cardId);
-      drawCard(state, action.player, 'Reciclagem');
       break;
     }
 
@@ -7449,6 +7388,12 @@ function resolveChoiceOption(
       if (found && deckIdx !== -1) {
         const [eqInst] = ps.deck.splice(deckIdx, 1);
         shuffleInPlace(state, ps.deck);
+        emitVisual(state, {
+          eventType: 'deck-shuffled',
+          cardId: 1,
+          target: { player: ch.player, zone: 'deck' },
+          result: 'Deck embaralhado',
+        });
         const eq: AttachedEquipment = {
           ...eqInst,
           controllerId: found.player,
@@ -7489,7 +7434,20 @@ function resolveChoiceOption(
       if (idx !== -1) {
         const [found] = ps.deck.splice(idx, 1);
         ps.hand.push(found);
+        emitVisual(state, {
+          eventType: 'card-drawn',
+          cardId: found.cardId,
+          source: { player: ch.player, zone: 'deck', instanceId: found.instanceId },
+          target: { player: ch.player, zone: 'hand', instanceId: found.instanceId },
+          result: 'Busca: Mestre da Forja',
+        });
         shuffleInPlace(state, ps.deck);
+        emitVisual(state, {
+          eventType: 'deck-shuffled',
+          cardId: 2,
+          target: { player: ch.player, zone: 'deck' },
+          result: 'Deck embaralhado',
+        });
         addLog(state, `Mestre da Forja adicionou ${getCard(found.cardId).name} à mão e embaralhou o deck.`, 'spell', 2);
       }
       break;

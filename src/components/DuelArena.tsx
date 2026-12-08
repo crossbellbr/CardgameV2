@@ -1,12 +1,12 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowLeft,
   ArrowLeftRight,
+  ArrowRight,
   BookOpen,
   Flame,
-  MoveHorizontal,
   Pause,
   Play,
-  RefreshCw,
   RotateCcw,
   ScrollText,
   Swords,
@@ -50,7 +50,6 @@ import {
 } from '../engine/types';
 import {
   canControllerMoveAllies,
-  canRecycleSpell,
   canSpellBeActivated,
   colLabel,
   columnHasAnyPermanent,
@@ -75,9 +74,9 @@ import { CardBack, GameCard } from './GameCard';
 import {
   ArchetypeCrest,
   AtkBladeIcon,
+  HollowStarEmblem,
   PointsCoinIcon,
   ResponseReturnArrowIcon,
-  VitalityCoreIcon,
 } from './GameIcons';
 import { Point2D, VfxOverlay, VfxOverlayHandle } from '../vfx/VfxOverlay';
 import { FEEDBACK_DURATIONS_MS, getAnimationSpeedFactors } from '../vfx/vfxConfig';
@@ -106,6 +105,16 @@ import {
   selectAlliedFieldColumn,
   toggleSelectedHandCard,
 } from '../engine/duelUiState';
+import {
+  BattleIntroPhase,
+  computeHandArcTransform,
+  getBattleIntroTimings,
+  getZoneAssemblySlotMeta,
+  resolveActiveSide,
+} from './duel/arenaMotion';
+import { DuelistVersusOverlay } from './duel/DuelistVersusOverlay';
+import { DuelistHudBadge, PvFloatingDelta } from './duel/DuelistHudBadge';
+import { PhysicalDeckPile, PhysicalDiscardPile } from './duel/PhysicalCardPile';
 
 export interface DuelRoguelikeContext {
   stage: number;
@@ -126,6 +135,7 @@ interface DuelArenaProps {
   audioEnabled: boolean;
   animationSpeed: AnimationSpeed;
   reducedMotion: boolean;
+  globalTransitionActive?: boolean;
   onToggleAudio: () => void;
   onMatchFinished: (matchId: string, finalState: GameState) => void;
   onRestartMatch: () => void;
@@ -190,7 +200,6 @@ type InteractionMode =
   | { kind: 'move_pick_from' }
   | { kind: 'move_pick_to'; fromCol: ColumnIndex }
   | { kind: 'sacrifice_pick' }
-  | { kind: 'recycle_pick' }
   | { kind: 'fox_swap_pick'; fromCol: ColumnIndex };
 
 const PHASE_LABELS: Record<GameState['phase'], string> = {
@@ -215,6 +224,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
   audioEnabled,
   animationSpeed,
   reducedMotion,
+  globalTransitionActive = false,
   onToggleAudio,
   onMatchFinished,
   onRestartMatch,
@@ -282,6 +292,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
       arcY: number;
       durationMs: number;
       destZoneKey: string;
+      faceDown?: boolean;
       isReady?: boolean;
       currentAtk?: number | null;
       combatAtkDelta?: number;
@@ -289,6 +300,13 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
     }>
   >([]);
   const flyTimersRef = useRef<Record<string, number>>({});
+  const aiHandCardRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const lastAiHandRectRef = useRef<{
+    left: number;
+    top: number;
+    width: number;
+    height: number;
+  } | null>(null);
   const [flyingEquips, setFlyingEquips] = useState<
     Array<{
       id: string;
@@ -367,7 +385,8 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
     setRulesTab('glossary');
     setShowRules(true);
   }, []);
-  const [showRail, setShowRail] = useState(true);
+  // §14 Inspector & History drawer starts CLOSED and opens as an overlay without shifting the board
+  const [showRail, setShowRail] = useState(false);
   const [railLogTab, setRailLogTab] = useState<'log' | 'dialogue'>('log');
   const [dialogueHistory, setDialogueHistory] = useState<DuelistDialogueLine[]>([]);
   const [activeBubbles, setActiveBubbles] = useState<{
@@ -380,6 +399,57 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
   });
   const [toast, setToast] = useState<string | null>(null);
   const [bgFailed, setBgFailed] = useState(false);
+
+  // §5 Cinematic battle intro state machine (waits for global screen transition to finish)
+  const [introPhase, setIntroPhase] = useState<BattleIntroPhase>(() =>
+    globalTransitionActive ? 'waiting_transition' : 'assembling_board'
+  );
+  const introPhaseRef = useRef<BattleIntroPhase>(introPhase);
+  introPhaseRef.current = introPhase;
+  const globalTransitionActiveRef = useRef<boolean>(globalTransitionActive);
+  globalTransitionActiveRef.current = globalTransitionActive;
+  const [zonesEntered, setZonesEntered] = useState(false);
+  const [versusFadingOut, setVersusFadingOut] = useState(false);
+  const introTimersRef = useRef<number[]>([]);
+  const introRafsRef = useRef<number[]>([]);
+
+  // §8 Player curved-hand hovered card + AI face-down card anticipation telegraph
+  const [hoveredHandId, setHoveredHandId] = useState<string | null>(null);
+  const [aiTelegraph, setAiTelegraph] = useState<{
+    handInstanceId?: string;
+    col?: ColumnIndex;
+    kind: 'hand' | 'board';
+  } | null>(null);
+
+  // §9 Real deck-shuffle animation state
+  const [deckShuffling, setDeckShuffling] = useState<{ player: boolean; ai: boolean }>({
+    player: false,
+    ai: false,
+  });
+  const deckShuffleTimersRef = useRef<{ player: number | null; ai: number | null }>({
+    player: null,
+    ai: null,
+  });
+
+  // §10 Prominent PV delta floaters & subtle portrait damage/heal reactions (ZERO bar shake, ZERO white flash)
+  const [pvDeltas, setPvDeltas] = useState<{
+    player: PvFloatingDelta[];
+    ai: PvFloatingDelta[];
+  }>({ player: [], ai: [] });
+  const [portraitReaction, setPortraitReaction] = useState<{
+    player: 'damage' | 'heal' | null;
+    ai: 'damage' | 'heal' | null;
+  }>({ player: null, ai: null });
+  const prevPvRef = useRef<{ player: number; ai: number }>({
+    player: initialState.players.player.pv,
+    ai: initialState.players.ai.pv,
+  });
+  const pvDeltaSeqRef = useRef<number>(0);
+  const pvReactionTimersRef = useRef<{ player: number | null; ai: number | null }>({
+    player: null,
+    ai: null,
+  });
+  const pvDeltaTimersRef = useRef<number[]>([]);
 
   // Pointer Events drag-and-drop state (§8)
   const dragCandidateRef = useRef<DragCandidate | null>(null);
@@ -458,7 +528,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
         combatAtk: null as number | null,
         protectedMove: false,
         counters: hasCounters ? sp.counters : undefined,
-        maxCounters: c.growthCounterMax ?? (c.id === 22 ? 3 : undefined),
+        maxCounters: c.growthCounterMax ?? (c.id === 22 ? 2 : undefined),
         hostCardName: null as string | null,
       };
     }
@@ -482,8 +552,11 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
     };
   }, [game, hoveredPreview]);
 
+  const isIntroReady = introPhase === 'ready' && !globalTransitionActive;
+
   const showFloatingPreview = Boolean(
-    resolvedHoverPreview &&
+    isIntroReady &&
+      resolvedHoverPreview &&
       !dragState &&
       !modalInspectCard &&
       !showPause &&
@@ -592,10 +665,148 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
     setShowPause(false);
     setDiscardTab(null);
     setToast(null);
+    setHoveredHandId(null);
+    setHoveredPreview(null);
+    setAiTelegraph(null);
+    lastAiHandRectRef.current = null;
+    setDeckShuffling({ player: false, ai: false });
+    prevPvRef.current = {
+      player: initialState.players.player.pv,
+      ai: initialState.players.ai.pv,
+    };
+    setPvDeltas({ player: [], ai: [] });
+    setPortraitReaction({ player: null, ai: null });
+    pvDeltaTimersRef.current.forEach((t) => window.clearTimeout(t));
+    pvDeltaTimersRef.current = [];
+    introTimersRef.current.forEach((t) => window.clearTimeout(t));
+    introTimersRef.current = [];
+    introRafsRef.current.forEach((r) => window.cancelAnimationFrame(r));
+    introRafsRef.current = [];
+    setZonesEntered(false);
+    setVersusFadingOut(false);
+    setIntroPhase(globalTransitionActiveRef.current ? 'waiting_transition' : 'assembling_board');
     processedVfxCountRef.current = initialState.visualEvents.length;
     reportedFinishRef.current = false;
     vfxRef.current?.clear();
   }, [matchId, initialState]);
+
+  // §5 Release battle intro ONLY AFTER the global screen transition overlay finishes completely
+  useEffect(() => {
+    if (!globalTransitionActive && introPhase === 'waiting_transition') {
+      setIntroPhase('assembling_board');
+    }
+  }, [globalTransitionActive, introPhase]);
+
+  // §5 Execute deterministic cinematic battle intro sequence once released from global transition.
+  // Keyed on `introReleased` (false only in 'waiting_transition') + `matchId` so advancing
+  // assembling_board -> revealing_zone_labels -> duelist_versus -> ready NEVER cancels active timers.
+  const introReleased = introPhase !== 'waiting_transition';
+  useEffect(() => {
+    if (!introReleased || introPhaseRef.current === 'ready') return;
+    introTimersRef.current.forEach((t) => window.clearTimeout(t));
+    introTimersRef.current = [];
+    introRafsRef.current.forEach((r) => window.cancelAnimationFrame(r));
+    introRafsRef.current = [];
+
+    const timings = getBattleIntroTimings(reducedMotion);
+    setZonesEntered(false);
+    setVersusFadingOut(false);
+
+    // Double rAF guarantees initial hidden transform paints before staggered CSS entry begins
+    const raf1 = window.requestAnimationFrame(() => {
+      const raf2 = window.requestAnimationFrame(() => {
+        setZonesEntered(true);
+      });
+      introRafsRef.current.push(raf2);
+    });
+    introRafsRef.current.push(raf1);
+
+    const tLabels = window.setTimeout(() => {
+      setIntroPhase('revealing_zone_labels');
+    }, timings.assemblingMs + timings.labelDelayMs);
+
+    const tVersus = window.setTimeout(() => {
+      setIntroPhase('duelist_versus');
+    }, timings.assemblingMs + timings.labelDelayMs + timings.labelsRevealMs);
+
+    const tFade = window.setTimeout(() => {
+      setVersusFadingOut(true);
+    }, timings.assemblingMs + timings.labelDelayMs + timings.labelsRevealMs + timings.versusHoldMs);
+
+    const tReady = window.setTimeout(() => {
+      setVersusFadingOut(false);
+      setIntroPhase('ready');
+    }, timings.assemblingMs + timings.labelDelayMs + timings.labelsRevealMs + timings.versusHoldMs + timings.versusFadeMs);
+
+    introTimersRef.current.push(tLabels, tVersus, tFade, tReady);
+
+    return () => {
+      introTimersRef.current.forEach((t) => window.clearTimeout(t));
+      introTimersRef.current = [];
+      introRafsRef.current.forEach((r) => window.cancelAnimationFrame(r));
+      introRafsRef.current = [];
+    };
+  }, [matchId, introReleased, reducedMotion]);
+
+  // §5 Capture-phase keyboard & drag blocker during battle intro (absolute lock)
+  useEffect(() => {
+    if (introPhase === 'ready') return;
+    const activeEl = document.activeElement;
+    if (activeEl instanceof HTMLElement && typeof activeEl.blur === 'function') {
+      activeEl.blur();
+    }
+    const blockEvent = (e: Event) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (typeof e.stopImmediatePropagation === 'function') {
+        e.stopImmediatePropagation();
+      }
+    };
+    window.addEventListener('keydown', blockEvent, { capture: true });
+    window.addEventListener('keyup', blockEvent, { capture: true });
+    window.addEventListener('keypress', blockEvent, { capture: true });
+    window.addEventListener('dragstart', blockEvent, { capture: true });
+    return () => {
+      window.removeEventListener('keydown', blockEvent, { capture: true });
+      window.removeEventListener('keyup', blockEvent, { capture: true });
+      window.removeEventListener('keypress', blockEvent, { capture: true });
+      window.removeEventListener('dragstart', blockEvent, { capture: true });
+    };
+  }, [introPhase]);
+
+  // §10 Track real PV deltas for smooth floating numbers & subtle portrait reaction (NO shake)
+  useEffect(() => {
+    (['player', 'ai'] as const).forEach((side) => {
+      const curPv = game.players[side].pv;
+      const prevPv = prevPvRef.current[side];
+      if (curPv === prevPv) return;
+      const delta = curPv - prevPv;
+      prevPvRef.current[side] = curPv;
+
+      pvDeltaSeqRef.current += 1;
+      const id = `pv-${side}-${pvDeltaSeqRef.current}`;
+      setPvDeltas((prev) => ({
+        ...prev,
+        [side]: [...prev[side].slice(-3), { id, delta }],
+      }));
+      const ttl = Math.abs(delta) >= 6 ? 1520 : Math.abs(delta) >= 3 ? 1320 : 1140;
+      const tDelta = window.setTimeout(() => {
+        setPvDeltas((prev) => ({
+          ...prev,
+          [side]: prev[side].filter((item) => item.id !== id),
+        }));
+      }, ttl);
+      pvDeltaTimersRef.current.push(tDelta);
+
+      const reactKind: 'damage' | 'heal' = delta < 0 ? 'damage' : 'heal';
+      setPortraitReaction((prev) => ({ ...prev, [side]: reactKind }));
+      const prevRt = pvReactionTimersRef.current[side];
+      if (prevRt !== null) window.clearTimeout(prevRt);
+      pvReactionTimersRef.current[side] = window.setTimeout(() => {
+        setPortraitReaction((prev) => ({ ...prev, [side]: null }));
+      }, 700);
+    });
+  }, [game.players.player.pv, game.players.ai.pv]);
 
   // Clear any in-flight cards/ripples immediately if reducedMotion is enabled mid-flight (never leave opacity-0)
   useEffect(() => {
@@ -642,7 +853,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
 
   // Brief non-blocking turn/phase transition banner (~650 ms, no backdrop-blur)
   useEffect(() => {
-    if (game.outcome) return;
+    if (game.outcome || !isIntroReady) return;
     const key = `${game.turnNumber}-${game.activePlayer}-${game.phase}`;
     if (key === prevPhaseKeyRef.current) return;
     prevPhaseKeyRef.current = key;
@@ -674,7 +885,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
     phaseBannerTimerRef.current = window.setTimeout(() => {
       setPhaseBanner(null);
     }, durationMs + 40);
-  }, [game.turnNumber, game.activePlayer, game.phase, game.outcome, speedFactors.durationMult]);
+  }, [game.turnNumber, game.activePlayer, game.phase, game.outcome, isIntroReady, speedFactors.durationMult]);
 
   // Reconcile stale field/hand selections only when those units/cards actually leave the game state
   useEffect(() => {
@@ -837,9 +1048,10 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
           arcY: number,
           baseDurationMs: number,
           monsterState?: FieldMonster | null,
-          side?: PlayerId
+          side?: PlayerId,
+          opts?: { faceDown?: boolean; fromBoxOverride?: { left: number; top: number; width: number; height: number } | null }
         ) => {
-          const fromBox = measureZoneCardBox(fromKey);
+          const fromBox = opts?.fromBoxOverride ?? measureZoneCardBox(fromKey);
           const toBox = measureZoneCardBox(toKey);
           if (!fromBox || !toBox) return;
           const durationMs = scaleMs(baseDurationMs);
@@ -862,6 +1074,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
               arcY,
               durationMs,
               destZoneKey: toKey,
+              faceDown: opts?.faceDown,
               isReady: monsterState?.isReady,
               currentAtk: curAtk,
               combatAtkDelta: curAtk !== null && cmbAtk !== null ? cmbAtk - curAtk : 0,
@@ -1137,10 +1350,58 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
               FEEDBACK_DURATIONS_MS.impact
             );
           }
+        } else if (ev.eventType === 'deck-shuffled') {
+          const shufSide: PlayerId = ev.target?.player ?? ev.source?.player ?? 'player';
+          setDeckShuffling((prev) => ({ ...prev, [shufSide]: true }));
+          const prevSt = deckShuffleTimersRef.current[shufSide];
+          if (prevSt !== null) window.clearTimeout(prevSt);
+          deckShuffleTimersRef.current[shufSide] = window.setTimeout(() => {
+            setDeckShuffling((prev) => ({ ...prev, [shufSide]: false }));
+            deckShuffleTimersRef.current[shufSide] = null;
+          }, scaleMs(580));
+        } else if (ev.eventType === 'card-drawn' && ev.cardId) {
+          const drawSide: PlayerId = ev.target?.player ?? ev.source?.player ?? 'player';
+          launchFlight(
+            `${ev.eventId}-draw`,
+            ev.cardId,
+            `${drawSide}-deck`,
+            `${drawSide}-hand`,
+            drawSide === 'player' ? -24 : 24,
+            340,
+            null,
+            drawSide,
+            { faceDown: drawSide === 'ai' }
+          );
+        } else if (ev.eventType === 'card-returned' && ev.cardId && ev.target?.zone === 'deck') {
+          const retSide = ev.target.player;
+          const srcKey =
+            ev.source && (ev.source.zone === 'monster' || ev.source.zone === 'spell') && ev.source.col !== undefined
+              ? `${ev.source.player}-${ev.source.zone}-${ev.source.col}`
+              : `${ev.source?.player ?? retSide}-${ev.source?.zone ?? 'hand'}`;
+          launchFlight(
+            `${ev.eventId}-ret-deck`,
+            ev.cardId,
+            srcKey,
+            `${retSide}-deck`,
+            retSide === 'player' ? -18 : 18,
+            340,
+            null,
+            retSide,
+            { faceDown: retSide === 'ai' && ev.source?.zone === 'hand' }
+          );
         } else if (ev.eventType === 'hero-summoned') {
           triggerBoardShake('hero');
           if (ev.target?.zone === 'monster' && ev.target.col !== undefined) {
             const originKey = `${ev.target.player}-monster-${ev.target.col}`;
+            if (ev.cardId && ev.source?.zone === 'deck') {
+              const m = game.players[ev.target.player].monsters[ev.target.col];
+              launchFlight(`${ev.eventId}-hsum`, ev.cardId, `${ev.source.player}-deck`, originKey, -22, 340, m, ev.target.player);
+            } else if (ev.cardId && ev.target.player === 'ai' && ev.source?.zone === 'hand' && lastAiHandRectRef.current) {
+              const m = game.players.ai.monsters[ev.target.col];
+              const rect = lastAiHandRectRef.current;
+              lastAiHandRectRef.current = null;
+              launchFlight(`${ev.eventId}-aisum`, ev.cardId, 'ai-hand', originKey, 16, 300, m, 'ai', { fromBoxOverride: rect });
+            }
             triggerSummonBoardRipple(originKey, target, 'legendary', true);
           }
         } else if (
@@ -1149,6 +1410,15 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
           ev.target.col !== undefined
         ) {
           const originKey = `${ev.target.player}-monster-${ev.target.col}`;
+          if (ev.cardId && ev.source?.zone === 'deck') {
+            const m = game.players[ev.target.player].monsters[ev.target.col];
+            launchFlight(`${ev.eventId}-dsum`, ev.cardId, `${ev.source.player}-deck`, originKey, -18, 320, m, ev.target.player);
+          } else if (ev.cardId && ev.target.player === 'ai' && ev.source?.zone === 'hand' && lastAiHandRectRef.current) {
+            const m = game.players.ai.monsters[ev.target.col];
+            const rect = lastAiHandRectRef.current;
+            lastAiHandRectRef.current = null;
+            launchFlight(`${ev.eventId}-aisum`, ev.cardId, 'ai-hand', originKey, 14, 280, m, 'ai', { fromBoxOverride: rect });
+          }
           triggerSummonBoardRipple(originKey, target, ev.rarity, false);
         } else if (
           ev.eventType === 'monster-destroyed' &&
@@ -1308,7 +1578,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
         setActiveBubbles((prev) => ({ ...prev, [sp]: dlg }));
         bubbleTimersRef.current[sp] = window.setTimeout(() => {
           setActiveBubbles((prev) => (prev[sp]?.id === dlg.id ? { ...prev, [sp]: null } : prev));
-        }, scaleMs(3900));
+        }, scaleMs(3200));
       }
 
       // Audio cues
@@ -1371,13 +1641,23 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
       if (phaseBannerTimerRef.current !== null) window.clearTimeout(phaseBannerTimerRef.current);
       if (bubbles.player !== null) window.clearTimeout(bubbles.player);
       if (bubbles.ai !== null) window.clearTimeout(bubbles.ai);
+      if (deckShuffleTimersRef.current.player !== null) window.clearTimeout(deckShuffleTimersRef.current.player);
+      if (deckShuffleTimersRef.current.ai !== null) window.clearTimeout(deckShuffleTimersRef.current.ai);
+      if (pvReactionTimersRef.current.player !== null) window.clearTimeout(pvReactionTimersRef.current.player);
+      if (pvReactionTimersRef.current.ai !== null) window.clearTimeout(pvReactionTimersRef.current.ai);
+      pvDeltaTimersRef.current.forEach((t) => window.clearTimeout(t));
+      introTimersRef.current.forEach((t) => window.clearTimeout(t));
+      introRafsRef.current.forEach((r) => window.cancelAnimationFrame(r));
       if (suppressClickTimerRef.current !== null) window.clearTimeout(suppressClickTimerRef.current);
     };
   }, []);
 
-  // StrictMode-safe action dispatcher (computes next state outside setGame updater)
+  // StrictMode-safe action dispatcher (blocked unconditionally while transition or battle intro is active)
   const runAction = useCallback(
     (action: GameAction): boolean => {
+      if (globalTransitionActiveRef.current || introPhaseRef.current !== 'ready') {
+        return false;
+      }
       const res = dispatchAction(gameRef.current, action);
       if (res.error) {
         showNotice(res.error);
@@ -1400,8 +1680,9 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
     [showNotice]
   );
 
-  // Keyboard shortcuts: Esc cancels targeting or toggles pause; P toggles pause; M toggles mute
+  // Keyboard shortcuts: Esc cancels targeting/selection or toggles pause; P toggles pause; M toggles mute
   useEffect(() => {
+    if (!isIntroReady) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'm' || e.key === 'M') {
         onToggleAudio();
@@ -1423,8 +1704,12 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
           setDiscardTab(null);
         } else if (showRules) {
           setShowRules(false);
+        } else if (showRail) {
+          setShowRail(false);
         } else if (mode.kind !== 'idle') {
           setMode({ kind: 'idle' });
+        } else if (selectedFieldCol !== null || selectedHandId !== null) {
+          setSelection(createInitialDuelSelection());
         } else if (!game.outcome) {
           setShowPause((s) => !s);
         }
@@ -1432,9 +1717,9 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [game.outcome, mode.kind, modalInspectCard, discardTab, showRules, onToggleAudio]);
+  }, [isIntroReady, game.outcome, mode.kind, selectedFieldCol, selectedHandId, modalInspectCard, discardTab, showRules, showRail, onToggleAudio]);
 
-  // Automated deterministic AI step loop (paused when pause modal open or match finished)
+  // Automated deterministic AI step loop (STRICTLY blocked during transition & intro; includes §8.2 face-down card telegraph)
   const isAiTurnOrPrompt = useMemo(() => {
     if (game.outcome) return false;
     if (game.pending) {
@@ -1446,20 +1731,78 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
   }, [game]);
 
   useEffect(() => {
-    if (!isAiTurnOrPrompt || showPause) return;
-    const delay = Math.max(180, Math.round(480 * speedFactors.durationMult));
-    const timer = window.setTimeout(() => {
+    if (!isAiTurnOrPrompt || showPause || globalTransitionActive || introPhase !== 'ready') {
+      setAiTelegraph(null);
+      return;
+    }
+    let commitTimer: number | null = null;
+    const thinkDelay = Math.max(150, Math.round(340 * speedFactors.durationMult));
+    const thinkTimer = window.setTimeout(() => {
+      if (globalTransitionActiveRef.current || introPhaseRef.current !== 'ready') return;
       const current = gameRef.current;
       if (current.outcome) return;
       const aiAction = decideAiAction(current, 'ai');
       if (!aiAction) return;
-      const res = dispatchAction(current, aiAction);
-      if (!res.error) {
-        setGame(res.state);
+
+      const commit = () => {
+        setAiTelegraph(null);
+        if (globalTransitionActiveRef.current || introPhaseRef.current !== 'ready') return;
+        const latest = gameRef.current;
+        if (latest.outcome) return;
+        const res = dispatchAction(latest, aiAction);
+        if (!res.error) {
+          gameRef.current = res.state;
+          setGame(res.state);
+        }
+      };
+
+      if (
+        (aiAction.type === 'NORMAL_SUMMON' ||
+          aiAction.type === 'ACTIVATE_SPELL' ||
+          aiAction.type === 'ACTIVATE_RESPONSE') &&
+        aiAction.handInstanceId
+      ) {
+        // Highlight & elevate chosen FACE-DOWN CardBack before dispatch (NEVER leaks hidden card info)
+        setAiTelegraph({ handInstanceId: aiAction.handInstanceId, kind: 'hand' });
+        const telegraphMs = reducedMotion
+          ? 110
+          : Math.max(220, Math.round(420 * speedFactors.durationMult));
+        commitTimer = window.setTimeout(() => {
+          const arenaEl = arenaRef.current;
+          const cardEl = aiHandCardRefs.current[aiAction.handInstanceId];
+          if (arenaEl && cardEl) {
+            const ar = arenaEl.getBoundingClientRect();
+            const cr = cardEl.getBoundingClientRect();
+            lastAiHandRectRef.current = {
+              left: cr.left - ar.left,
+              top: cr.top - ar.top,
+              width: cr.width,
+              height: cr.height,
+            };
+          }
+          commit();
+        }, telegraphMs);
+      } else if (
+        aiAction.type === 'DECLARE_ATTACK' ||
+        aiAction.type === 'VOLUNTARY_MOVE' ||
+        aiAction.type === 'VOLUNTARY_SACRIFICE' ||
+        aiAction.type === 'USE_MONSTER_ABILITY'
+      ) {
+        const col = aiAction.type === 'VOLUNTARY_MOVE' ? aiAction.fromCol : aiAction.col;
+        setAiTelegraph({ col, kind: 'board' });
+        const beatMs = reducedMotion ? 80 : Math.max(140, Math.round(240 * speedFactors.durationMult));
+        commitTimer = window.setTimeout(commit, beatMs);
+      } else {
+        commit();
       }
-    }, delay);
-    return () => window.clearTimeout(timer);
-  }, [isAiTurnOrPrompt, showPause, speedFactors.durationMult, game]);
+    }, thinkDelay);
+
+    return () => {
+      window.clearTimeout(thinkTimer);
+      if (commitTimer !== null) window.clearTimeout(commitTimer);
+      setAiTelegraph(null);
+    };
+  }, [isAiTurnOrPrompt, showPause, globalTransitionActive, introPhase, reducedMotion, speedFactors.durationMult, game]);
 
   const player = game.players.player;
   const ai = game.players.ai;
@@ -2072,8 +2415,6 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
         return `Escolha a coluna vazia adjacente à ${colLabel(mode.fromCol)}.`;
       case 'sacrifice_pick':
         return 'Sacrifício voluntário: clique em uma Invocação aliada Apta para enviar ao descarte e comprar 1 carta.';
-      case 'recycle_pick':
-        return 'Reciclagem: clique na mão em uma Magia Instantânea não ativável para descartar e comprar 1 carta.';
       case 'fox_swap_pick': {
         const srcMonster = player.monsters[mode.fromCol];
         const srcName = srcMonster ? getCard(srcMonster.cardId).name : 'Habilidade';
@@ -2100,26 +2441,13 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
       default:
         return null;
     }
-  }, [mode]);
+  }, [mode, player.monsters]);
 
-  const anyRecyclable = useMemo(
-    () => player.hand.some((h) => canRecycleSpell(game, 'player', h.instanceId).valid),
-    [game, player.hand]
-  );
-  const canVoluntaryMove = useMemo(() => {
-    if (!isPlayerActionPhase || player.bonusActionUsed || !canControllerMoveAllies(game, 'player')) return false;
-    return COLUMNS.some(
-      (c) =>
-        player.monsters[c] !== null &&
-        !player.monsters[c]!.cannotVoluntaryMoveThisTurn &&
-        COLUMNS.some((d) => isAdjacent(c, d) && player.monsters[d] === null)
-    );
-  }, [game, isPlayerActionPhase, player]);
-
-  const canVoluntarySacrifice = useMemo(() => {
-    if (!isPlayerActionPhase || player.bonusActionUsed) return false;
-    return player.monsters.some((m) => m?.isReady);
-  }, [isPlayerActionPhase, player]);
+  const activeSide = resolveActiveSide(game);
+  const labelsVisible =
+    introPhase === 'revealing_zone_labels' ||
+    introPhase === 'duelist_versus' ||
+    introPhase === 'ready';
 
   const selectedFieldMonster =
     selectedFieldCol !== null ? player.monsters[selectedFieldCol] : null;
@@ -2211,6 +2539,11 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
         : null
       : null;
 
+    const rowKey = side === 'ai' ? 'ai_monster' : 'player_monster';
+    const assemblyMeta = getZoneAssemblySlotMeta(rowKey, col);
+    const zoneSeated = introPhase === 'ready' || introPhase === 'revealing_zone_labels' || introPhase === 'duelist_versus' || zonesEntered;
+    const isAiTelegraphedZone = side === 'ai' && aiTelegraph?.kind === 'board' && aiTelegraph.col === col;
+
     const selectedZoneAccent =
       isSelectedField && card ? ARCHETYPE_META[card.archetype].light : undefined;
 
@@ -2222,16 +2555,24 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
         }}
         data-zone-key={zoneKey}
         data-testid={`zone-${zoneKey}`}
+        data-assembly-step={assemblyMeta.stepIndex}
         data-selected-field={isSelectedField ? 'true' : undefined}
         data-adjacent-hint={adjacentHint ?? undefined}
         data-equip-receiving={isEquipReceiving ? 'true' : undefined}
         style={
-          selectedZoneAccent && !isDragHover && !legal
-            ? { borderColor: `${selectedZoneAccent}99` }
-            : undefined
+          {
+            '--zone-enter-x': `${assemblyMeta.offsetX}px`,
+            transitionDelay:
+              introPhase === 'assembling_board' && zonesEntered && !reducedMotion
+                ? `${assemblyMeta.delayMs}ms`
+                : '0ms',
+            ...(selectedZoneAccent && !isDragHover && !legal
+              ? { borderColor: `${selectedZoneAccent}99` }
+              : {}),
+          } as React.CSSProperties
         }
         onMouseEnter={(e) => {
-          if (dragStateRef.current || !monster || !card) return;
+          if (!isIntroReady || dragStateRef.current || !monster || !card) return;
           const rect = e.currentTarget.getBoundingClientRect();
           setHoveredPreview({
             source: 'field-monster',
@@ -2256,29 +2597,44 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
               : cur
           );
         }}
-        onClick={() => handleZoneClick(side, 'monster', col)}
+        onClick={() => {
+          if (adjacentHint === 'move' && selectedFieldCol !== null) {
+            runAction({
+              type: 'VOLUNTARY_MOVE',
+              player: 'player',
+              fromCol: selectedFieldCol,
+              toCol: col,
+            });
+            return;
+          }
+          handleZoneClick(side, 'monster', col);
+        }}
         onDoubleClick={() => {
           if (card && monster) {
             setSelectedEquipmentId(null);
             setModalInspectCard({ card, monster, combatAtk });
           }
         }}
-        className={`relative flex items-center justify-center rounded-[5px] border transition-colors min-h-0 h-full overflow-visible ${
+        className={`arena-zone-slot ${
+          zoneSeated ? 'is-zone-seated' : 'is-zone-hidden'
+        } relative flex items-center justify-center rounded-[5px] border transition-colors min-h-0 h-full overflow-visible ${
           isDragHover
-            ? 'border-[#FCE0A8] bg-[#3B2B17]/92 ring-2 ring-[#FCE0A8] scale-[1.015] cursor-pointer'
+            ? 'border-[#FCE0A8] bg-[#3B2B17]/88 ring-2 ring-[#FCE0A8] scale-[1.015] cursor-pointer'
             : legal
-            ? 'border-[#F2B45B] bg-[#2D2316]/85 ring-2 ring-[#F2B45B]/80 cursor-pointer'
+            ? 'border-[#F2B45B] bg-[#2D2316]/82 ring-2 ring-[#F2B45B]/80 cursor-pointer'
+            : isAiTelegraphedZone
+            ? 'border-[#D68A66]/85 bg-[#2A1814]/82 ring-1 ring-[#D68A66]/70'
             : isSelectedField
-            ? 'border-white/40 bg-[#171C23]/88 cursor-pointer'
+            ? 'border-[#D6C9A7]/65 bg-[#171C23]/84 cursor-pointer shadow-[0_0_16px_rgba(214,201,167,0.14)]'
             : adjacentHint === 'move'
-            ? 'border-[#81A7A0]/60 bg-[#121F23]/82 hover:border-[#81A7A0]/85'
+            ? 'border-[#81A7A0]/70 bg-[#121F23]/76 hover:border-[#A9CDC6] cursor-pointer'
             : adjacentHint === 'swap'
-            ? 'border-[#81A7A0]/65 bg-[#132227]/84 hover:border-[#81A7A0]/90'
+            ? 'border-[#81A7A0]/70 bg-[#132227]/78 hover:border-[#A9CDC6] cursor-pointer'
             : isActiveCombatCol
-            ? 'border-[#E58A43]/65 bg-[#1B1716]/82'
+            ? 'border-[#E58A43]/60 bg-[#1B1716]/76'
             : locked
-            ? 'border-[#81A7A0]/45 bg-[#12191E]/85'
-            : 'border-white/14 bg-[#12151B]/72 hover:border-white/28'
+            ? 'border-[#81A7A0]/45 bg-[#12191E]/78'
+            : 'border-[#5A5043]/34 bg-[#0D0F14]/56 hover:border-[#9E8B70]/50'
         }`}
       >
         {monster && card ? (
@@ -2480,25 +2836,54 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
                         setMode({ kind: 'fox_swap_pick', fromCol: col });
                       }}
                       aria-label={`Usar habilidade de ${card?.name ?? 'Invocação'}: Reposicionar`}
-                      className="absolute top-1 right-1 z-20 p-1 bg-[#1A2429]/95 border border-[#81A7A0] text-[#81A7A0] hover:text-[#F4EFE4] cursor-pointer"
+                      className="absolute top-1 right-1 z-25 p-1 rounded-[3px] bg-[#142024]/95 border border-[#81A7A0]/80 text-[#A9CDC6] hover:text-[#F4EFE4] hover:border-[#C6E4DE] cursor-pointer shadow-[0_2px_8px_rgba(0,0,0,0.8)]"
                       title={`Usar habilidade (${card?.name ?? 'Reposicionar'}): Reposicionar com aliada adjacente`}
                     >
                       <ArrowLeftRight size={10} />
+                    </button>
+                  )}
+
+                  {/* §12.3 Contextual Sacrifice icon integrated directly on the selected ready allied monster */}
+                  {isSelectedField && selectedFieldCanSacrifice && mode.kind === 'idle' && (
+                    <button
+                      type="button"
+                      data-testid="field-sacrifice-btn"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        runAction({ type: 'VOLUNTARY_SACRIFICE', player: 'player', col });
+                      }}
+                      aria-label={`Sacrificar ${card.name} para comprar 1 carta`}
+                      title={`Sacrifício voluntário (Ação Bônus): enviar ${card.name} ao descarte e comprar 1 carta`}
+                      className="absolute top-1 left-1 z-30 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-[3px] bg-[#221411]/95 hover:bg-[#361D17] border border-[#C97856]/85 text-[#F4D0B8] text-[8.5px] font-semibold uppercase tracking-wider cursor-pointer shadow-[0_3px_10px_rgba(0,0,0,0.88)]"
+                    >
+                      <Flame size={10} className="text-[#E58A43]" />
+                      <span className="hidden xl:inline">Sacrif.</span>
                     </button>
                   )}
                 </div>
               </div>
             </div>
 
-            {/* Subtle swap eligibility indicator when an adjacent #46/#108 is selected */}
-            {adjacentHint === 'swap' && (
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute top-0.5 right-0.5 z-25 inline-flex items-center gap-0.5 px-1 py-[1px] bg-[#101C20]/92 border border-[#81A7A0]/70 text-[7.5px] font-semibold uppercase tracking-wider text-[#A9CDC6]"
+            {/* §12.6 Inline swap execution button on adjacent ally when #46/#108 is selected */}
+            {adjacentHint === 'swap' && selectedFieldCol !== null && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  runAction({
+                    type: 'USE_MONSTER_ABILITY',
+                    player: 'player',
+                    col: selectedFieldCol,
+                    targetCol: col,
+                  });
+                }}
+                aria-label={`Reposicionar com ${card.name} na Coluna ${col + 1}`}
+                title={`Reposicionar com ${card.name} (preserva Equipamentos e modificadores)`}
+                className="absolute top-1 right-1 z-30 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-[3px] bg-[#101E22]/95 hover:bg-[#193138] border border-[#81A7A0]/85 text-[8px] font-semibold uppercase tracking-wider text-[#C6E4DE] cursor-pointer shadow-[0_3px_10px_rgba(0,0,0,0.85)]"
               >
-                <ArrowLeftRight size={8} />
-                <span>Repos.</span>
-              </span>
+                <ArrowLeftRight size={9} />
+                <span>Trocar</span>
+              </button>
             )}
           </div>
         ) : exitGhost ? (
@@ -2527,17 +2912,46 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
               </div>
             </div>
           </div>
+        ) : adjacentHint === 'move' && selectedFieldCol !== null ? (
+          /* §12.2 Directional contextual Mover arrow directly inside valid empty adjacent column */
+          <button
+            type="button"
+            data-testid={`zone-move-arrow-${col}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              runAction({
+                type: 'VOLUNTARY_MOVE',
+                player: 'player',
+                fromCol: selectedFieldCol,
+                toCol: col,
+              });
+            }}
+            aria-label={`Mover invocação da Coluna ${selectedFieldCol + 1} para Coluna ${col + 1}`}
+            title={`Mover (Ação Bônus) para Coluna ${col + 1} — destrói Equipamentos e limpa modificadores`}
+            className="flex flex-col items-center justify-center gap-1 px-2.5 py-1.5 rounded-[4px] border border-[#81A7A0]/75 bg-[#102024]/88 hover:bg-[#193238] text-[#CFE6E1] cursor-pointer shadow-[0_4px_14px_rgba(0,0,0,0.65)] transition-transform duration-150 hover:scale-105"
+          >
+            {col < selectedFieldCol ? (
+              <ArrowLeft size={16} className="text-[#81A7A0]" />
+            ) : (
+              <ArrowRight size={16} className="text-[#81A7A0]" />
+            )}
+            <span className="text-[8.5px] font-semibold uppercase tracking-[0.14em]">
+              Mover
+            </span>
+          </button>
         ) : (
-          <div className="pointer-events-none flex flex-col items-center justify-center text-center px-1 gap-0.5">
+          <div
+            className={`arena-zone-label-layer ${
+              labelsVisible ? 'is-label-visible' : 'is-label-hidden'
+            } pointer-events-none flex flex-col items-center justify-center text-center px-1 gap-0.5`}
+          >
             <span
-              className={`text-[9.5px] uppercase tracking-wider font-medium ${
+              className={`text-[9px] uppercase tracking-[0.16em] font-medium ${
                 isDragHover
                   ? 'text-[#FCE0A8]'
                   : legal
                   ? 'text-[#F2B45B]'
-                  : adjacentHint === 'move'
-                  ? 'text-[#A9CDC6]'
-                  : 'text-[#969084]'
+                  : 'text-[#8C8375]/80'
               }`}
             >
               {locked
@@ -2545,12 +2959,12 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
                 : isDragHover
                 ? 'Soltar aqui'
                 : legal
-                ? 'Selecionar'
-                : adjacentHint === 'move'
-                ? 'Mover'
+                ? 'Invocar'
                 : 'Invocação'}
             </span>
-            <span className="text-[8.5px] text-[#6E6960] tabular-nums">Col. {col + 1}</span>
+            <span className="text-[8px] text-[#665F54]/80 tabular-nums tracking-wider">
+              C{col + 1}
+            </span>
           </div>
         )}
       </div>
@@ -2570,6 +2984,14 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
     const spellRipple = rippleAnimMap[spellZoneKey];
     const idleDelay = `${((col * 0.9 + (side === 'ai' ? 2.1 : 0.4)) % 5).toFixed(2)}s`;
 
+    const spellRowKey = side === 'ai' ? 'ai_spell' : 'player_spell';
+    const spellAssemblyMeta = getZoneAssemblySlotMeta(spellRowKey, col);
+    const spellZoneSeated =
+      introPhase === 'ready' ||
+      introPhase === 'revealing_zone_labels' ||
+      introPhase === 'duelist_versus' ||
+      zonesEntered;
+
     return (
       <div
         key={spellZoneKey}
@@ -2578,8 +3000,18 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
         }}
         data-zone-key={spellZoneKey}
         data-testid={`zone-${spellZoneKey}`}
+        data-assembly-step={spellAssemblyMeta.stepIndex}
+        style={
+          {
+            '--zone-enter-x': `${spellAssemblyMeta.offsetX}px`,
+            transitionDelay:
+              introPhase === 'assembling_board' && zonesEntered && !reducedMotion
+                ? `${spellAssemblyMeta.delayMs}ms`
+                : '0ms',
+          } as React.CSSProperties
+        }
         onMouseEnter={(e) => {
-          if (dragStateRef.current || !sp || !card) return;
+          if (!isIntroReady || dragStateRef.current || !sp || !card) return;
           const rect = e.currentTarget.getBoundingClientRect();
           setHoveredPreview({
             source: 'field-spell',
@@ -2606,14 +3038,16 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
             setModalInspectCard({ card });
           }
         }}
-        className={`relative flex items-center justify-center rounded-[5px] border transition-colors min-h-0 h-full overflow-visible ${
+        className={`arena-zone-slot ${
+          spellZoneSeated ? 'is-zone-seated' : 'is-zone-hidden'
+        } relative flex items-center justify-center rounded-[5px] border transition-colors min-h-0 h-full overflow-visible ${
           isDragHover
-            ? 'border-[#C8ECE5] bg-[#1E383D]/92 ring-2 ring-[#C8ECE5] cursor-pointer'
+            ? 'border-[#C8ECE5] bg-[#1E383D]/88 ring-2 ring-[#C8ECE5] cursor-pointer'
             : legal
-            ? 'border-[#81A7A0] bg-[#18292D]/85 ring-2 ring-[#81A7A0]/80 cursor-pointer'
+            ? 'border-[#81A7A0] bg-[#18292D]/82 ring-2 ring-[#81A7A0]/80 cursor-pointer'
             : locked
-            ? 'border-[#81A7A0]/45 bg-[#12191E]/85'
-            : 'border-white/14 bg-[#101319]/72 hover:border-white/28'
+            ? 'border-[#81A7A0]/45 bg-[#12191E]/78'
+            : 'border-[#4D473F]/32 bg-[#0B0D12]/54 hover:border-[#8D7F6A]/48'
         }`}
       >
         {sp && card ? (
@@ -2651,18 +3085,32 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
                   size="board"
                   customArtUrl={customArtMap[card.id]}
                   counters={card.id === 22 || card.growthCounterMax !== undefined ? sp.counters : undefined}
-                  maxCounters={card.growthCounterMax ?? (card.id === 22 ? 3 : undefined)}
+                  maxCounters={card.growthCounterMax ?? (card.id === 22 ? 2 : undefined)}
                   reducedMotion={reducedMotion}
                 />
               </div>
             </div>
           </div>
         ) : (
-          <div className="pointer-events-none flex flex-col items-center justify-center text-center px-1 gap-0.5">
-            <span className={`text-[9.5px] uppercase tracking-wider font-medium ${isDragHover ? 'text-[#C8ECE5]' : legal ? 'text-[#81A7A0]' : 'text-[#8A8E96]'}`}>
-              {locked ? 'Selada' : isDragHover ? 'Soltar aqui' : legal ? 'Ativar aqui' : 'Magia'}
+          <div
+            className={`arena-zone-label-layer ${
+              labelsVisible ? 'is-label-visible' : 'is-label-hidden'
+            } pointer-events-none flex flex-col items-center justify-center text-center px-1 gap-0.5`}
+          >
+            <span
+              className={`text-[9px] uppercase tracking-[0.16em] font-medium ${
+                isDragHover
+                  ? 'text-[#C8ECE5]'
+                  : legal
+                  ? 'text-[#81A7A0]'
+                  : 'text-[#7F838A]/78'
+              }`}
+            >
+              {locked ? 'Selada' : isDragHover ? 'Soltar aqui' : legal ? 'Ativar' : 'Magia'}
             </span>
-            <span className="text-[8.5px] text-[#686C74] tabular-nums">Col. {col + 1}</span>
+            <span className="text-[8px] text-[#60636B]/78 tabular-nums tracking-wider">
+              C{col + 1}
+            </span>
           </div>
         )}
       </div>
@@ -2672,171 +3120,238 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
   return (
     <div
       ref={arenaRef}
-      className="relative h-screen w-screen overflow-hidden bg-[#0B0C0F] text-[#ECE6D8] flex flex-col select-none"
+      data-testid="duel-arena"
+      data-intro-phase={introPhase}
+      data-active-side={activeSide}
+      className="relative h-screen w-screen overflow-hidden bg-[#090A0D] text-[#ECE6D8] flex flex-col select-none"
     >
-      {/* Top-down carved obsidian arena surface (NO backdrop-blur over Canvas2D) */}
+      {/* Top-down carved obsidian arena surface (full viewport physical table, NO backdrop-blur over Canvas2D) */}
       {!bgFailed ? (
         <img
           src={GENERATED_ASSETS.arenaBoard}
           alt="Mesa de pedra esculpida da Estrela Oca"
           referrerPolicy="no-referrer"
           onError={() => setBgFailed(true)}
-          className="pointer-events-none absolute inset-0 w-full h-full object-cover opacity-62"
+          className="pointer-events-none absolute inset-0 w-full h-full object-cover opacity-70"
         />
       ) : null}
       <div
-        className="pointer-events-none absolute inset-0"
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_50%,rgba(14,16,20,0.22)_0%,rgba(9,10,13,0.68)_72%,rgba(6,7,9,0.92)_100%)]"
+      />
+
+      {/* §7 Ambient active-side lighting (4-8% desaturated tint BEHIND cards & zones, hidden until introPhase === 'ready') */}
+      <div
+        aria-hidden="true"
+        data-testid="ambient-light-ai"
+        className={`arena-ambient-half absolute inset-x-0 top-0 bottom-1/2 z-[1] ${
+          isIntroReady && activeSide === 'ai' ? 'opacity-100' : 'opacity-0'
+        }`}
         style={{
           background:
-            'radial-gradient(circle at 46% 48%, rgba(16,19,24,0.35) 0%, rgba(10,11,14,0.82) 100%)',
+            'radial-gradient(ellipse 76% 88% at 50% 24%, rgba(176, 88, 66, 0.082) 0%, rgba(154, 76, 58, 0.032) 52%, transparent 100%)',
+        }}
+      />
+      <div
+        aria-hidden="true"
+        data-testid="ambient-light-player"
+        className={`arena-ambient-half absolute inset-x-0 top-1/2 bottom-0 z-[1] ${
+          isIntroReady && activeSide === 'player' ? 'opacity-100' : 'opacity-0'
+        }`}
+        style={{
+          background:
+            'radial-gradient(ellipse 76% 88% at 50% 76%, rgba(214, 174, 108, 0.078) 0%, rgba(188, 148, 88, 0.03) 52%, transparent 100%)',
         }}
       />
 
-      {/* TOP OPPONENT HUD STRIP */}
-      <header className="relative z-20 h-11 shrink-0 px-4 flex items-center justify-between gap-3 bg-[#0E1015]/92 border-b border-white/12">
-        <div className="flex items-center gap-3 min-w-0">
-          {/* AI PV */}
-          <div
-            ref={(el) => {
-              zoneRefs.current['ai-pv'] = el;
-            }}
-            className="flex items-center gap-2 shrink-0"
-          >
-            <VitalityCoreIcon size={18} color="#C94D3B" />
-            <span className="font-display text-lg font-bold tabular-nums text-[#F4EFE4] hud-num-stroke" data-testid="ai-pv">
-              {ai.pv}
-            </span>
-            <div className="w-16 xl:w-20 h-2 bg-[#1E191B] border border-white/15 overflow-hidden hidden sm:block">
-              <div
-                className="h-full bg-[#C94D3B] transition-[width] duration-200"
-                style={{ width: `${Math.max(0, Math.min(100, (ai.pv / 20) * 100))}%` }}
-              />
-            </div>
-          </div>
+      {/* Discreet floating top-right utility seal cluster (NO admin app header bar; hidden during intro) */}
+      <div
+        className={`fixed top-2 right-2.5 z-[42] flex items-center gap-1 transition-opacity duration-300 ${
+          isIntroReady ? 'opacity-100' : 'opacity-0 pointer-events-none'
+        }`}
+      >
+        <button
+          type="button"
+          data-testid="toggle-rail-btn"
+          onClick={() => setShowRail((r) => !r)}
+          aria-label="Alternar inspetor e histórico"
+          aria-expanded={showRail}
+          title="Inspetor e Histórico"
+          className={`p-1.5 rounded-[4px] border cursor-pointer transition-colors ${
+            showRail
+              ? 'bg-[#251E15]/95 border-[#C5A46D]/75 text-[#F2D59B]'
+              : 'bg-[#0E1015]/82 hover:bg-[#1B1E26]/95 border-[#5A5043]/45 text-[#C8C0B0]'
+          }`}
+        >
+          <ScrollText size={14} />
+        </button>
+        <button
+          type="button"
+          data-testid="open-glossary-btn"
+          onClick={() => openGlossary()}
+          aria-label="Abrir glossário e regras rápidas"
+          title="Glossário e Regras"
+          className="p-1.5 rounded-[4px] bg-[#0E1015]/82 hover:bg-[#1B1E26]/95 border border-[#C5A46D]/40 text-[#E4CFA3] cursor-pointer transition-colors"
+        >
+          <BookOpen size={14} />
+        </button>
+        <button
+          type="button"
+          onClick={onToggleAudio}
+          aria-label={audioEnabled ? 'Silenciar áudio' : 'Ativar áudio'}
+          title="Áudio (M)"
+          className="p-1.5 rounded-[4px] bg-[#0E1015]/82 hover:bg-[#1B1E26]/95 border border-[#5A5043]/45 text-[#C8C0B0] cursor-pointer transition-colors"
+        >
+          {audioEnabled ? <Volume2 size={14} /> : <VolumeX size={14} />}
+        </button>
+        <button
+          type="button"
+          data-testid="pause-duel-btn"
+          onClick={() => setShowPause(true)}
+          aria-label="Pausar duelo"
+          title="Pausar (Esc / P)"
+          className="p-1.5 rounded-[4px] bg-[#0E1015]/82 hover:bg-[#1B1E26]/95 border border-[#5A5043]/45 text-[#C8C0B0] cursor-pointer transition-colors"
+        >
+          <Pause size={14} />
+        </button>
+      </div>
 
-          <div className="min-w-0 max-w-[230px] xl:max-w-[360px] flex items-center gap-2">
+      {/* Main interactive arena wrapper (inert while introPhase !== 'ready') */}
+      <div
+        inert={!isIntroReady ? true : undefined}
+        className="relative z-10 flex-1 min-h-0 flex flex-col justify-between px-3 lg:px-5 pt-2 pb-2"
+      >
+        {/* §6.1 TOP OPPONENT AREA: Portrait+PV+Resources | Full Curved Face-Down Hand | Physical Deck+Discard */}
+        <section
+          aria-label="Área do adversário"
+          className={`relative z-20 h-[102px] lg:h-[112px] xl:h-[120px] shrink-0 flex items-start justify-between gap-2 lg:gap-4 pr-[132px] transition-opacity duration-500 ${
+            labelsVisible ? 'opacity-100' : 'opacity-0'
+          }`}
+        >
+          <div className="flex flex-col items-start gap-1 shrink-0">
+            <DuelistHudBadge
+              side="ai"
+              name={ai.name}
+              deckName={ai.deckName}
+              subtitle={opponentSubtitle}
+              pv={ai.pv}
+              normalSummonsUsed={ai.normalSummonsUsed}
+              maxNormalSummons={ai.maxNormalSummons}
+              bonusActionUsed={ai.bonusActionUsed}
+              isActiveSide={activeSide === 'ai'}
+              introReady={isIntroReady}
+              pvDeltas={pvDeltas.ai}
+              portraitReaction={portraitReaction.ai}
+              dialogueLine={activeBubbles.ai}
+              reducedMotion={reducedMotion}
+              pvAnchorRef={(el) => {
+                zoneRefs.current['ai-pv'] = el as HTMLDivElement | null;
+              }}
+            />
             {roguelikeContext && (
               <span
                 data-testid="roguelike-stage-badge"
-                className={`px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider border shrink-0 whitespace-nowrap ${
+                className={`ml-[60px] lg:ml-[70px] px-1.5 py-[1px] text-[9px] font-semibold uppercase tracking-[0.14em] border rounded-[2px] whitespace-nowrap ${
                   roguelikeContext.isBoss
-                    ? 'bg-[#2C1916] border-[#E58A43]/70 text-[#F2B45B]'
-                    : 'bg-[#171E22] border-[#81A7A0]/55 text-[#81A7A0]'
+                    ? 'bg-[#261411]/90 border-[#C97856]/60 text-[#EBC295]'
+                    : 'bg-[#12191D]/90 border-[#81A7A0]/50 text-[#9EC4BC]'
                 }`}
               >
-                Jornada · {roguelikeContext.stage}/5{roguelikeContext.isBoss ? ' · Chefe' : ''}
+                Jornada {roguelikeContext.stage}/5{roguelikeContext.isBoss ? ' · Chefe' : ''}
               </span>
             )}
-            <p className="text-xs font-semibold text-[#F1EBE0] truncate whitespace-nowrap">
-              {ai.name}{' '}
-              <span className="text-[#8E877A] font-normal">
-                · {ai.deckName}
-                {opponentSubtitle ? ` (${opponentSubtitle})` : ''}
+          </div>
+
+          {/* §8.2 Full Curved Opponent Hand — renders EVERY hidden card as CardBack individually */}
+          <div
+            ref={(el) => {
+              zoneRefs.current['ai-hand'] = el;
+            }}
+            data-testid="ai-hand"
+            aria-label={`Mão do adversário: ${ai.hand.length} ${ai.hand.length === 1 ? 'carta' : 'cartas'}`}
+            className="relative flex-1 min-w-0 h-full flex items-start justify-center overflow-x-auto overflow-y-visible pt-0.5 px-4 scrollbar-none"
+          >
+            {ai.hand.length === 0 ? (
+              <span className="mt-5 text-[10px] uppercase tracking-[0.18em] text-[#665F54]">
+                Mão vazia
               </span>
-            </p>
-          </div>
-
-          {/* Opponent public counts: Deck, Discard, Hidden Hand */}
-          <div className="flex items-center gap-2.5 text-xs tabular-nums text-[#C8C0B0] shrink-0 whitespace-nowrap">
-            <div
-              ref={(el) => {
-                zoneRefs.current['ai-deck'] = el;
-              }}
-              className="flex items-center gap-1 whitespace-nowrap shrink-0"
-            >
-              <span className="text-[#8E877A]">Deck</span>
-              <strong className="text-[#F4EFE4]">{ai.deck.length}</strong>
-            </div>
-            <button
-              type="button"
-              ref={(el) => {
-                zoneRefs.current['ai-discard'] = el as unknown as HTMLDivElement;
-              }}
-              onClick={() => setDiscardTab('ai')}
-              className="px-2 py-0.5 bg-[#191D24] hover:bg-[#232933] border border-white/15 text-[#D8D0C0] cursor-pointer whitespace-nowrap shrink-0"
-            >
-              Descarte {ai.discard.length}
-            </button>
-            <div
-              ref={(el) => {
-                zoneRefs.current['ai-hand'] = el;
-              }}
-              className="hidden md:flex items-center gap-1 whitespace-nowrap shrink-0"
-            >
-              <div className="flex -space-x-2 shrink-0">
-                {Array.from({ length: Math.min(7, ai.hand.length) }).map((_, i) => (
-                  <CardBack key={i} className="w-4 h-6" />
-                ))}
+            ) : (
+              <div className="inline-flex items-start justify-center pt-1 pb-5">
+                {ai.hand.map((inst, idx) => {
+                  const isTelegraphed =
+                    aiTelegraph?.kind === 'hand' &&
+                    aiTelegraph.handInstanceId === inst.instanceId;
+                  const arc = computeHandArcTransform(idx, ai.hand.length, 'ai', {
+                    isAiTelegraphed: isTelegraphed,
+                  });
+                  return (
+                    <div
+                      key={inst.instanceId}
+                      ref={(el) => {
+                        if (el) aiHandCardRefs.current[inst.instanceId] = el;
+                        else delete aiHandCardRefs.current[inst.instanceId];
+                      }}
+                      data-testid="ai-hand-card"
+                      data-ai-telegraphed={isTelegraphed ? 'true' : undefined}
+                      style={{
+                        marginLeft: `${arc.marginLeftPx}px`,
+                        transform: `translate3d(0, ${arc.offsetY}px, 0) rotate(${arc.rotateDeg}deg) scale(${arc.scale})`,
+                        zIndex: arc.zIndex,
+                      }}
+                      className={`relative w-[50px] h-[71px] lg:w-[56px] lg:h-[79px] xl:w-[60px] xl:h-[85px] shrink-0 rounded-[4px] overflow-hidden border transition-transform duration-300 ease-out ${
+                        isTelegraphed
+                          ? 'ai-card-telegraph border-[#E59E7B]'
+                          : 'border-[#6D5B46]/60 shadow-[0_6px_14px_rgba(0,0,0,0.75)]'
+                      }`}
+                    >
+                      <CardBack className="w-full h-full" />
+                    </div>
+                  );
+                })}
               </div>
-              <span className="text-[11px] text-[#BEB6A7] ml-1 whitespace-nowrap">Mão {ai.hand.length}</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Turn / Phase / Utility icons */}
-        <div className="flex items-center gap-2 shrink-0">
-          <div className="px-3 py-1 bg-[#161920] border border-white/15 text-xs tabular-nums flex items-center gap-2">
-            <span className="text-[#9C9588]">Turno {game.turnNumber}</span>
-            <span className="text-[#5E5A54]">·</span>
-            <span className={game.activePlayer === 'player' ? 'text-[#F2B45B] font-semibold' : 'text-[#D99B8C] font-semibold'}>
-              {game.activePlayer === 'player' ? 'Sua Vez' : 'IA Agindo'}
+            )}
+            <span
+              data-testid="ai-hand-count"
+              className="pointer-events-none absolute bottom-0 left-1/2 -translate-x-1/2 text-[9px] uppercase tracking-[0.16em] text-[#9A9081]/85 tabular-nums whitespace-nowrap"
+            >
+              Mão · {ai.hand.length}
             </span>
-            <span className="text-[#5E5A54]">·</span>
-            <span className="text-[#ECE6D8]">{PHASE_LABELS[game.phase]}</span>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setShowRail((r) => !r)}
-            aria-label="Alternar painel lateral"
-            title="Inspetor e Registro"
-            className="hidden lg:inline-flex p-1.5 bg-[#181C23] hover:bg-[#242A34] border border-white/15 text-[#C8C0B0] cursor-pointer"
-          >
-            <ScrollText size={15} />
-          </button>
-          <button
-            type="button"
-            data-testid="open-glossary-btn"
-            onClick={() => openGlossary()}
-            aria-label="Abrir glossário e regras rápidas"
-            title="Glossário de Palavras-chave e Regras"
-            className="inline-flex items-center gap-1 px-2 py-1.5 bg-[#181C23] hover:bg-[#242A34] border border-[#C5A46D]/35 text-[#E8D7B4] text-[10.5px] font-medium cursor-pointer"
-          >
-            <BookOpen size={13} className="text-[#C5A46D]" />
-            <span className="hidden sm:inline">Glossário</span>
-          </button>
-          <button
-            type="button"
-            onClick={onToggleAudio}
-            aria-label={audioEnabled ? 'Silenciar áudio' : 'Ativar áudio'}
-            title="Áudio (M)"
-            className="p-1.5 bg-[#181C23] hover:bg-[#242A34] border border-white/15 text-[#C8C0B0] cursor-pointer"
-          >
-            {audioEnabled ? <Volume2 size={15} /> : <VolumeX size={15} />}
-          </button>
-          <button
-            type="button"
-            onClick={() => setShowPause(true)}
-            aria-label="Pausar duelo"
-            title="Pausar (Esc / P)"
-            className="p-1.5 bg-[#181C23] hover:bg-[#242A34] border border-white/15 text-[#C8C0B0] cursor-pointer"
-          >
-            <Pause size={15} />
-          </button>
-        </div>
-      </header>
+          {/* §9 Opponent Physical Deck & Discard Stacks */}
+          <div className="flex items-start gap-2.5 lg:gap-3 shrink-0 pt-0.5 pb-4">
+            <PhysicalDiscardPile
+              side="ai"
+              cards={ai.discard}
+              customArtMap={customArtMap}
+              disabled={!isIntroReady}
+              onOpen={() => setDiscardTab('ai')}
+              pileRef={(el) => {
+                zoneRefs.current['ai-discard'] = el as HTMLDivElement | null;
+              }}
+            />
+            <PhysicalDeckPile
+              side="ai"
+              count={ai.deck.length}
+              shuffling={deckShuffling.ai}
+              reducedMotion={reducedMotion}
+              pileRef={(el) => {
+                zoneRefs.current['ai-deck'] = el as HTMLDivElement | null;
+              }}
+            />
+          </div>
+        </section>
 
-      {/* MIDDLE: 4-COLUMN ALIGNED 16-ZONE BOARD + COMPACT RIGHT INSPECTOR/LOG RAIL */}
-      <div className="relative z-10 flex-1 min-h-0 flex">
+        {/* §6.2 CENTER BATTLEFIELD: 4x4 16-Zone Physical Board + Integrated Central Arena Seal */}
         <main
           data-global-drop="true"
           data-testid="global-drop-zone"
-          className="flex-1 min-w-0 flex flex-col justify-center px-3 py-1.5 relative"
+          className="relative flex-1 min-h-0 flex items-center justify-center py-1"
         >
           {/* Global drop highlight for no-target spells and dragged Response cards (§8) */}
           {dragState && dragRequiresGlobalDrop(game, dragState.cardId, dragState.isResponse) && (
             <div
-              className={`pointer-events-none absolute inset-2 z-20 border-2 border-dashed flex items-start justify-center pt-7 transition-colors ${
+              className={`pointer-events-none absolute inset-1 z-30 border-2 border-dashed rounded-[6px] flex items-start justify-center pt-5 transition-colors ${
                 dragState.overGlobal
                   ? 'border-[#FCE0A8] bg-[#2D2114]/28'
                   : 'border-[#F2B45B]/65 bg-[#1B1610]/18'
@@ -2850,43 +3365,15 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
             </div>
           )}
 
-          {/* Non-rotated Opponent Duelist Dialogue Bubble (§13 — NEVER inverted/upside-down!) */}
-          {activeBubbles.ai && (
-            <div
-              key={activeBubbles.ai.id}
-              data-testid="ai-dialogue-bubble"
-              className="pointer-events-none absolute top-1 left-2 z-30 max-w-[225px] xl:max-w-[270px] px-2.5 py-1 bg-[#141319]/92 border border-[#C98A7A]/60 border-l-2 border-l-[#E58A43] shadow-lg anim-dialogue-in"
-            >
-              <p className="text-[9px] uppercase tracking-wider text-[#D99B8C] font-semibold">
-                {activeBubbles.ai.speakerName}
-              </p>
-              <p className="text-[11px] text-[#F1EBE0] leading-snug">{activeBubbles.ai.text}</p>
-            </div>
-          )}
-
-          {/* Non-rotated Player Duelist Dialogue Bubble (§13) */}
-          {activeBubbles.player && (
-            <div
-              key={activeBubbles.player.id}
-              data-testid="player-dialogue-bubble"
-              className="pointer-events-none absolute bottom-1 left-2 z-30 max-w-[225px] xl:max-w-[270px] px-2.5 py-1 bg-[#12161B]/92 border border-[#81A7A0]/60 border-l-2 border-l-[#F2B45B] shadow-lg anim-dialogue-in"
-            >
-              <p className="text-[9px] uppercase tracking-wider text-[#81A7A0] font-semibold">
-                {activeBubbles.player.speakerName}
-              </p>
-              <p className="text-[11px] text-[#F4EFE4] leading-snug">{activeBubbles.player.text}</p>
-            </div>
-          )}
-
           {/* Targeting instruction banner or invalid action toast */}
-          {(modePromptText || toast) && (
-            <div className="absolute top-1 left-1/2 -translate-x-1/2 z-30 flex items-center gap-3 px-4 py-1 bg-[#12151C]/96 border border-[#F2B45B]/80 text-xs text-[#F4EFE4] shadow-lg max-w-[96%] whitespace-nowrap">
+          {isIntroReady && (modePromptText || toast) && (
+            <div className="absolute top-0.5 left-1/2 -translate-x-1/2 z-30 flex items-center gap-3 px-4 py-1 rounded-[4px] bg-[#101218]/96 border border-[#C5A46D]/75 text-xs text-[#F4EFE4] shadow-[0_8px_24px_rgba(0,0,0,0.8)] max-w-[92%] whitespace-nowrap">
               <span className="truncate">{toast ?? modePromptText}</span>
               {mode.kind !== 'idle' && (
                 <button
                   type="button"
                   onClick={() => setMode({ kind: 'idle' })}
-                  className="text-[11px] font-semibold text-[#F2B45B] hover:underline shrink-0 cursor-pointer"
+                  className="text-[11px] font-semibold text-[#E8C587] hover:underline shrink-0 cursor-pointer"
                 >
                   Cancelar (Esc)
                 </button>
@@ -2895,7 +3382,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
           )}
 
           {/* Fast translucent turn/phase transition banner (pointer-events-none, no backdrop-blur) */}
-          {phaseBanner && (
+          {isIntroReady && phaseBanner && (
             <div
               key={phaseBanner.key}
               data-testid="phase-transition-banner"
@@ -2919,217 +3406,571 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
             </div>
           )}
 
-          {/* 16-zone grid: calibrated board-only screen shake wrapper (never applied to modals) */}
-          <div
-            data-shake={boardShake ? `${boardShake.kind}-${boardShake.seq}` : undefined}
-            style={
-              boardShake && !reducedMotion
-                ? { animationDuration: `${boardShake.durationMs}ms` }
-                : undefined
-            }
-            className={`w-full max-w-[820px] xl:max-w-[980px] h-full mx-auto grid grid-rows-[minmax(0,1fr)_minmax(0,1fr)_28px_minmax(0,1fr)_minmax(0,1fr)] gap-1 ${
-              boardShake && !reducedMotion
-                ? boardShake.kind === 'hero'
-                  ? 'anim-arena-shake-hero'
-                  : 'anim-arena-shake-hit'
-                : ''
-            }`}
-          >
-            {/* Row 1: Opponent Spell Zones */}
-            <div className="grid grid-cols-4 gap-2 min-h-0">
-              {COLUMNS.map((col) => renderSpellZone('ai', col))}
+          {/* Board + Integrated Left Turn Crest & Right Arena Phase Seal (§12.4 / §12.5) */}
+          <div className="w-full h-full max-w-[1160px] mx-auto flex items-center justify-center gap-2 lg:gap-4 min-h-0">
+            {/* Left central ornament: single authoritative Turn & Phase crest */}
+            <div
+              data-testid="turn-phase-crest"
+              className={`hidden md:flex w-[112px] lg:w-[126px] shrink-0 flex-col items-center justify-center text-center gap-1 px-2 py-2.5 rounded-[6px] border border-[#5C4E3C]/50 bg-[#0D0F14]/82 shadow-[0_8px_22px_rgba(0,0,0,0.6)] transition-opacity duration-400 ${
+                labelsVisible ? 'opacity-100' : 'opacity-0'
+              }`}
+            >
+              <span className="text-[9px] uppercase tracking-[0.2em] text-[#9A9081] tabular-nums">
+                Turno {game.turnNumber}
+              </span>
+              <div className="h-px w-10 bg-gradient-to-r from-transparent via-[#A88856]/55 to-transparent" />
+              <span
+                className={`font-display text-[11px] font-bold tracking-wide leading-tight ${
+                  activeSide === 'player' ? 'text-[#E8CFA1]' : 'text-[#D69685]'
+                }`}
+              >
+                {game.pending?.kind === 'response_window'
+                  ? game.pending.priorityPlayer === 'player'
+                    ? 'Sua Resposta'
+                    : 'Resp. Rival'
+                  : game.activePlayer === 'player'
+                  ? 'Seu Turno'
+                  : 'Turno Rival'}
+              </span>
+              <span className="text-[9.5px] text-[#BFB6A6] leading-tight">
+                {PHASE_LABELS[game.phase]}
+              </span>
             </div>
 
-            {/* Row 2: Opponent Monster Zones */}
-            <div className="grid grid-cols-4 gap-2 min-h-0">
-              {COLUMNS.map((col) => renderMonsterZone('ai', col))}
-            </div>
+            {/* 16-zone grid: calibrated board-only shake wrapper (combat collisions only, NEVER PV loss!) */}
+            <div
+              data-shake={boardShake ? `${boardShake.kind}-${boardShake.seq}` : undefined}
+              style={
+                boardShake && !reducedMotion
+                  ? { animationDuration: `${boardShake.durationMs}ms` }
+                  : undefined
+              }
+              className={`flex-1 min-w-0 max-w-[780px] xl:max-w-[880px] h-full grid grid-rows-[minmax(0,1fr)_minmax(0,1fr)_32px_minmax(0,1fr)_minmax(0,1fr)] gap-1.5 ${
+                boardShake && !reducedMotion
+                  ? boardShake.kind === 'hero'
+                    ? 'anim-arena-shake-hero'
+                    : 'anim-arena-shake-hit'
+                  : ''
+              }`}
+            >
+              {/* Row 1: Opponent Spell Zones */}
+              <div className="grid grid-cols-4 gap-2 lg:gap-2.5 min-h-0">
+                {COLUMNS.map((col) => renderSpellZone('ai', col))}
+              </div>
 
-            {/* Row 3: Center Tactical Seam + raw combat outcome preview */}
-            <div className="grid grid-cols-4 gap-2 items-center">
-              {COLUMNS.map((col) => {
-                const isCombatHere = isPlayerCombatDecision && game.combatColumn === col;
-                const attacker = player.monsters[col];
-                const defender = ai.monsters[col];
-                const atkVal = attacker
-                  ? getCombatAtk(game, 'player', attacker, {
+              {/* Row 2: Opponent Monster Zones */}
+              <div className="grid grid-cols-4 gap-2 lg:gap-2.5 min-h-0">
+                {COLUMNS.map((col) => renderMonsterZone('ai', col))}
+              </div>
+
+              {/* Row 3: Carved Center Tactical Seam + inline Combat Controls & ATK × ATK Preview */}
+              <div
+                className={`grid grid-cols-4 gap-2 lg:gap-2.5 items-center transition-opacity duration-400 ${
+                  labelsVisible ? 'opacity-100' : 'opacity-0'
+                }`}
+              >
+                {COLUMNS.map((col) => {
+                  const isCombatHere = isPlayerCombatDecision && game.combatColumn === col;
+                  const attacker = player.monsters[col];
+                  const defender = ai.monsters[col];
+                  const atkVal = attacker
+                    ? getCombatAtk(game, 'player', attacker, {
+                        isAttacker: true,
+                        defender,
+                        activeCombat: true,
+                      })
+                    : 0;
+                  const defVal = defender
+                    ? getCombatAtk(game, 'ai', defender, {
+                        isAttacker: false,
+                        activeCombat: true,
+                      })
+                    : 0;
+                  const directDmg = Math.floor(atkVal / 3);
+                  const diff = atkVal - defVal;
+
+                  const showPlayerPreview =
+                    !isCombatHere &&
+                    Boolean(attacker?.isReady && !attacker.hasAttackedThisTurn) &&
+                    (isPlayerActionPhase || (game.phase === 'combat' && game.activePlayer === 'player'));
+
+                  const showAiPreview =
+                    !isCombatHere &&
+                    game.phase === 'combat' &&
+                    game.activePlayer === 'ai' &&
+                    Boolean(defender?.isReady && !defender.hasAttackedThisTurn);
+
+                  let previewEl: React.ReactNode = null;
+                  if (showPlayerPreview) {
+                    if (!defender) {
+                      previewEl = (
+                        <span
+                          data-testid={`seam-preview-${col}`}
+                          className="text-[9.5px] font-semibold text-[#E8C587] truncate px-1"
+                          title={`Previsão bruta (sem Respostas): ataque direto de ${directDmg} PV`}
+                        >
+                          Direto +{directDmg} PV
+                        </span>
+                      );
+                    } else if (diff > 0) {
+                      previewEl = (
+                        <span
+                          data-testid={`seam-preview-${col}`}
+                          className="text-[9.5px] font-semibold text-[#E8C587] truncate px-1"
+                          title={`Previsão bruta: ${atkVal} ATK vs ${defVal} ATK (+${diff} PV de dano)`}
+                        >
+                          {atkVal} × {defVal} (+{diff})
+                        </span>
+                      );
+                    } else if (diff === 0) {
+                      previewEl = (
+                        <span
+                          data-testid={`seam-preview-${col}`}
+                          className="text-[9.5px] font-medium text-[#D8CFC0] truncate px-1"
+                          title={`Previsão bruta: ${atkVal} ATK vs ${defVal} ATK (Empate — ambos destruídos)`}
+                        >
+                          {atkVal} × {defVal} (Emp.)
+                        </span>
+                      );
+                    } else {
+                      previewEl = (
+                        <span
+                          data-testid={`seam-preview-${col}`}
+                          className="text-[9.5px] font-medium text-[#DF7F6E] truncate px-1"
+                          title={`Previsão bruta: ${atkVal} ATK vs ${defVal} ATK (${diff} PV)`}
+                        >
+                          {atkVal} × {defVal} ({diff})
+                        </span>
+                      );
+                    }
+                  } else if (showAiPreview && defender) {
+                    const aiAtkVal = getCombatAtk(game, 'ai', defender, {
                       isAttacker: true,
-                      defender,
-                      activeCombat: true,
-                    })
-                  : 0;
-                const defVal = defender
-                  ? getCombatAtk(game, 'ai', defender, {
-                      isAttacker: false,
-                      activeCombat: true,
-                    })
-                  : 0;
-                const directDmg = Math.floor(atkVal / 3);
-                const diff = atkVal - defVal;
-
-                const showPlayerPreview =
-                  !isCombatHere &&
-                  Boolean(attacker?.isReady && !attacker.hasAttackedThisTurn) &&
-                  (isPlayerActionPhase || (game.phase === 'combat' && game.activePlayer === 'player'));
-
-                const showAiPreview =
-                  !isCombatHere &&
-                  game.phase === 'combat' &&
-                  game.activePlayer === 'ai' &&
-                  Boolean(defender?.isReady && !defender.hasAttackedThisTurn);
-
-                let previewEl: React.ReactNode = null;
-                if (showPlayerPreview) {
-                  if (!defender) {
-                    previewEl = (
-                      <span
-                        data-testid={`seam-preview-${col}`}
-                        className="text-[9.5px] font-semibold text-[#F2B45B] truncate px-1"
-                        title={`Previsão bruta (sem Respostas): ataque direto de ${directDmg} PV`}
-                      >
-                        Direto +{directDmg} PV
-                      </span>
-                    );
-                  } else if (diff > 0) {
-                    previewEl = (
-                      <span
-                        data-testid={`seam-preview-${col}`}
-                        className="text-[9.5px] font-semibold text-[#F2B45B] truncate px-1"
-                        title={`Previsão bruta: ${atkVal} ATK vs ${defVal} ATK (+${diff} PV de dano)`}
-                      >
-                        {atkVal} × {defVal} (+{diff} PV)
-                      </span>
-                    );
-                  } else if (diff === 0) {
-                    previewEl = (
-                      <span
-                        data-testid={`seam-preview-${col}`}
-                        className="text-[9.5px] font-medium text-[#D8CFC0] truncate px-1"
-                        title={`Previsão bruta: ${atkVal} ATK vs ${defVal} ATK (Empate — ambos destruídos)`}
-                      >
-                        {atkVal} × {defVal} (Empate)
-                      </span>
-                    );
-                  } else {
-                    previewEl = (
-                      <span
-                        data-testid={`seam-preview-${col}`}
-                        className="text-[9.5px] font-medium text-[#E06D58] truncate px-1"
-                        title={`Previsão bruta: ${atkVal} ATK vs ${defVal} ATK (${diff} PV)`}
-                      >
-                        {atkVal} × {defVal} ({diff} PV)
-                      </span>
-                    );
-                  }
-                } else if (showAiPreview && defender) {
-                  const aiAtkVal = getCombatAtk(game, 'ai', defender, {
-                    isAttacker: true,
-                    defender: attacker,
-                    activeCombat: true,
-                  });
-                  if (!attacker) {
-                    const aiDir = Math.floor(aiAtkVal / 3);
-                    previewEl = (
-                      <span className="text-[9.5px] font-medium text-[#E06D58] truncate px-1">
-                        Ameaça -{aiDir} PV
-                      </span>
-                    );
-                  } else {
-                    const plDefVal = getCombatAtk(game, 'player', attacker, {
-                      isAttacker: false,
+                      defender: attacker,
                       activeCombat: true,
                     });
-                    const aiDiff = aiAtkVal - plDefVal;
-                    previewEl = (
-                      <span
-                        className={`text-[9.5px] font-medium truncate px-1 ${
-                          aiDiff > 0 ? 'text-[#E06D58]' : aiDiff === 0 ? 'text-[#D8CFC0]' : 'text-[#81A7A0]'
-                        }`}
-                      >
-                        {aiAtkVal} × {plDefVal}
-                        {aiDiff > 0 ? ` (-${aiDiff})` : aiDiff === 0 ? ' (Emp.)' : ` (+${-aiDiff})`}
-                      </span>
-                    );
+                    if (!attacker) {
+                      const aiDir = Math.floor(aiAtkVal / 3);
+                      previewEl = (
+                        <span className="text-[9.5px] font-medium text-[#DF7F6E] truncate px-1">
+                          Ameaça -{aiDir} PV
+                        </span>
+                      );
+                    } else {
+                      const plDefVal = getCombatAtk(game, 'player', attacker, {
+                        isAttacker: false,
+                        activeCombat: true,
+                      });
+                      const aiDiff = aiAtkVal - plDefVal;
+                      previewEl = (
+                        <span
+                          className={`text-[9.5px] font-medium truncate px-1 ${
+                            aiDiff > 0 ? 'text-[#DF7F6E]' : aiDiff === 0 ? 'text-[#D8CFC0]' : 'text-[#81A7A0]'
+                          }`}
+                        >
+                          {aiAtkVal} × {plDefVal}
+                          {aiDiff > 0 ? ` (-${aiDiff})` : aiDiff === 0 ? ' (Emp.)' : ` (+${-aiDiff})`}
+                        </span>
+                      );
+                    }
                   }
-                }
 
-                return (
-                  <div
-                    key={`seam-${col}`}
-                    className={`h-full flex items-center justify-center gap-1 border-y text-[10px] tabular-nums px-0.5 ${
-                      isCombatHere
-                        ? 'border-[#F2B45B] bg-[#2B2014]/94 text-[#F2B45B]'
-                        : showPlayerPreview
-                        ? 'border-[#F2B45B]/30 bg-[#151412]/82 text-[#D6C9A7]'
-                        : 'border-white/10 bg-[#0E1116]/75 text-[#8E877A]'
+                  return (
+                    <div
+                      key={`seam-${col}`}
+                      className={`h-full flex items-center justify-center gap-1 rounded-[3px] border-y text-[10px] tabular-nums px-1 ${
+                        isCombatHere
+                          ? 'border-[#D6A662] bg-[#251B11]/94 text-[#F2D59B] shadow-[0_0_14px_rgba(214,166,98,0.22)]'
+                          : showPlayerPreview
+                          ? 'border-[#A88856]/38 bg-[#131210]/74 text-[#D6C9A7]'
+                          : 'border-[#544A3D]/28 bg-[#0B0D11]/55 text-[#7F776A]'
+                      }`}
+                    >
+                      {isCombatHere ? (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => runAction({ type: 'DECLARE_ATTACK', player: 'player', col })}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[2px] bg-[#A85E32] hover:bg-[#BF6C3B] text-[#0D0E11] font-bold text-[10px] cursor-pointer shrink-0"
+                            title={
+                              defender
+                                ? `Atacar ${getCard(defender.cardId).name} (${atkVal} × ${defVal})`
+                                : `Ataque direto em coluna vazia: +${directDmg} PV`
+                            }
+                          >
+                            <Swords size={10} />
+                            <span>Atacar{defender ? '' : ` +${directDmg}`}</span>
+                          </button>
+                          {defender && (
+                            <span
+                              data-testid={`seam-preview-${col}`}
+                              className={`text-[9px] font-semibold truncate hidden sm:inline ${
+                                diff > 0
+                                  ? 'text-[#FCE0A8]'
+                                  : diff === 0
+                                  ? 'text-[#D8CFC0]'
+                                  : 'text-[#DF7F6E]'
+                              }`}
+                            >
+                              {atkVal}×{defVal}
+                            </span>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => runAction({ type: 'SKIP_ATTACK', player: 'player', col })}
+                            className="px-1.5 py-0.5 rounded-[2px] bg-[#181C22] hover:bg-[#232933] text-[#DED7C8] border border-[#6E6354]/45 text-[10px] cursor-pointer shrink-0"
+                          >
+                            Pular
+                          </button>
+                        </>
+                      ) : previewEl ? (
+                        previewEl
+                      ) : (
+                        <span className="text-[8.5px] uppercase tracking-[0.22em] font-display text-[#726A5E]">
+                          Col. {col + 1}
+                        </span>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Row 4: Player Monster Zones */}
+              <div className="grid grid-cols-4 gap-2 lg:gap-2.5 min-h-0">
+                {COLUMNS.map((col) => renderMonsterZone('player', col))}
+              </div>
+
+              {/* Row 5: Player Spell Zones */}
+              <div className="grid grid-cols-4 gap-2 lg:gap-2.5 min-h-0">
+                {COLUMNS.map((col) => renderSpellZone('player', col))}
+              </div>
+            </div>
+
+            {/* §12.4 / §12.5 Right Central Arena Seal Ornament — Combate / Encerrar Combate / Encerrar Turno */}
+            <div
+              data-testid="arena-phase-seal"
+              className={`w-[98px] lg:w-[126px] shrink-0 flex flex-col items-center justify-center gap-2 transition-opacity duration-400 ${
+                isIntroReady ? 'opacity-100' : 'opacity-0 pointer-events-none'
+              }`}
+            >
+              {game.phase === 'combat' && game.activePlayer === 'player' ? (
+                <button
+                  type="button"
+                  data-testid="end-combat-button"
+                  onClick={() => runAction({ type: 'END_COMBAT', player: 'player' })}
+                  className="group relative w-full py-2.5 px-2 rounded-[6px] border border-[#C98A7A]/65 bg-[linear-gradient(180deg,rgba(44,24,20,0.92)_0%,rgba(22,13,12,0.96)_100%)] hover:border-[#E8B1A1] text-[#F2E5DC] font-display text-[10.5px] font-bold uppercase tracking-[0.12em] cursor-pointer shadow-[0_8px_22px_rgba(0,0,0,0.72)] transition-all"
+                >
+                  Encerrar Combate
+                </button>
+              ) : (
+                <>
+                  {/* Contextual Combate crossed-swords emblem: visible ONLY when >=1 allied monster is ready to attack */}
+                  {isPlayerActionPhase && anyReadyAttacker && (
+                    <button
+                      type="button"
+                      data-testid="enter-combat-button"
+                      onClick={() => runAction({ type: 'ENTER_COMBAT', player: 'player' })}
+                      title="Entrar na Fase de Combate"
+                      className="group w-full py-2 px-2 rounded-[6px] border border-[#D69254]/80 bg-[linear-gradient(180deg,rgba(56,31,18,0.94)_0%,rgba(28,16,11,0.97)_100%)] hover:border-[#F5C686] hover:bg-[linear-gradient(180deg,rgba(74,40,22,0.95)_0%,rgba(36,20,13,0.98)_100%)] text-[#F4D09B] font-display text-[10.5px] font-bold uppercase tracking-[0.14em] inline-flex items-center justify-center gap-1.5 cursor-pointer shadow-[0_8px_22px_rgba(0,0,0,0.75)] transition-all"
+                    >
+                      <Swords size={14} className="text-[#E59A54]" />
+                      <span>Combate</span>
+                    </button>
+                  )}
+
+                  {/* Carved metallic End Turn seal (always hosts data-testid="end-turn-button") */}
+                  <button
+                    type="button"
+                    data-testid="end-turn-button"
+                    disabled={!isPlayerActionPhase}
+                    onClick={() => runAction({ type: 'END_TURN', player: 'player' })}
+                    title={
+                      isPlayerActionPhase
+                        ? 'Encerrar seu turno'
+                        : 'Aguardando resolução do turno'
+                    }
+                    className={`relative w-full py-2.5 px-2 rounded-[6px] border font-display text-[10.5px] font-bold uppercase tracking-[0.13em] flex flex-col items-center justify-center gap-1 shadow-[0_8px_22px_rgba(0,0,0,0.72)] transition-all ${
+                      isPlayerActionPhase
+                        ? 'border-[#C8A772]/80 bg-[linear-gradient(180deg,rgba(36,30,22,0.95)_0%,rgba(17,15,12,0.98)_100%)] hover:border-[#ECD3A4] text-[#F2E6CE] cursor-pointer'
+                        : 'border-[#403A33]/50 bg-[#0D0F13]/72 text-[#6B655B] cursor-not-allowed'
                     }`}
                   >
-                    {isCombatHere ? (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => runAction({ type: 'DECLARE_ATTACK', player: 'player', col })}
-                          className="px-1.5 py-0.5 bg-[#B36634] hover:bg-[#C6743E] text-[#0D0E11] font-bold text-[10px] cursor-pointer shrink-0"
-                          title={
-                            defender
-                              ? `Atacar ${getCard(defender.cardId).name} (${atkVal} × ${defVal})`
-                              : `Ataque direto em coluna vazia: +${directDmg} PV`
-                          }
-                        >
-                          Atacar {defender ? '' : `(+${directDmg})`}
-                        </button>
-                        {defender && (
-                          <span
-                            data-testid={`seam-preview-${col}`}
-                            className={`text-[9px] font-semibold truncate hidden sm:inline ${
-                              diff > 0
-                                ? 'text-[#FCE0A8]'
-                                : diff === 0
-                                ? 'text-[#D8CFC0]'
-                                : 'text-[#E06D58]'
-                            }`}
-                          >
-                            {atkVal}×{defVal}
-                          </span>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => runAction({ type: 'SKIP_ATTACK', player: 'player', col })}
-                          className="px-1.5 py-0.5 bg-[#1B2028] hover:bg-[#252C37] text-[#ECE6D8] border border-white/15 text-[10px] cursor-pointer shrink-0"
-                        >
-                          Pular
-                        </button>
-                      </>
-                    ) : previewEl ? (
-                      previewEl
-                    ) : (
-                      <span className="uppercase tracking-[0.16em] font-display">
-                        Col. {col + 1}
-                      </span>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-
-            {/* Row 4: Player Monster Zones */}
-            <div className="grid grid-cols-4 gap-2 min-h-0">
-              {COLUMNS.map((col) => renderMonsterZone('player', col))}
-            </div>
-
-            {/* Row 5: Player Spell Zones */}
-            <div className="grid grid-cols-4 gap-2 min-h-0">
-              {COLUMNS.map((col) => renderSpellZone('player', col))}
+                    <HollowStarEmblem size={18} />
+                    <span>{isPlayerActionPhase ? 'Passar Turno' : 'Rival'}</span>
+                  </button>
+                </>
+              )}
             </div>
           </div>
         </main>
 
-        {/* RIGHT INSPECTOR & DUEL LOG RAIL */}
-        {showRail && (
-          <aside
-            data-testid="inspector-rail"
-            className="hidden lg:flex w-[248px] xl:w-[280px] shrink-0 flex-col border-l border-white/12 bg-[#0E1015]/92 min-h-0"
+        {/* §6.3 BOTTOM PLAYER AREA: Portrait+PV+Resources | Full Curved Playable Hand | Physical Deck+Discard (NO footer bar!) */}
+        <section
+          aria-label="Área do jogador"
+          className={`relative z-20 h-[132px] lg:h-[144px] xl:h-[156px] shrink-0 flex items-end justify-between gap-2 lg:gap-4 transition-opacity duration-500 ${
+            labelsVisible ? 'opacity-100' : 'opacity-0'
+          }`}
+        >
+          <DuelistHudBadge
+            side="player"
+            name={player.name}
+            deckName={player.deckName}
+            pv={player.pv}
+            normalSummonsUsed={player.normalSummonsUsed}
+            maxNormalSummons={player.maxNormalSummons}
+            bonusActionUsed={player.bonusActionUsed}
+            isActiveSide={activeSide === 'player'}
+            introReady={isIntroReady}
+            pvDeltas={pvDeltas.player}
+            portraitReaction={portraitReaction.player}
+            dialogueLine={activeBubbles.player}
+            reducedMotion={reducedMotion}
+            pvAnchorRef={(el) => {
+              zoneRefs.current['player-pv'] = el as HTMLDivElement | null;
+            }}
+          />
+
+          {/* §8.1 Curved Player Hand (arc clamped <=20px, lifts selected -22px / hover -13px, horizontal scroll escape) */}
+          <div
+            ref={(el) => {
+              zoneRefs.current['player-hand'] = el;
+            }}
+            data-testid="player-hand"
+            aria-label={`Sua mão: ${player.hand.length} ${player.hand.length === 1 ? 'carta' : 'cartas'}`}
+            className="relative flex-1 min-w-0 h-full flex items-end justify-center overflow-x-auto overflow-y-visible px-4 pt-2 pb-1 scrollbar-none"
           >
+            {player.hand.length === 0 ? (
+              <p className="mb-8 text-[11px] uppercase tracking-[0.18em] text-[#6B6459]">
+                Mão vazia
+              </p>
+            ) : (
+              <div className="inline-flex items-end justify-center pb-6">
+                {player.hand.map((inst, idx) => {
+                  const card = getCard(inst.cardId);
+                  const isSelected =
+                    selectedHandId === inst.instanceId ||
+                    ((mode.kind === 'summon' || mode.kind === 'spell_target') &&
+                      mode.handInstanceId === inst.instanceId);
+                  const isHovered = hoveredHandId === inst.instanceId;
+                  const isPlayable =
+                    isPlayerActionPhase &&
+                    ((card.category === 'monster' &&
+                      player.normalSummonsUsed < player.maxNormalSummons &&
+                      COLUMNS.some(
+                        (c) => player.monsters[c] === null && !isColumnLockedForSummon(game, 'player', c)
+                      )) ||
+                      (card.category === 'spell' && canSpellBeActivated(game, 'player', card.id).valid));
+
+                  const isLegalResponseCard =
+                    Boolean(playerResponseWindow) &&
+                    legalResponses.some((r) => r.instance.instanceId === inst.instanceId);
+                  const isDraggable =
+                    isIntroReady &&
+                    !showPause &&
+                    !showRules &&
+                    !modalInspectCard &&
+                    (isPlayable || isLegalResponseCard);
+                  const isBeingDragged = dragState?.instanceId === inst.instanceId;
+                  const isDimmedVisual =
+                    (isPlayerActionPhase && !isPlayable) ||
+                    (Boolean(playerResponseWindow) && !isLegalResponseCard);
+
+                  const arc = computeHandArcTransform(idx, player.hand.length, 'player', {
+                    isSelected,
+                    isHovered,
+                  });
+
+                  return (
+                    <div
+                      key={inst.instanceId}
+                      data-testid={`hand-card-${inst.cardId}`}
+                      data-hand-playable={isPlayable || isLegalResponseCard ? 'true' : 'false'}
+                      data-hand-selected={isSelected ? 'true' : undefined}
+                      onDragStart={(e) => e.preventDefault()}
+                      onMouseEnter={(e) => {
+                        if (!isIntroReady || dragStateRef.current) return;
+                        setHoveredHandId(inst.instanceId);
+                        const rect = e.currentTarget.getBoundingClientRect();
+                        setHoveredPreview({
+                          source: 'hand',
+                          instanceId: inst.instanceId,
+                          anchorRect: {
+                            left: rect.left,
+                            top: rect.top,
+                            width: rect.width,
+                            height: rect.height,
+                          },
+                        });
+                      }}
+                      onMouseLeave={() => {
+                        setHoveredHandId((cur) => (cur === inst.instanceId ? null : cur));
+                        setHoveredPreview((cur) =>
+                          cur && cur.source === 'hand' && cur.instanceId === inst.instanceId
+                            ? null
+                            : cur
+                        );
+                      }}
+                      style={{
+                        marginLeft: `${arc.marginLeftPx}px`,
+                        transform: `translate3d(0, ${arc.offsetY}px, 0) rotate(${arc.rotateDeg}deg) scale(${arc.scale})`,
+                        zIndex: arc.zIndex,
+                      }}
+                      className={`relative w-[80px] h-[113px] lg:w-[86px] lg:h-[122px] xl:w-[94px] xl:h-[133px] shrink-0 transition-[transform,opacity,filter] duration-200 ease-out origin-bottom ${
+                        isBeingDragged
+                          ? 'opacity-25'
+                          : isDimmedVisual && !isHovered && !isSelected
+                          ? 'opacity-72 saturate-[0.78]'
+                          : 'opacity-100'
+                      }`}
+                    >
+                      {/* Inline contextual quick-play chip directly above selected playable hand card */}
+                      {isSelected && isPlayable && mode.kind === 'idle' && (
+                        <button
+                          type="button"
+                          data-testid="play-selected-card"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            beginPlayHandCard(inst);
+                          }}
+                          className="absolute -top-6 left-1/2 -translate-x-1/2 z-[70] px-2 py-0.5 rounded-[3px] bg-[#A85E32] hover:bg-[#C26E3C] border border-[#F2CE90]/85 text-[#0D0E11] font-display text-[9px] font-bold uppercase tracking-[0.1em] whitespace-nowrap cursor-pointer shadow-[0_4px_12px_rgba(0,0,0,0.85)]"
+                        >
+                          {card.category === 'monster' ? 'Invocar' : 'Ativar'}
+                        </button>
+                      )}
+
+                      <div
+                        ref={(el) => {
+                          if (el) {
+                            handCardRefs.current[inst.instanceId] = el;
+                          } else {
+                            delete handCardRefs.current[inst.instanceId];
+                          }
+                        }}
+                        className="absolute inset-0"
+                      >
+                        <GameCard
+                          card={card}
+                          size="hand"
+                          customArtUrl={customArtMap[card.id]}
+                          selected={isSelected || isLegalResponseCard}
+                          playable={isPlayable || isLegalResponseCard}
+                          dimmed={false}
+                          reducedMotion={reducedMotion}
+                          onPointerDown={(e) => {
+                            if (card.isEquipment || card.subType === 'equipment') {
+                              const arena = arenaRef.current;
+                              const el = handCardRefs.current[inst.instanceId];
+                              if (arena && el) {
+                                const ar = arena.getBoundingClientRect();
+                                const er = el.getBoundingClientRect();
+                                lastHandRectRef.current = {
+                                  cardId: card.id,
+                                  instanceId: inst.instanceId,
+                                  left: er.left - ar.left,
+                                  top: er.top - ar.top,
+                                  width: er.width,
+                                  height: er.height,
+                                };
+                              }
+                            }
+                            if (!isDraggable || e.button !== 0) return;
+                            dragCandidateRef.current = {
+                              instanceId: inst.instanceId,
+                              cardId: card.id,
+                              startX: e.clientX,
+                              startY: e.clientY,
+                              pointerId: e.pointerId,
+                              isResponse: isLegalResponseCard,
+                            };
+                          }}
+                          onClick={() => {
+                            if (suppressClickRef.current) return;
+                            if (card.isEquipment || card.subType === 'equipment') {
+                              const arena = arenaRef.current;
+                              const el = handCardRefs.current[inst.instanceId];
+                              if (arena && el) {
+                                const ar = arena.getBoundingClientRect();
+                                const er = el.getBoundingClientRect();
+                                lastHandRectRef.current = {
+                                  cardId: card.id,
+                                  instanceId: inst.instanceId,
+                                  left: er.left - ar.left,
+                                  top: er.top - ar.top,
+                                  width: er.width,
+                                  height: er.height,
+                                };
+                              }
+                            }
+                            setInspected({ card });
+                            if (isLegalResponseCard) {
+                              return;
+                            }
+                            if (selectedHandId === inst.instanceId && isPlayable) {
+                              beginPlayHandCard(inst);
+                            } else {
+                              setSelection((prev) =>
+                                toggleSelectedHandCard(prev, inst.instanceId, card.id)
+                              );
+                              if (mode.kind !== 'idle') setMode({ kind: 'idle' });
+                            }
+                          }}
+                          onDoubleClick={() => {
+                            if (isPlayable) beginPlayHandCard(inst);
+                            else setModalInspectCard({ card });
+                          }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* §9 Player Physical Deck & Discard Stacks */}
+          <div className="flex items-end gap-2.5 lg:gap-3 shrink-0 pb-5">
+            <PhysicalDiscardPile
+              side="player"
+              cards={player.discard}
+              customArtMap={customArtMap}
+              disabled={!isIntroReady}
+              onOpen={() => setDiscardTab('player')}
+              pileRef={(el) => {
+                zoneRefs.current['player-discard'] = el as HTMLDivElement | null;
+              }}
+            />
+            <PhysicalDeckPile
+              side="player"
+              count={player.deck.length}
+              shuffling={deckShuffling.player}
+              reducedMotion={reducedMotion}
+              pileRef={(el) => {
+                zoneRefs.current['player-deck'] = el as HTMLDivElement | null;
+              }}
+            />
+          </div>
+        </section>
+      </div>
+
+      {/* §14 RIGHT INSPECTOR & HISTORY OVERLAY DRAWER (starts CLOSED; NEVER shifts or compresses board!) */}
+      {showRail && isIntroReady && (
+        <aside
+          data-testid="inspector-rail"
+          className="fixed top-0 right-0 bottom-0 z-[46] w-[276px] xl:w-[304px] flex flex-col border-l border-[#A88856]/35 bg-[#0C0E13]/96 shadow-[-16px_0_42px_rgba(0,0,0,0.82)] min-h-0"
+        >
+          <div className="px-3 py-2 border-b border-white/10 flex items-center justify-between gap-2 shrink-0">
+            <span className="font-display text-[11px] uppercase tracking-[0.16em] text-[#D6C9A7]">
+              Crônica & Inspetor
+            </span>
+            <button
+              type="button"
+              onClick={() => setShowRail(false)}
+              aria-label="Fechar painel lateral"
+              className="p-1 rounded-[3px] text-[#9E9585] hover:text-[#F4EFE4] hover:bg-white/6 cursor-pointer"
+            >
+              <X size={14} />
+            </button>
+          </div>
             {/* Live Card Inspector (updates immediately on hover for allied & enemy cards; click pins) */}
             <div className="p-3 border-b border-white/12 space-y-2 shrink-0 max-h-[54%] overflow-y-auto">
               <div className="flex items-center justify-between gap-2">
@@ -3349,8 +4190,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
               )}
             </div>
           </aside>
-        )}
-      </div>
+      )}
 
       {/* Floating enlarged preview card for hovered hand, allied, or enemy board card (wheel-scrollable!) */}
       {showFloatingPreview &&
@@ -3360,7 +4200,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
           const hKeywords = extractCardKeywords(hCard);
           const vw = typeof window !== 'undefined' ? window.innerWidth : 1280;
           const vh = typeof window !== 'undefined' ? window.innerHeight : 800;
-          const railW = showRail && vw >= 1024 ? (vw >= 1280 ? 280 : 248) : 0;
+          const railW = showRail ? (vw >= 1280 ? 304 : 276) : 0;
           const cardW = 244;
           const cardH = Math.round((cardW * 7.1) / 5);
           const calloutW = 196;
@@ -3504,435 +4344,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
           );
         })()}
 
-      {/* BOTTOM PLAYER DOCK: PV / Deck / Discard + Scrollable Hand + Tactical Actions */}
-      <footer className="relative z-20 h-[148px] xl:h-[164px] shrink-0 px-3 py-1.5 flex items-center gap-3 bg-[#0E1015]/95 border-t border-white/14">
-        {/* Player status stack */}
-        <div className="w-[126px] xl:w-[144px] shrink-0 h-full flex flex-col justify-between py-1">
-          <div
-            ref={(el) => {
-              zoneRefs.current['player-pv'] = el;
-            }}
-            className="space-y-1"
-          >
-            <div className="flex items-center justify-between">
-              <span className="inline-flex items-center gap-1 text-[10px] uppercase tracking-wider text-[#A8A092]">
-                <VitalityCoreIcon size={14} color="#81A7A0" />
-                Seus PV
-              </span>
-              <span className="font-display text-xl font-bold tabular-nums text-[#F4EFE4] hud-num-stroke" data-testid="player-pv">
-                {player.pv}
-              </span>
-            </div>
-            <div className="w-full h-2 bg-[#161E21] border border-white/15 overflow-hidden">
-              <div
-                className="h-full bg-[#81A7A0] transition-[width] duration-200"
-                style={{ width: `${Math.max(0, Math.min(100, (player.pv / 20) * 100))}%` }}
-              />
-            </div>
-          </div>
-
-          <div className="flex items-end gap-2">
-            <div
-              ref={(el) => {
-                zoneRefs.current['player-deck'] = el;
-              }}
-              className="w-11 h-16 shrink-0"
-              title={`Deck restante: ${player.deck.length} cartas`}
-            >
-              <CardBack count={player.deck.length} className="w-full h-full" />
-            </div>
-            <button
-              type="button"
-              ref={(el) => {
-                zoneRefs.current['player-discard'] = el as unknown as HTMLDivElement;
-              }}
-              onClick={() => setDiscardTab('player')}
-              className="flex-1 h-16 px-2 bg-[#161A21] hover:bg-[#202630] border border-white/15 flex flex-col items-center justify-center text-center cursor-pointer"
-            >
-              <span className="text-sm font-bold tabular-nums text-[#F1EBE0]">
-                {player.discard.length}
-              </span>
-              <span className="text-[9px] uppercase tracking-wider text-[#9C9588]">
-                Descarte
-              </span>
-            </button>
-          </div>
-        </div>
-
-        {/* Scrollable Player Hand (handles 10+ cards cleanly without overlapping controls) */}
-        <div
-          ref={(el) => {
-            zoneRefs.current['player-hand'] = el;
-          }}
-          data-testid="player-hand"
-          className={`flex-1 min-w-0 h-full flex items-end overflow-x-auto overflow-y-hidden px-2.5 pt-4 pb-1.5 border-x border-white/10 ${
-            player.hand.length >= 7
-              ? '-space-x-2 xl:space-x-0 xl:gap-1.5 2xl:gap-2'
-              : 'gap-1.5 xl:gap-2'
-          }`}
-        >
-          {player.hand.length === 0 ? (
-            <p className="mx-auto text-xs text-[#7D766A]">Mão vazia</p>
-          ) : (
-            player.hand.map((inst) => {
-              const card = getCard(inst.cardId);
-              const isSelected =
-                selectedHandId === inst.instanceId ||
-                ((mode.kind === 'summon' || mode.kind === 'spell_target') &&
-                  mode.handInstanceId === inst.instanceId);
-              const isRecyclable =
-                mode.kind === 'recycle_pick' &&
-                canRecycleSpell(game, 'player', inst.instanceId).valid;
-              const isPlayable =
-                isPlayerActionPhase &&
-                ((card.category === 'monster' &&
-                  player.normalSummonsUsed < player.maxNormalSummons &&
-                  COLUMNS.some(
-                    (c) => player.monsters[c] === null && !isColumnLockedForSummon(game, 'player', c)
-                  )) ||
-                  (card.category === 'spell' && canSpellBeActivated(game, 'player', card.id).valid));
-
-              const isLegalResponseCard =
-                Boolean(playerResponseWindow) &&
-                legalResponses.some((r) => r.instance.instanceId === inst.instanceId);
-              const isDraggable =
-                mode.kind !== 'recycle_pick' &&
-                !showPause &&
-                !showRules &&
-                !modalInspectCard &&
-                (isPlayable || isLegalResponseCard);
-              const isBeingDragged = dragState?.instanceId === inst.instanceId;
-
-              return (
-                <div
-                  key={inst.instanceId}
-                  data-testid={`hand-card-${inst.cardId}`}
-                  data-hand-playable={isPlayable || isLegalResponseCard ? 'true' : 'false'}
-                  onDragStart={(e) => e.preventDefault()}
-                  onMouseEnter={(e) => {
-                    if (dragStateRef.current) return;
-                    const rect = e.currentTarget.getBoundingClientRect();
-                    setHoveredPreview({
-                      source: 'hand',
-                      instanceId: inst.instanceId,
-                      anchorRect: {
-                        left: rect.left,
-                        top: rect.top,
-                        width: rect.width,
-                        height: rect.height,
-                      },
-                    });
-                  }}
-                  onMouseLeave={() => {
-                    setHoveredPreview((cur) =>
-                      cur && cur.source === 'hand' && cur.instanceId === inst.instanceId
-                        ? null
-                        : cur
-                    );
-                  }}
-                  className={`relative w-[84px] h-[119px] xl:w-[95px] xl:h-[135px] shrink-0 hover:z-30 focus-within:z-30 transition-opacity ${
-                    isSelected ? 'z-30' : ''
-                  } ${
-                    isBeingDragged ? 'opacity-25' : ''
-                  }`}
-                >
-                  <div
-                    ref={(el) => {
-                      if (el) {
-                        handCardRefs.current[inst.instanceId] = el;
-                      } else {
-                        delete handCardRefs.current[inst.instanceId];
-                      }
-                    }}
-                    className="absolute inset-0"
-                  >
-                    <GameCard
-                      card={card}
-                      size="hand"
-                      customArtUrl={customArtMap[card.id]}
-                      selected={isSelected || isRecyclable || isLegalResponseCard}
-                      playable={
-                        mode.kind === 'recycle_pick'
-                          ? isRecyclable
-                          : isPlayable || isLegalResponseCard
-                      }
-                      dimmed={mode.kind === 'recycle_pick' && !isRecyclable}
-                      reducedMotion={reducedMotion}
-                      onPointerDown={(e) => {
-                        if (card.isEquipment || card.subType === 'equipment') {
-                          const arena = arenaRef.current;
-                          const el = handCardRefs.current[inst.instanceId];
-                          if (arena && el) {
-                            const ar = arena.getBoundingClientRect();
-                            const er = el.getBoundingClientRect();
-                            lastHandRectRef.current = {
-                              cardId: card.id,
-                              instanceId: inst.instanceId,
-                              left: er.left - ar.left,
-                              top: er.top - ar.top,
-                              width: er.width,
-                              height: er.height,
-                            };
-                          }
-                        }
-                        if (!isDraggable || e.button !== 0) return;
-                        dragCandidateRef.current = {
-                          instanceId: inst.instanceId,
-                          cardId: card.id,
-                          startX: e.clientX,
-                          startY: e.clientY,
-                          pointerId: e.pointerId,
-                          isResponse: isLegalResponseCard,
-                        };
-                      }}
-                      onClick={() => {
-                        if (suppressClickRef.current) return;
-                        if (card.isEquipment || card.subType === 'equipment') {
-                          const arena = arenaRef.current;
-                          const el = handCardRefs.current[inst.instanceId];
-                          if (arena && el) {
-                            const ar = arena.getBoundingClientRect();
-                            const er = el.getBoundingClientRect();
-                            lastHandRectRef.current = {
-                              cardId: card.id,
-                              instanceId: inst.instanceId,
-                              left: er.left - ar.left,
-                              top: er.top - ar.top,
-                              width: er.width,
-                              height: er.height,
-                            };
-                          }
-                        }
-                        setInspected({ card });
-                        if (mode.kind === 'recycle_pick') {
-                          if (isRecyclable) {
-                            runAction({
-                              type: 'RECYCLE_SPELL',
-                              player: 'player',
-                              handInstanceId: inst.instanceId,
-                            });
-                          } else {
-                            showNotice('Apenas Magias Instantâneas não ativáveis (exceto Respostas) podem ser recicladas.');
-                          }
-                          return;
-                        }
-                        if (isLegalResponseCard) {
-                          return;
-                        }
-                        // Clicking selects & previews WITHOUT ever clearing selectedFieldCol (§9)
-                        if (selectedHandId === inst.instanceId && isPlayable) {
-                          beginPlayHandCard(inst);
-                        } else {
-                          setSelection((prev) =>
-                            toggleSelectedHandCard(prev, inst.instanceId, card.id)
-                          );
-                          if (mode.kind !== 'idle') setMode({ kind: 'idle' });
-                        }
-                      }}
-                      onDoubleClick={() => {
-                        if (isPlayable) beginPlayHandCard(inst);
-                        else setModalInspectCard({ card });
-                      }}
-                    />
-                  </div>
-                </div>
-              );
-            })
-          )}
-        </div>
-
-        {/* Right Tactical Action Panel — Mover / Sacrif. / Recicl. stay ALWAYS mounted (§9) */}
-        <div className="w-[236px] xl:w-[266px] shrink-0 h-full flex flex-col justify-between py-0.5 text-[11px]">
-          {/* Turn quotas + bound field unit badge */}
-          <div className="flex items-center justify-between text-[10px] text-[#A8A092] tabular-nums px-0.5 gap-1">
-            <span>
-              Invoc. <strong className="text-[#F4EFE4]">{player.maxNormalSummons - player.normalSummonsUsed}/{player.maxNormalSummons}</strong>
-            </span>
-            <span>
-              Bônus <strong className="text-[#F4EFE4]">{player.bonusActionUsed ? '0/1' : '1/1'}</strong>
-            </span>
-            <span>
-              Recicl. <strong className="text-[#F4EFE4]">{player.recycledThisTurn ? '0/1' : '1/1'}</strong>
-            </span>
-          </div>
-
-          {/* Dedicated Hand Action Strip OR Bound Field Unit Strip (never replaces Mover/Sacrif.!) */}
-          <div className="h-[26px] flex items-center gap-1 min-w-0">
-            {selectedHandInst && selectedHandCard && isPlayerActionPhase && selectedHandCard.category !== 'response' ? (
-              <>
-                <button
-                  type="button"
-                  data-testid="play-selected-card"
-                  onClick={() => beginPlayHandCard(selectedHandInst)}
-                  className="flex-1 min-w-0 h-full px-2 bg-[#B36634] hover:bg-[#C6743E] border border-[#F2B45B]/80 text-[#0D0E11] font-bold text-[10.5px] truncate cursor-pointer"
-                >
-                  {selectedHandCard.category === 'monster'
-                    ? `Invocar ${selectedHandCard.name}`
-                    : `Ativar ${selectedHandCard.name}`}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setModalInspectCard({ card: selectedHandCard })}
-                  aria-label={`Inspecionar ${selectedHandCard.name}`}
-                  title="Ampliar carta sem jogar"
-                  className="h-full px-1.5 bg-[#171B22] hover:bg-[#242B36] border border-white/20 text-[#ECE6D8] text-[9.5px] font-medium shrink-0 cursor-pointer"
-                >
-                  Ver
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSelection((prev) => toggleSelectedHandCard(prev, null))}
-                  aria-label="Limpar seleção da mão"
-                  title="Limpar seleção da mão"
-                  className="h-full px-1 bg-[#14181F] hover:bg-[#222833] border border-white/15 text-[#9C9588] hover:text-[#F4EFE4] shrink-0 cursor-pointer"
-                >
-                  <X size={10} />
-                </button>
-              </>
-            ) : selectedFieldCol !== null && selectedFieldCard ? (
-              <div
-                data-testid="selected-field-badge"
-                className="w-full h-full px-2 bg-[#142024] border border-[#81A7A0]/55 flex items-center justify-between gap-1 text-[10px] text-[#DCECE8] min-w-0"
-              >
-                <span className="truncate">
-                  <strong className="text-[#81A7A0] tabular-nums">Col. {selectedFieldCol + 1}</strong> · {selectedFieldCard.name}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setSelection((prev) => selectAlliedFieldColumn(prev, null))}
-                  aria-label="Desmarcar monstro em campo"
-                  className="text-[#81A7A0] hover:text-[#F4EFE4] shrink-0 cursor-pointer"
-                >
-                  <X size={11} />
-                </button>
-              </div>
-            ) : (
-              <div className="w-full h-full px-2 bg-[#12151B] border border-white/8 flex items-center justify-center text-[9.5px] text-[#7D766A] truncate">
-                Arraste da mão ou clique para jogar
-              </div>
-            )}
-          </div>
-
-          {/* ALWAYS-MOUNTED Field & Bonus Actions bound to selectedFieldCol (§9) */}
-          <div className="grid grid-cols-3 gap-1">
-            <button
-              type="button"
-              data-testid="field-move-btn"
-              disabled={!canVoluntaryMove}
-              onClick={() => {
-                if (mode.kind === 'move_pick_from' || mode.kind === 'move_pick_to') {
-                  setMode({ kind: 'idle' });
-                } else if (selectedFieldCol !== null && selectedFieldCanMove) {
-                  setMode({ kind: 'move_pick_to', fromCol: selectedFieldCol });
-                } else {
-                  setMode({ kind: 'move_pick_from' });
-                }
-              }}
-              className={`py-1.5 px-1 border inline-flex items-center justify-center gap-1 text-[10px] cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed ${
-                mode.kind === 'move_pick_from' || mode.kind === 'move_pick_to'
-                  ? 'bg-[#2B2216] border-[#F2B45B] text-[#F2B45B]'
-                  : selectedFieldCanMove
-                  ? 'bg-[#162226] hover:bg-[#1E2E34] border-[#81A7A0]/70 text-[#DCECE8]'
-                  : 'bg-[#171B22] hover:bg-[#222833] border-white/15 text-[#ECE6D8]'
-              }`}
-              title={
-                selectedFieldCol !== null && selectedFieldCard
-                  ? `Mover ${selectedFieldCard.name} (Col. ${selectedFieldCol + 1}) para coluna adjacente vazia`
-                  : 'Ação bônus: Mover para coluna adjacente vazia'
-              }
-            >
-              <MoveHorizontal size={11} />
-              <span>{selectedFieldCanMove && selectedFieldCol !== null ? `Mover C${selectedFieldCol + 1}` : 'Mover'}</span>
-            </button>
-            <button
-              type="button"
-              data-testid="field-sacrifice-btn"
-              disabled={!canVoluntarySacrifice}
-              onClick={() => {
-                if (mode.kind === 'sacrifice_pick') {
-                  setMode({ kind: 'idle' });
-                } else if (selectedFieldCol !== null && selectedFieldCanSacrifice) {
-                  runAction({ type: 'VOLUNTARY_SACRIFICE', player: 'player', col: selectedFieldCol });
-                } else {
-                  setMode({ kind: 'sacrifice_pick' });
-                }
-              }}
-              className={`py-1.5 px-1 border inline-flex items-center justify-center gap-1 text-[10px] cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed ${
-                mode.kind === 'sacrifice_pick'
-                  ? 'bg-[#2B2216] border-[#F2B45B] text-[#F2B45B]'
-                  : selectedFieldCanSacrifice
-                  ? 'bg-[#261B16] hover:bg-[#33221B] border-[#E58A43]/70 text-[#FCE0A8]'
-                  : 'bg-[#171B22] hover:bg-[#222833] border-white/15 text-[#ECE6D8]'
-              }`}
-              title={
-                selectedFieldCol !== null && selectedFieldCard
-                  ? `Sacrificar ${selectedFieldCard.name} (Col. ${selectedFieldCol + 1}) para comprar 1 carta`
-                  : 'Ação bônus: Sacrificar monstro Apto para comprar 1'
-              }
-            >
-              <Flame size={11} />
-              <span>{selectedFieldCanSacrifice && selectedFieldCol !== null ? `Sacr. C${selectedFieldCol + 1}` : 'Sacrif.'}</span>
-            </button>
-            <button
-              type="button"
-              data-testid="field-recycle-btn"
-              disabled={!isPlayerActionPhase || !anyRecyclable}
-              onClick={() =>
-                setMode(mode.kind === 'recycle_pick' ? { kind: 'idle' } : { kind: 'recycle_pick' })
-              }
-              className={`py-1.5 px-1 border inline-flex items-center justify-center gap-1 text-[10px] cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed ${
-                mode.kind === 'recycle_pick'
-                  ? 'bg-[#1A282B] border-[#81A7A0] text-[#81A7A0]'
-                  : 'bg-[#171B22] hover:bg-[#222833] border-white/15 text-[#ECE6D8]'
-              }`}
-              title="Descartar 1 Magia Instantânea não ativável (deck > 5) para comprar 1"
-            >
-              <RefreshCw size={11} />
-              <span>Recicl.</span>
-            </button>
-          </div>
-
-          {/* Phase progression buttons */}
-          <div className="grid grid-cols-2 gap-1.5">
-            {game.phase === 'combat' && game.activePlayer === 'player' ? (
-              <button
-                type="button"
-                onClick={() => runAction({ type: 'END_COMBAT', player: 'player' })}
-                className="col-span-2 py-2 bg-[#232A33] hover:bg-[#2E3743] border border-white/20 text-xs font-semibold text-[#F4EFE4] cursor-pointer"
-              >
-                Encerrar Combate
-              </button>
-            ) : (
-              <>
-                <button
-                  type="button"
-                  disabled={!isPlayerActionPhase || !anyReadyAttacker}
-                  onClick={() => runAction({ type: 'ENTER_COMBAT', player: 'player' })}
-                  className="inline-flex items-center justify-center gap-1 py-1.5 bg-[#2A1D17] hover:bg-[#3A271E] border border-[#E58A43]/65 text-[#F2B45B] font-semibold text-[11px] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
-                >
-                  <Swords size={13} />
-                  <span>Combate</span>
-                </button>
-                <button
-                  type="button"
-                  data-testid="end-turn-button"
-                  disabled={!isPlayerActionPhase}
-                  onClick={() => runAction({ type: 'END_TURN', player: 'player' })}
-                  className="py-1.5 bg-[#1D242C] hover:bg-[#27313D] border border-white/25 text-[#F4EFE4] font-semibold text-[11px] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
-                >
-                  Passar Turno
-                </button>
-              </>
-            )}
-          </div>
-
-          <p className="text-[9px] text-[#827C72] truncate text-center tabular-nums">
-            {selectedFieldCol !== null && selectedFieldCard && selectedHandInst
-              ? `Campo: Col. ${selectedFieldCol + 1} (${selectedFieldCard.name}) · Mão: ${player.hand.length}`
-              : `Mão: ${player.hand.length} · Arraste ou clique duplo para jogar`}
-          </p>
-        </div>
-      </footer>
+      {/* §12 Bottom tactical footer bar intentionally removed — hand, PV, piles & contextual actions live directly on the arena table */}
 
       {/* Floating whole-card drag ghost in canonical 5:7.1 aspect ratio (§8) */}
       {dragState && (
@@ -4014,15 +4426,21 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
                   }
                   className="relative z-20 w-full h-full"
                 >
-                  <GameCard
-                    card={getCard(fc.cardId)}
-                    size="board"
-                    customArtUrl={customArtMap[fc.cardId]}
-                    currentAtk={fc.currentAtk}
-                    combatAtkDelta={fc.combatAtkDelta}
-                    isReady={fc.isReady}
-                    reducedMotion={true}
-                  />
+                  {fc.faceDown ? (
+                    <div className="w-full h-full rounded-[4px] overflow-hidden border border-[#8E7454]/70 shadow-[0_10px_20px_rgba(0,0,0,0.8)]">
+                      <CardBack className="w-full h-full" />
+                    </div>
+                  ) : (
+                    <GameCard
+                      card={getCard(fc.cardId)}
+                      size="board"
+                      customArtUrl={customArtMap[fc.cardId]}
+                      currentAtk={fc.currentAtk}
+                      combatAtkDelta={fc.combatAtkDelta}
+                      isReady={fc.isReady}
+                      reducedMotion={true}
+                    />
+                  )}
                 </div>
               </div>
             );
@@ -4413,7 +4831,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
                     <strong>Modificador Único vs. ATK de Combate:</strong> Máximo de 1 modificador persistente de ATK por Invocação; bônus exclusivos de combate somam normalmente.
                   </li>
                   <li>
-                    <strong>Reciclagem:</strong> 1×/turno, se deck &gt; 5, descarte 1 Magia Instantânea não ativável (exceto Resposta) para comprar 1.
+                    <strong>Ação Bônus (1×/turno):</strong> Selecione uma Invocação aliada em campo para <strong>Mover</strong> (setas nas colunas adjacentes vazias) ou <strong>Sacrificar</strong> (ícone de chama na própria carta, se Apta, comprando 1 carta).
                   </li>
                 </ul>
               )}
@@ -4598,6 +5016,51 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
           setSelectedEquipmentId(null);
         }}
       />
+
+      {/* §5.2 RPG Duelist Versus presentation (between label reveal and ready) */}
+      <DuelistVersusOverlay
+        visible={introPhase === 'duelist_versus'}
+        fadingOut={versusFadingOut}
+        reducedMotion={reducedMotion}
+        playerName={player.name}
+        playerDeckName={player.deckName}
+        opponentName={ai.name}
+        opponentDeckName={ai.deckName}
+        opponentSubtitle={opponentSubtitle}
+      />
+
+      {/* §5.3 Absolute pointer/drag/touch blocker while cinematic battle intro is active */}
+      {introPhase !== 'ready' && (
+        <div
+          data-testid="battle-intro-blocker"
+          aria-hidden="true"
+          onClick={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+          }}
+          onMouseDown={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+          }}
+          onPointerDown={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+          }}
+          onTouchStart={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+          }}
+          onContextMenu={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+          }}
+          onDragStart={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+          }}
+          className="fixed inset-0 z-[115] pointer-events-auto cursor-default bg-transparent"
+        />
+      )}
     </div>
   );
 };

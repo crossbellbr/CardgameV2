@@ -9,9 +9,9 @@ import { AiCoverageTier } from './types';
 const SPECIFIC_AI_CARD_IDS = new Set<number>([
   // Explicit summon / choice / board heuristics
   1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12,
-  14, 15, 17, 19, 20, 21, 22, 24,
+  14, 15, 17, 19, 20, 21, 22, 23, 24,
   25, 26, 27, 29, 30, 32, 33, 34, 35, 36,
-  37, 38, 39, 40, 41, 44, 46, 47, 49, 50, 51, 53, 54,
+  37, 38, 39, 40, 41, 44, 46, 47, 49, 50, 51, 52, 53, 54,
   // All Response cards have explicit decideAiResponse logic
   55, 56, 57, 58, 59, 60, 61, 62, 63,
   // Expansion 126 explicit spell / choice / response handlers
@@ -27,7 +27,7 @@ const SPECIFIC_AI_CARD_IDS = new Set<number>([
 
 const PARTIAL_AI_CARD_IDS = new Set<number>([
   // Passive/trigger cards whose stats or transforms are read generically via getCombatAtk / transform_choice
-  4, 13, 16, 18, 23, 28, 31, 42, 43, 45, 48, 52,
+  4, 13, 16, 18, 28, 31, 42, 43, 45, 48,
   64, 65, 66, 67, 68, 69, 72, 73,
   79, 83, 87,
   92, 93, 94, 95, 96, 97, 98, 101,
@@ -37,14 +37,14 @@ const PARTIAL_AI_CARD_IDS = new Set<number>([
 
 const CARD_AI_NOTES: Record<number, string> = {
   1: 'Heurística específica no prompt colosso_equip e na escolha de invocação de Herói.',
-  23: 'Reposicionamento de Vento de Brasa usa avaliação genérica quando não há ramo dedicado.',
+  23: 'Heurística dedicada de Reposicionar avalia ganho de combate, letal, proteção de equipadas e sinergias de coluna.',
   25: 'Prioriza com/sem #35 Oferenda de Rocha; oponente responde via prompts dedicados de invocação.',
   29: 'Avalia condição real (outro Orun base 6+ e mão ≤ 3 após invocar).',
-  30: 'Consultado no motor para amortecer penalidades; nota: heurística de #59 na IA oficial checa ps.spells em vez de ps.monsters.',
+  30: 'Consultado no motor e na decisão de #59 via ps.monsters para amortecer penalidades.',
   33: 'Escolhe a melhor coluna única com alvos elegíveis (ATK ≤ 3 sem mod persistente).',
   36: 'Seleciona inimigo com ATK base ≤ 4 e modificador positivo.',
-  52: 'Troca de Trilha usa política genérica de movimento quando avaliada.',
-  59: 'Nota de viés da IA oficial: checa #30 Baluarte em ps.spells em vez de ps.monsters, podendo superestimar penalidades -1.',
+  52: 'Heurística dedicada de Mover avalia ganho de combate, perda de equipamentos/buffs, limpeza de debuffs, letal e #66 Pisco.',
+  59: 'Avalia redução real de #30 Baluarte em ps.monsters antes de decidir cancelar penalidades.',
   75: 'Heurística dedicada para acelerar transformações elegíveis.',
   133: 'Bônus de posicionamento adjacente a Miríades e transformação #133→#134 via transform_choice.',
   134: 'Escolhe alvo inimigo adjacente via arqueiro_desperta_debuff.',
@@ -58,8 +58,7 @@ const CARD_AI_NOTES: Record<number, string> = {
 export const KNOWN_AI_BIAS_NOTES: string[] = [
   'A IA oficial é determinística e local, baseada em heurísticas manuais de 1 turno (sem busca em árvore/MCTS).',
   'O gerador de decks (deckGenerator.ts) aplica pesos programados manualmente por estratégia; baixa inclusão NÃO indica necessariamente carta fraca.',
-  'Cartas de reposicionamento/movimento tático (#23 Vento de Brasa, #52 Troca de Trilha) e combos de vários turnos tendem a ser subaproveitadas por heurísticas gulosas.',
-  'Achado real da IA oficial (preservada sem alteração): na decisão de #59 Lastro de Basalto, a IA consulta ps.spells em vez de ps.monsters para detectar #30 Baluarte de Basalto.',
+  'Combos de vários turnos ainda podem ser subaproveitados por heurísticas gulosas de 1 turno (#23 e #52 possuem avaliação tática dedicada).',
   'Cartas de transformação (#64–#71, #92–#99, #133–#134) dependem de co-ocorrência de pares e sobrevivência por 1 turno completo do oponente.',
 ];
 

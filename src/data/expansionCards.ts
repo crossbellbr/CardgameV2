@@ -551,7 +551,7 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     cardClass: 'Monstro',
     category: 'monster',
     subType: 'monster',
-    baseAtk: 6,
+    baseAtk: 5,
     rarity: 'epic',
     isHero: false,
     occupiesSpellZone: false,
@@ -1033,7 +1033,7 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     hasPermanentSeal: false,
     growthCounterMax: 3,
     effectText:
-      'Crescimento (máx. 3). Início da sua Fase de Ação: +1 marcador.\n• 1 marcador: aliadas aqui têm +1 ATK em combate.\n• 2+ marcadores: estende às colunas adjacentes.\n• 3 marcadores: restaure 1 PV no início da sua Fase de Ação (máx. 20).\nATK não acumula com outra cópia.',
+      'Crescimento (máx. 3). Início da sua Fase de Ação: +1 marcador.\n• 1+ marcador: aliadas aqui têm +1 ATK em combate.\n• 3 marcadores: estende às colunas adjacentes e restaure 1 PV no início da sua Fase de Ação (máx. 20).\nATK não acumula com outra cópia.',
     flavorText: 'A primeira raiz não procura o céu. Procura um lugar onde possa permanecer.',
     roleSummary: 'Árvore (Crescimento máx. 3): +1 ATK em combate e cura 1 PV',
     visualProfile: 'mother-sapling-rings',

@@ -44,19 +44,15 @@ import { HistoryView, SettingsView, TutorialView } from './components/SecondaryV
 import { VisualFxLab } from './components/VisualFxLab';
 import { BalanceLabView } from './components/BalanceLabView';
 import { StarterOnboardingOverlay } from './components/StarterOnboardingOverlay';
+import {
+  AppScreen,
+  getScreenTransitionDurations,
+  SCREEN_TRANSITION_LABELS,
+  ScreenTransitionOverlay,
+  ScreenTransitionState,
+} from './components/ScreenTransitionOverlay';
 
-type Screen =
-  | 'title'
-  | 'duel'
-  | 'roguelike'
-  | 'collection'
-  | 'packs'
-  | 'art_studio'
-  | 'tutorial'
-  | 'history'
-  | 'settings'
-  | 'fx_lab'
-  | 'balance_lab';
+type Screen = AppScreen;
 
 interface ActiveMatchSession {
   matchId: string;
@@ -82,10 +78,83 @@ export default function App() {
 
   const [customArtMap, setCustomArtMap] = useState<Record<number, string>>({});
   const [screen, setScreen] = useState<Screen>('title');
+  const [transition, setTransition] = useState<ScreenTransitionState>({
+    phase: 'idle',
+    targetScreen: null,
+    label: '',
+  });
+  const transitionActiveRef = useRef(false);
+  const transitionTimersRef = useRef<number[]>([]);
   const [session, setSession] = useState<ActiveMatchSession | null>(null);
   const sessionRef = useRef<ActiveMatchSession | null>(session);
   sessionRef.current = session;
   const [deckErrorNotice, setDeckErrorNotice] = useState<string | null>(null);
+
+  const clearTransitionTimers = useCallback(() => {
+    for (const id of transitionTimersRef.current) {
+      window.clearTimeout(id);
+    }
+    transitionTimersRef.current = [];
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      clearTransitionTimers();
+      transitionActiveRef.current = false;
+    };
+  }, [clearTransitionTimers]);
+
+  /**
+   * Centralized screen transition coordinator (§3).
+   * Prevents overlapping/duplicate transitions, swaps destination only while veil is opaque,
+   * and clears all timers cleanly. Never used for initial mount boot.
+   */
+  const navigateToScreen = useCallback(
+    (
+      target: Screen,
+      options?: {
+        onCommit?: () => void;
+        label?: string;
+        allowSameScreen?: boolean;
+      }
+    ) => {
+      if (transitionActiveRef.current) return;
+      if (target === screen && !options?.allowSameScreen && !options?.onCommit) return;
+
+      const prefersReduced =
+        typeof window !== 'undefined' &&
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const reduced = Boolean(saveRef.current.settings.reducedMotion || prefersReduced);
+      const dur = getScreenTransitionDurations(reduced);
+      const label = options?.label ?? SCREEN_TRANSITION_LABELS[target];
+
+      clearTransitionTimers();
+      transitionActiveRef.current = true;
+      setTransition({ phase: 'exiting', targetScreen: target, label });
+
+      const tHold = window.setTimeout(() => {
+        options?.onCommit?.();
+        setScreen(target);
+        document.body.dataset.state = target === 'duel' ? 'playing' : 'title';
+        setTransition({ phase: 'holding', targetScreen: target, label });
+
+        const tEnter = window.setTimeout(() => {
+          setTransition({ phase: 'entering', targetScreen: target, label });
+
+          const tDone = window.setTimeout(() => {
+            transitionActiveRef.current = false;
+            transitionTimersRef.current = [];
+            setTransition({ phase: 'idle', targetScreen: null, label: '' });
+          }, dur.enterMs);
+          transitionTimersRef.current.push(tDone);
+        }, dur.holdMs);
+        transitionTimersRef.current.push(tEnter);
+      }, dur.exitMs);
+      transitionTimersRef.current.push(tHold);
+    },
+    [clearTransitionTimers, screen]
+  );
 
   const allDecks = useMemo<DeckDefinition[]>(
     () => [...STARTER_DECKS, ...save.customDecks],
@@ -120,7 +189,12 @@ export default function App() {
 
   // Build and start a fresh quick duel (uses random generated valid 30-card AI deck by default!)
   const startNewDuel = useCallback(
-    (overridePlayerDeckId?: string, forceFirstPlayer?: 'player' | 'ai') => {
+    (
+      overridePlayerDeckId?: string,
+      forceFirstPlayer?: 'player' | 'ai',
+      opts?: { immediate?: boolean }
+    ) => {
+      if (!opts?.immediate && transitionActiveRef.current) return;
       const current = saveRef.current;
       const decks = [...STARTER_DECKS, ...current.customDecks];
       const pDeck =
@@ -173,12 +247,22 @@ export default function App() {
         initialState,
         opponentSubtitle,
       };
-      sessionRef.current = nextSession;
-      setSession(nextSession);
-      setScreen('duel');
-      document.body.dataset.state = 'playing';
+      if (opts?.immediate) {
+        sessionRef.current = nextSession;
+        setSession(nextSession);
+        setScreen('duel');
+        document.body.dataset.state = 'playing';
+        return;
+      }
+      navigateToScreen('duel', {
+        allowSameScreen: true,
+        onCommit: () => {
+          sessionRef.current = nextSession;
+          setSession(nextSession);
+        },
+      });
     },
-    []
+    [navigateToScreen]
   );
 
   // Roguelike handlers (§11)
@@ -281,13 +365,16 @@ export default function App() {
       },
       roguelikeBonusAwarded: 0,
     };
-    sessionRef.current = nextSession;
-    setSession(nextSession);
-    setScreen('duel');
-    document.body.dataset.state = 'playing';
-  }, []);
+    navigateToScreen('duel', {
+      allowSameScreen: true,
+      onCommit: () => {
+        sessionRef.current = nextSession;
+        setSession(nextSession);
+      },
+    });
+  }, [navigateToScreen]);
 
-  // Internal URL query parameter triggers (?autostart=1, ?lab=1, ?art=1, ?roguelike=1)
+  // Internal URL query parameter triggers (?autostart=1, ?lab=1, ?art=1, ?roguelike=1) — initial mount skips artificial transition
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get('lab') === '1') {
@@ -303,7 +390,7 @@ export default function App() {
       setScreen('roguelike');
       document.body.dataset.state = 'title';
     } else if (params.get('autostart') === '1') {
-      startNewDuel(undefined, 'player');
+      startNewDuel(undefined, 'player', { immediate: true });
     }
     // Only run once on mount
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -513,228 +600,252 @@ export default function App() {
     [save.collection]
   );
 
-  if (screen === 'duel' && session) {
-    const rlContext: DuelRoguelikeContext | undefined = session.roguelike
-      ? {
-          stage: session.roguelike.stage,
-          nodeLabel: session.roguelike.nodeLabel,
-          opponentTitle: session.roguelike.opponentTitle,
-          strategyLabel: session.roguelike.strategyLabel,
-          isBoss: session.roguelike.isBoss,
-          completionBonusAwarded: session.roguelikeBonusAwarded ?? 0,
-          onReturnToMap: () => setScreen('roguelike'),
-        }
-      : undefined;
+  const isTransitioning = transition.phase !== 'idle';
 
-    return (
-      <DuelArena
-        matchId={session.matchId}
-        initialState={session.initialState}
-        opponentSubtitle={session.opponentSubtitle}
-        roguelikeContext={rlContext}
-        customArtMap={customArtMap}
-        audioEnabled={save.settings.audioEnabled}
-        animationSpeed={save.settings.animationSpeed}
-        reducedMotion={save.settings.reducedMotion}
-        onToggleAudio={() =>
-          handleUpdateSettings({ audioEnabled: !save.settings.audioEnabled })
-        }
-        onMatchFinished={handleMatchFinished}
-        onRestartMatch={() => startNewDuel()}
-        onExitToMenu={() => setScreen('title')}
-      />
-    );
-  }
-
-  if (screen === 'roguelike') {
-    return (
-      <RoguelikeView
-        points={save.points}
-        activeRun={save.activeRoguelikeRun}
-        history={save.roguelikeHistory}
-        availableDecks={allDecks}
-        selectedPlayerDeckId={save.selectedPlayerDeckId}
-        onSelectPlayerDeck={(id) =>
-          setSave((prev) => ({ ...prev, selectedPlayerDeckId: id }))
-        }
-        onStartNewRun={handleStartNewRoguelikeRun}
-        onAbandonRun={handleAbandonRoguelikeRun}
-        onStartBattle={handleStartRoguelikeBattle}
-        onBack={() => setScreen('title')}
-      />
-    );
-  }
-
-  if (screen === 'collection') {
-    return (
-      <CollectionAndDecksView
-        collection={save.collection}
-        customDecks={save.customDecks}
-        selectedPlayerDeckId={save.selectedPlayerDeckId}
-        customArtMap={customArtMap}
-        reducedMotion={save.settings.reducedMotion}
-        onSelectActiveDeck={(id) =>
-          setSave((prev) => ({ ...prev, selectedPlayerDeckId: id }))
-        }
-        onSaveCustomDeck={handleSaveCustomDeck}
-        onDeleteCustomDeck={handleDeleteCustomDeck}
-        onPlayWithDeck={(id) => {
-          setSave((prev) => {
-            const next = { ...prev, selectedPlayerDeckId: id };
-            saveRef.current = next;
-            return next;
-          });
-          startNewDuel(id);
-        }}
-        onBack={() => setScreen('title')}
-      />
-    );
-  }
-
-  if (screen === 'packs') {
-    return (
-      <PacksView
-        points={save.points}
-        collection={save.collection}
-        packHistory={save.packHistory}
-        customArtMap={customArtMap}
-        reducedMotion={save.settings.reducedMotion}
-        onPurchasePack={handlePurchasePack}
-        onBack={() => setScreen('title')}
-      />
-    );
-  }
-
-  if (screen === 'art_studio') {
-    return (
-      <ArtStudioView
-        customArtMap={customArtMap}
-        onSaveCustomArt={handleSaveCustomArt}
-        onDeleteCustomArt={handleDeleteCustomArt}
-        onBack={() => {
-          if (window.location.search.includes('art=1')) {
-            window.history.replaceState({}, '', window.location.pathname);
+  const renderActiveScreen = () => {
+    if (screen === 'duel' && session) {
+      const rlContext: DuelRoguelikeContext | undefined = session.roguelike
+        ? {
+            stage: session.roguelike.stage,
+            nodeLabel: session.roguelike.nodeLabel,
+            opponentTitle: session.roguelike.opponentTitle,
+            strategyLabel: session.roguelike.strategyLabel,
+            isBoss: session.roguelike.isBoss,
+            completionBonusAwarded: session.roguelikeBonusAwarded ?? 0,
+            onReturnToMap: () => navigateToScreen('roguelike'),
           }
-          setScreen('title');
-        }}
-      />
-    );
-  }
+        : undefined;
 
-  if (screen === 'tutorial') {
-    return <TutorialView onBack={() => setScreen('title')} />;
-  }
-
-  if (screen === 'history') {
-    return <HistoryView history={save.matchHistory} onBack={() => setScreen('title')} />;
-  }
-
-  if (screen === 'settings') {
-    return (
-      <SettingsView
-        save={save}
-        customArtCount={Object.keys(customArtMap).length}
-        onUpdateSettings={handleUpdateSettings}
-        onImportSave={(json) => {
-          const parsed = parseImportedSaveDetailed(json);
-          if (!parsed) return { ok: false, warnings: [] };
-          saveRef.current = parsed.save;
-          setSave(parsed.save);
-          return { ok: true, warnings: parsed.warnings };
-        }}
-        onClearCustomArt={handleClearCustomArt}
-        onResetProgress={() => {
-          const fresh = createDefaultSave();
-          saveRef.current = fresh;
-          setSave(fresh);
-          setScreen('title');
-        }}
-        onBack={() => setScreen('title')}
-      />
-    );
-  }
-
-  if (screen === 'fx_lab') {
-    return (
-      <VisualFxLab
-        customArtMap={customArtMap}
-        reducedMotion={save.settings.reducedMotion}
-        onBack={() => {
-          if (window.location.search.includes('lab=1')) {
-            window.history.replaceState({}, '', window.location.pathname);
+      return (
+        <DuelArena
+          matchId={session.matchId}
+          initialState={session.initialState}
+          opponentSubtitle={session.opponentSubtitle}
+          roguelikeContext={rlContext}
+          customArtMap={customArtMap}
+          audioEnabled={save.settings.audioEnabled}
+          animationSpeed={save.settings.animationSpeed}
+          reducedMotion={save.settings.reducedMotion}
+          globalTransitionActive={isTransitioning}
+          onToggleAudio={() =>
+            handleUpdateSettings({ audioEnabled: !save.settings.audioEnabled })
           }
-          setScreen('title');
-        }}
-      />
-    );
-  }
+          onMatchFinished={handleMatchFinished}
+          onRestartMatch={() => startNewDuel()}
+          onExitToMenu={() => navigateToScreen('title')}
+        />
+      );
+    }
 
-  if (screen === 'balance_lab') {
-    return (
-      <BalanceLabView
-        customDecks={save.customDecks}
-        onBack={() => {
-          if (window.location.search.includes('balance=1')) {
-            window.history.replaceState({}, '', window.location.pathname);
+    if (screen === 'roguelike') {
+      return (
+        <RoguelikeView
+          points={save.points}
+          activeRun={save.activeRoguelikeRun}
+          history={save.roguelikeHistory}
+          availableDecks={allDecks}
+          selectedPlayerDeckId={save.selectedPlayerDeckId}
+          onSelectPlayerDeck={(id) =>
+            setSave((prev) => ({ ...prev, selectedPlayerDeckId: id }))
           }
-          setScreen('title');
-        }}
-      />
-    );
-  }
+          onStartNewRun={handleStartNewRoguelikeRun}
+          onAbandonRun={handleAbandonRoguelikeRun}
+          onStartBattle={handleStartRoguelikeBattle}
+          onBack={() => navigateToScreen('title')}
+        />
+      );
+    }
 
-  const activeRoguelikeStage =
-    save.activeRoguelikeRun?.status === 'in_progress'
-      ? save.activeRoguelikeRun.currentStage
-      : null;
-
-  return (
-    <>
-      <TitleScreen
-        points={save.points}
-        ownedUniqueCount={ownedUniqueCount}
-        allDecks={allDecks}
-        selectedPlayerDeckId={save.selectedPlayerDeckId}
-        selectedAiDeckId={save.selectedAiDeckId}
-        aiOpponentMode={save.aiOpponentMode}
-        activeRoguelikeStage={activeRoguelikeStage}
-        onSelectPlayerDeck={(id) => {
-          setDeckErrorNotice(null);
-          setSave((prev) => ({ ...prev, selectedPlayerDeckId: id }));
-        }}
-        onSelectAiOpponentOption={(val) => {
-          if (val === '__random__') {
-            setSave((prev) => ({ ...prev, aiOpponentMode: 'random' }));
-          } else {
-            setSave((prev) => ({
-              ...prev,
-              aiOpponentMode: 'fixed',
-              selectedAiDeckId: val,
-            }));
-          }
-        }}
-        onStartDuel={() => startNewDuel()}
-        onOpenRoguelike={() => setScreen('roguelike')}
-        onOpenCollection={() => setScreen('collection')}
-        onOpenPacks={() => setScreen('packs')}
-        onOpenTutorial={() => setScreen('tutorial')}
-        onOpenHistory={() => setScreen('history')}
-        onOpenSettings={() => setScreen('settings')}
-        onOpenBalanceLab={() => setScreen('balance_lab')}
-        recoveredNotice={save.recoveredFromCorruption}
-        onDismissRecoveredNotice={() =>
-          setSave((prev) => ({ ...prev, recoveredFromCorruption: false }))
-        }
-        deckErrorNotice={deckErrorNotice}
-        onDismissDeckError={() => setDeckErrorNotice(null)}
-      />
-      {!save.onboardingCompleted && (
-        <StarterOnboardingOverlay
+    if (screen === 'collection') {
+      return (
+        <CollectionAndDecksView
+          collection={save.collection}
+          customDecks={save.customDecks}
+          selectedPlayerDeckId={save.selectedPlayerDeckId}
           customArtMap={customArtMap}
           reducedMotion={save.settings.reducedMotion}
-          onSelectStarter={handleClaimStarter}
+          onSelectActiveDeck={(id) =>
+            setSave((prev) => ({ ...prev, selectedPlayerDeckId: id }))
+          }
+          onSaveCustomDeck={handleSaveCustomDeck}
+          onDeleteCustomDeck={handleDeleteCustomDeck}
+          onPlayWithDeck={(id) => {
+            setSave((prev) => {
+              const next = { ...prev, selectedPlayerDeckId: id };
+              saveRef.current = next;
+              return next;
+            });
+            startNewDuel(id);
+          }}
+          onBack={() => navigateToScreen('title')}
         />
-      )}
-    </>
+      );
+    }
+
+    if (screen === 'packs') {
+      return (
+        <PacksView
+          points={save.points}
+          collection={save.collection}
+          packHistory={save.packHistory}
+          customArtMap={customArtMap}
+          reducedMotion={save.settings.reducedMotion}
+          onPurchasePack={handlePurchasePack}
+          onBack={() => navigateToScreen('title')}
+        />
+      );
+    }
+
+    if (screen === 'art_studio') {
+      return (
+        <ArtStudioView
+          customArtMap={customArtMap}
+          onSaveCustomArt={handleSaveCustomArt}
+          onDeleteCustomArt={handleDeleteCustomArt}
+          onBack={() => {
+            if (window.location.search.includes('art=1')) {
+              window.history.replaceState({}, '', window.location.pathname);
+            }
+            navigateToScreen('title');
+          }}
+        />
+      );
+    }
+
+    if (screen === 'tutorial') {
+      return <TutorialView onBack={() => navigateToScreen('title')} />;
+    }
+
+    if (screen === 'history') {
+      return <HistoryView history={save.matchHistory} onBack={() => navigateToScreen('title')} />;
+    }
+
+    if (screen === 'settings') {
+      return (
+        <SettingsView
+          save={save}
+          customArtCount={Object.keys(customArtMap).length}
+          onUpdateSettings={handleUpdateSettings}
+          onImportSave={(json) => {
+            const parsed = parseImportedSaveDetailed(json);
+            if (!parsed) return { ok: false, warnings: [] };
+            saveRef.current = parsed.save;
+            setSave(parsed.save);
+            return { ok: true, warnings: parsed.warnings };
+          }}
+          onClearCustomArt={handleClearCustomArt}
+          onResetProgress={() => {
+            navigateToScreen('title', {
+              onCommit: () => {
+                const fresh = createDefaultSave();
+                saveRef.current = fresh;
+                setSave(fresh);
+              },
+            });
+          }}
+          onBack={() => navigateToScreen('title')}
+        />
+      );
+    }
+
+    if (screen === 'fx_lab') {
+      return (
+        <VisualFxLab
+          customArtMap={customArtMap}
+          reducedMotion={save.settings.reducedMotion}
+          onBack={() => {
+            if (window.location.search.includes('lab=1')) {
+              window.history.replaceState({}, '', window.location.pathname);
+            }
+            navigateToScreen('title');
+          }}
+        />
+      );
+    }
+
+    if (screen === 'balance_lab') {
+      return (
+        <BalanceLabView
+          customDecks={save.customDecks}
+          onBack={() => {
+            if (window.location.search.includes('balance=1')) {
+              window.history.replaceState({}, '', window.location.pathname);
+            }
+            navigateToScreen('title');
+          }}
+        />
+      );
+    }
+
+    const activeRoguelikeStage =
+      save.activeRoguelikeRun?.status === 'in_progress'
+        ? save.activeRoguelikeRun.currentStage
+        : null;
+
+    return (
+      <>
+        <TitleScreen
+          points={save.points}
+          ownedUniqueCount={ownedUniqueCount}
+          allDecks={allDecks}
+          selectedPlayerDeckId={save.selectedPlayerDeckId}
+          selectedAiDeckId={save.selectedAiDeckId}
+          aiOpponentMode={save.aiOpponentMode}
+          activeRoguelikeStage={activeRoguelikeStage}
+          onSelectPlayerDeck={(id) => {
+            setDeckErrorNotice(null);
+            setSave((prev) => ({ ...prev, selectedPlayerDeckId: id }));
+          }}
+          onSelectAiOpponentOption={(val) => {
+            if (val === '__random__') {
+              setSave((prev) => ({ ...prev, aiOpponentMode: 'random' }));
+            } else {
+              setSave((prev) => ({
+                ...prev,
+                aiOpponentMode: 'fixed',
+                selectedAiDeckId: val,
+              }));
+            }
+          }}
+          onStartDuel={() => startNewDuel()}
+          onOpenRoguelike={() => navigateToScreen('roguelike')}
+          onOpenCollection={() => navigateToScreen('collection')}
+          onOpenPacks={() => navigateToScreen('packs')}
+          onOpenTutorial={() => navigateToScreen('tutorial')}
+          onOpenHistory={() => navigateToScreen('history')}
+          onOpenSettings={() => navigateToScreen('settings')}
+          onOpenBalanceLab={() => navigateToScreen('balance_lab')}
+          recoveredNotice={save.recoveredFromCorruption}
+          onDismissRecoveredNotice={() =>
+            setSave((prev) => ({ ...prev, recoveredFromCorruption: false }))
+          }
+          deckErrorNotice={deckErrorNotice}
+          onDismissDeckError={() => setDeckErrorNotice(null)}
+        />
+        {!save.onboardingCompleted && (
+          <StarterOnboardingOverlay
+            customArtMap={customArtMap}
+            reducedMotion={save.settings.reducedMotion}
+            onSelectStarter={handleClaimStarter}
+          />
+        )}
+      </>
+    );
+  };
+
+  return (
+    <div className="relative h-full w-full overflow-hidden bg-[#0D0E11]">
+      <div
+        className="h-full w-full"
+        aria-hidden={isTransitioning ? true : undefined}
+        inert={isTransitioning ? true : undefined}
+      >
+        {renderActiveScreen()}
+      </div>
+      <ScreenTransitionOverlay
+        state={transition}
+        reducedMotion={save.settings.reducedMotion}
+      />
+    </div>
   );
 }

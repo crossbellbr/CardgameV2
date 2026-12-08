@@ -2,11 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { STARTER_DECKS } from '../data/cards';
 import {
-  canRecycleSpell,
   createMatch,
   dispatchAction,
   getCurrentAtk,
   recalculateContinuousModifiers,
+  validateAction,
 } from './engine';
 import { decideAiAction } from './ai';
 import { GameState } from './types';
@@ -269,8 +269,8 @@ test('Response Card LIFO window: Contrapeso da Forja (#56) flips battle', () => 
   assert.equal(state.players.player.pv, 19);
 });
 
-test('Reciclagem allowed when dead instant & deck > 5, blocked when deck <= 5', () => {
-  let state = createMatch({
+test('Generic spell recycling (RECYCLE_SPELL) is permanently removed from state and validation', () => {
+  const state = createMatch({
     playerDeck: STARTER_DECKS[2].cards,
     aiDeck: STARTER_DECKS[0].cards,
     playerDeckName: 'P',
@@ -279,12 +279,13 @@ test('Reciclagem allowed when dead instant & deck > 5, blocked when deck <= 5', 
     forceFirstPlayer: 'player',
   });
   forceHand(state, 'player', [63]); // Quebra-Rocha (no enemy 6+ on board)
+  assert.equal('recycledThisTurn' in state.players.player, false);
   const instId = state.players.player.hand[0].instanceId;
-  assert.equal(canRecycleSpell(state, 'player', instId).valid, true);
-
-  // Shrink deck to 5 -> blocked!
-  state.players.player.deck = state.players.player.deck.slice(0, 5);
-  assert.equal(canRecycleSpell(state, 'player', instId).valid, false);
+  const check = validateAction(
+    state,
+    { type: 'RECYCLE_SPELL', player: 'player', handInstanceId: instId } as never,
+  );
+  assert.equal(check.valid, false);
 });
 
 test('Titã de Obsidiana (#25) + Oferenda de Rocha (#35) cancels 2 PV loss only', () => {

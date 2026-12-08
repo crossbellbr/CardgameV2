@@ -100,7 +100,6 @@ export interface PlayerState {
   normalSummonsUsed: number;
   maxNormalSummons: number;
   bonusActionUsed: boolean;
-  recycledThisTurn: boolean;
   movedAnyMonsterThisTurn: boolean;
   /** Oferenda de Rocha #35 active flag for next Titã de Obsidiana summon this turn. */
   rockOfferingCharges: number;
@@ -292,7 +291,8 @@ export type VisualEventType =
   | 'card-discarded'
   | 'counter-added'
   | 'monster-transformed'
-  | 'card-returned';
+  | 'card-returned'
+  | 'deck-shuffled';
 
 export interface VisualEvent {
   eventId: string;
@@ -372,7 +372,6 @@ export type GameAction =
   | { type: 'VOLUNTARY_MOVE'; player: PlayerId; fromCol: ColumnIndex; toCol: ColumnIndex }
   | { type: 'VOLUNTARY_SACRIFICE'; player: PlayerId; col: ColumnIndex }
   | { type: 'ACTIVATE_SPELL'; player: PlayerId; handInstanceId: string; target?: SpellTargetPayload }
-  | { type: 'RECYCLE_SPELL'; player: PlayerId; handInstanceId: string }
   | { type: 'USE_MONSTER_ABILITY'; player: PlayerId; col: ColumnIndex; targetCol: ColumnIndex }
   | { type: 'ENTER_COMBAT'; player: PlayerId }
   | { type: 'DECLARE_ATTACK'; player: PlayerId; col: ColumnIndex }

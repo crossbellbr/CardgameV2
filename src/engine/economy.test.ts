@@ -77,7 +77,7 @@ test('catalog integrity: 150 official cards, exact rarities, pools, parcels, and
   assert.equal(ARCHETYPE_INDEPENDENT_PARCELS.seiva.length, 7);
   assert.equal(parcelUnion.size, 42);
 
-  // Only the 6 Heroes have base ATK >= 7 (GDD §9.5)
+  // Heroes cap: only Heroes have base ATK >= 7 (#1 Colosso da Bigorna reduced 7 -> 6 in balance patch)
   const heroes = CARDS.filter((c) => c.isHero);
   assert.deepEqual(
     heroes.map((h) => h.id).sort((a, b) => a - b),
@@ -88,7 +88,8 @@ test('catalog integrity: 150 official cards, exact rarities, pools, parcels, and
       assert.ok(c.baseAtk <= 6, `Non-hero ${c.name} has baseAtk ${c.baseAtk} > 6`);
     }
     if (c.isHero) {
-      assert.ok((c.baseAtk ?? 0) >= 7);
+      const minHeroAtk = c.id === 1 ? 6 : 7;
+      assert.ok((c.baseAtk ?? 0) >= minHeroAtk, `Hero #${c.id} ${c.name} has baseAtk ${c.baseAtk} < ${minHeroAtk}`);
     }
   }
 });

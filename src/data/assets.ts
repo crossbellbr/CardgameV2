@@ -95,6 +95,15 @@ export const GENERATED_ASSETS = {
 } as const;
 
 /**
+ * Original transparent RGBA portraits for the two duelists (kept strictly separate
+ * from BUILTIN_CARD_ART and the 150-card CARD_ART_MANIFEST so painted card counts stay exact).
+ */
+export const DUELIST_PORTRAITS = {
+  player: '/src/assets/images/duelist_player_portrait.png',
+  ai: '/src/assets/images/duelist_opponent_portrait.png',
+} as const;
+
+/**
  * Integrated painted raster artwork indexed by official card ID (1..126).
  * Currently 75/126 cards have genuine static painted image files (all #01–#63 + 12 expansion cards).
  * Remaining 51 expansion cards stay honestly marked as `pending_illustration` in CARD_ART_MANIFEST.

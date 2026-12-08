@@ -303,7 +303,6 @@ function buildPlayerState(
     normalSummonsUsed: spec.normalSummonsUsed ?? 0,
     maxNormalSummons: spec.maxNormalSummons ?? 1,
     bonusActionUsed: spec.bonusActionUsed ?? false,
-    recycledThisTurn: false,
     movedAnyMonsterThisTurn: spec.movedAnyMonsterThisTurn ?? false,
     rockOfferingCharges: spec.rockOfferingCharges ?? 0,
   };

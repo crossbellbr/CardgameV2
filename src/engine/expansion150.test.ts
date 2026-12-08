@@ -12,7 +12,6 @@ import { CARD_ART_MANIFEST, PAINTED_CARD_IDS, PENDING_CARD_IDS } from '../data/a
 import { CARD_ART_PROMPTS } from '../data/cardArtPrompts';
 import { openPackTransaction, PACK_SPECS, validateDeck } from './economy';
 import {
-  canRecycleSpell,
   canSpellBeActivated,
   createMatch,
   dispatchAction,
@@ -495,28 +494,30 @@ test('Arqueiros #127-#138 core abilities and #133 -> #134 transformation pair', 
   s137 = act(s137, { type: 'NORMAL_SUMMON', player: 'player', handInstanceId: handId(s137, 'player', 137), col: 1 });
   assert.equal(s137.players.player.spells[0]!.counters, 2);
 
-  // #138 Guardião do Dossel: +1 ATK defending near Tree 2+ (stacks on top of #102 Muda stage 2+ adjacent +1)
+  // #138 Guardião do Dossel: +1 ATK defending near Tree 2+; #102 Muda adjacent aura now triggers at 3 counters
   const s138 = makeMatch(4029);
   const m138 = mkMonster(138, 'player', 1);
   s138.players.player.monsters[1] = m138;
   s138.players.player.spells[0] = mkSpell(102, 'player', 0, 1);
   assert.equal(getCombatAtk(s138, 'player', m138, { isAttacker: false, activeCombat: true }), 4);
   s138.players.player.spells[0]!.counters = 2;
-  assert.equal(getCombatAtk(s138, 'player', m138, { isAttacker: true, activeCombat: true }), 5); // 4 + 1 (#102 stage 2+)
+  assert.equal(getCombatAtk(s138, 'player', m138, { isAttacker: true, activeCombat: true }), 4); // #102 adjacent requires 3
+  assert.equal(getCombatAtk(s138, 'player', m138, { isAttacker: false, activeCombat: true }), 5); // 4 + 1 (#138 defending near Tree 2+)
+  s138.players.player.spells[0]!.counters = 3;
+  assert.equal(getCombatAtk(s138, 'player', m138, { isAttacker: true, activeCombat: true }), 5); // 4 + 1 (#102 stage 3 adjacent)
   assert.equal(getCombatAtk(s138, 'player', m138, { isAttacker: false, activeCombat: true }), 6); // 4 + 1 (#102) + 1 (#138 defending)
 });
 
 // ============================================================================
-// 4. ALL 6 ARQUEIRO INSTANT SPELLS (#139-#144) + RECYCLABILITY WITHOUT ARCHER
+// 4. ALL 6 ARQUEIRO INSTANT SPELLS (#139-#144) WITHOUT GENERIC RECYCLING
 // ============================================================================
 
-test('Instant Spells #139-#144 require matching-archetype Arqueiro, are recyclable without one, and resolve cleanly', () => {
+test('Instant Spells #139-#144 require matching-archetype Arqueiro, stay blocked without one, and resolve cleanly', () => {
   // #139 Recuperação da Bigorna
   let s139 = makeMatch(4030);
   forceHand(s139, 'player', [139]);
   s139.players.player.discard.push({ instanceId: 'd7', cardId: 7, ownerId: 'player', controllerId: 'player' });
   assert.equal(canSpellBeActivated(s139, 'player', 139).valid, false);
-  assert.equal(canRecycleSpell(s139, 'player', handId(s139, 'player', 139)).valid, true);
   // Wrong archetype Arqueiro (#129 Vigília) still blocked!
   s139.players.player.monsters[0] = mkMonster(129, 'player', 0);
   assert.equal(canSpellBeActivated(s139, 'player', 139).valid, false);
@@ -622,9 +623,10 @@ test('Response cards #145-#150 including #145 vs combat debuff (#134) and single
   assert.equal(getCurrentAtk(s149.players.ai.monsters[0]!), 1, 'Other monster in col 0 still got -1');
 
   // #146 Cinza que Amortece: removes 1 counter from Pira in same col for +2 combat ATK defending
+  // (With #22 threshold lowered to 2 counters, an active Pira sits at 0-1 counters before detonating.)
   let s146 = makeMatch(4042, 'ai');
   s146.players.player.monsters[0] = mkMonster(129, 'player', 0, true); // Vigília 3 ATK
-  s146.players.player.spells[0] = mkSpell(22, 'player', 0, 2);
+  s146.players.player.spells[0] = mkSpell(22, 'player', 0, 1);
   s146.players.ai.monsters[0] = mkMonster(38, 'ai', 0, true); // Lobo 4 ATK
   forceHand(s146, 'player', [146]);
   forceHand(s146, 'ai', []);
@@ -632,7 +634,7 @@ test('Response cards #145-#150 including #145 vs combat debuff (#134) and single
   s146 = act(s146, { type: 'DECLARE_ATTACK', player: 'ai', col: 0 });
   s146 = act(s146, { type: 'ACTIVATE_RESPONSE', player: 'player', handInstanceId: handId(s146, 'player', 146) });
   assert.equal(s146.players.player.monsters[0]?.cardId, 129); // 3+2=5 beats 4
-  assert.equal(s146.players.player.spells[0]!.counters, 2, '2 - 1 cost + 1 from destroying Lobo in combat = 2');
+  assert.equal(s146.players.player.spells[0]!.counters, 1, '1 - 1 cost + 1 from destroying Lobo in combat = 1');
 
   // #147 Reflexo da Forma Plena: +2 def ATK on transformed Miríades only
   let s147 = makeMatch(4043, 'ai');

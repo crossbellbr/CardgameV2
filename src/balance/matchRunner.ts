@@ -3,7 +3,6 @@ import { decideAiAction } from '../engine/ai';
 import { createSeededRng, generateOpponentDeck } from '../engine/deckGenerator';
 import { validateDeck } from '../engine/economy';
 import {
-  canRecycleSpell,
   canSpellBeActivated,
   COLUMNS,
   createMatch,
@@ -508,7 +507,6 @@ export function runSingleMatch(job: MatchJob): SingleMatchTelemetry {
   const countedActionOpp = new Set<string>();
   const finalizedActionOpp = new Set<string>();
   const playedThisTurn = new Set<string>();
-  const recycledThisTurn = new Set<string>();
   const countedRespCompat = new Set<string>();
   const countedRespLegal = new Set<string>();
   const activeRespSnapshots = new Map<string, PendingResponseSnapshot>();
@@ -554,7 +552,7 @@ export function runSingleMatch(job: MatchJob): SingleMatchTelemetry {
       const instId = parts[2];
       const cardId = Number(parts[3]);
       const instKey = `${turnKey}:${instId}`;
-      if (playedThisTurn.has(instKey) || recycledThisTurn.has(instKey)) continue;
+      if (playedThisTurn.has(instKey)) continue;
 
       const row = getOrCreateContrib(contrib[leavingPlayer], cardId);
       if (!handInstanceIds.has(instId)) {
@@ -876,17 +874,12 @@ export function runSingleMatch(job: MatchJob): SingleMatchTelemetry {
     if (
       action.type === 'NORMAL_SUMMON' ||
       action.type === 'ACTIVATE_SPELL' ||
-      action.type === 'RECYCLE_SPELL' ||
       action.type === 'ACTIVATE_RESPONSE'
     ) {
       const found = state.players[actor].hand.find((c) => c.instanceId === action.handInstanceId);
       playedCardId = found?.cardId ?? null;
       if (found) {
-        if (action.type === 'RECYCLE_SPELL') {
-          recycledThisTurn.add(`${curTurnKey}:${found.instanceId}`);
-        } else {
-          playedThisTurn.add(`${curTurnKey}:${found.instanceId}`);
-        }
+        playedThisTurn.add(`${curTurnKey}:${found.instanceId}`);
       }
     }
 
@@ -940,10 +933,6 @@ export function runSingleMatch(job: MatchJob): SingleMatchTelemetry {
       const row = getOrCreateContrib(contrib[actor], playedCardId);
       row.played += 1;
       if (row.legalOpportunities < row.played) row.legalOpportunities = row.played;
-    } else if (action.type === 'RECYCLE_SPELL' && playedCardId !== null) {
-      // Ensure canRecycleSpell tracked
-      void canRecycleSpell;
-      getOrCreateContrib(contrib[actor], playedCardId).recycled += 1;
     }
 
     const preCombatAtkCard =

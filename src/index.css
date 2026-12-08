@@ -1148,7 +1148,245 @@
   animation: artLightboxPanelOut 160ms ease-in forwards;
 }
 
+/*
+ * =========================================================================
+ * Reforma Integral — Transição global, entrada da arena, pilhas, PV e IA
+ * Compositor-only (transform / opacity), zero bounce cartunesco, zero flash.
+ * =========================================================================
+ */
+@keyframes hollowStarSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes astrolabeCounterSpin {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+.anim-hollow-star-spin {
+  animation: hollowStarSpin 9.5s linear infinite;
+  will-change: transform;
+}
+
+.anim-astrolabe-counter {
+  animation: astrolabeCounterSpin 20s linear infinite;
+  will-change: transform;
+}
+
+/* 16-zone physical board assembly (C1->C4->C2->C3, left/right slide) */
+.arena-zone-slot {
+  transition-property: transform, opacity;
+  transition-duration: 360ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform, opacity;
+}
+
+.arena-zone-slot.is-zone-hidden {
+  opacity: 0;
+  transform: translate3d(var(--zone-enter-x, -45px), 0, 0);
+  pointer-events: none;
+}
+
+.arena-zone-slot.is-zone-seated {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+.arena-zone-label-layer {
+  transition: opacity 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.arena-zone-label-layer.is-label-hidden {
+  opacity: 0;
+}
+
+.arena-zone-label-layer.is-label-visible {
+  opacity: 1;
+}
+
+/* Duelist Versus intro plate */
+@keyframes versusPlateIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes versusLeftIn {
+  from {
+    opacity: 0;
+    transform: translate3d(-26px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes versusRightIn {
+  from {
+    opacity: 0;
+    transform: translate3d(26px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.anim-versus-plate-in {
+  animation: versusPlateIn 460ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.anim-versus-left-in {
+  animation: versusLeftIn 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.anim-versus-right-in {
+  animation: versusRightIn 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Physical deck riffle / shuffle pulse on real deck-shuffled VisualEvent */
+@keyframes deckShuffleTop {
+  0% { transform: translate3d(0, 0, 0) rotate(0deg); }
+  20% { transform: translate3d(-11px, -3px, 0) rotate(-3.2deg); }
+  45% { transform: translate3d(9px, -2px, 0) rotate(2.6deg); }
+  70% { transform: translate3d(-6px, -1px, 0) rotate(-1.6deg); }
+  100% { transform: translate3d(0, 0, 0) rotate(0deg); }
+}
+
+@keyframes deckShuffleMid {
+  0% { transform: translate3d(0, 0, 0) rotate(0deg); }
+  22% { transform: translate3d(10px, -1px, 0) rotate(2.8deg); }
+  48% { transform: translate3d(-9px, -2px, 0) rotate(-2.4deg); }
+  75% { transform: translate3d(5px, 0, 0) rotate(1.2deg); }
+  100% { transform: translate3d(0, 0, 0) rotate(0deg); }
+}
+
+.anim-deck-shuffle-top {
+  animation: deckShuffleTop 540ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.anim-deck-shuffle-mid {
+  animation: deckShuffleMid 540ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+/* Smooth PV bar & floating PV deltas (scaled by magnitude, ZERO bar shake, ZERO white flash) */
+.pv-bar-smooth {
+  transition: width 840ms cubic-bezier(0.22, 1, 0.36, 1), background-color 420ms ease;
+}
+
+@keyframes pvDeltaFloatLight {
+  0% { opacity: 0; transform: translate3d(0, 6px, 0) scale(0.92); }
+  18% { opacity: 1; transform: translate3d(0, -2px, 0) scale(1); }
+  80% { opacity: 1; transform: translate3d(0, -18px, 0) scale(1); }
+  100% { opacity: 0; transform: translate3d(0, -28px, 0) scale(0.96); }
+}
+
+@keyframes pvDeltaFloatMedium {
+  0% { opacity: 0; transform: translate3d(0, 8px, 0) scale(0.86); }
+  16% { opacity: 1; transform: translate3d(0, -4px, 0) scale(1.08); }
+  78% { opacity: 1; transform: translate3d(0, -24px, 0) scale(1.02); }
+  100% { opacity: 0; transform: translate3d(0, -38px, 0) scale(0.98); }
+}
+
+@keyframes pvDeltaFloatHeavy {
+  0% { opacity: 0; transform: translate3d(0, 10px, 0) scale(0.8); }
+  15% { opacity: 1; transform: translate3d(0, -6px, 0) scale(1.18); }
+  30% { opacity: 1; transform: translate3d(0, -11px, 0) scale(1.08); }
+  80% { opacity: 1; transform: translate3d(0, -32px, 0) scale(1.06); }
+  100% { opacity: 0; transform: translate3d(0, -48px, 0) scale(1); }
+}
+
+.anim-pv-float-light {
+  animation: pvDeltaFloatLight 1100ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.anim-pv-float-medium {
+  animation: pvDeltaFloatMedium 1280ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.anim-pv-float-heavy {
+  animation: pvDeltaFloatHeavy 1480ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Subtle duelist portrait damage / heal pulse (no harsh white flash, no screen shake) */
+@keyframes portraitReactDamage {
+  0% { transform: scale(1); filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.72)); }
+  25% { transform: scale(0.965); filter: drop-shadow(0 0 14px rgba(176, 68, 52, 0.75)) saturate(0.75); }
+  100% { transform: scale(1); filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.72)); }
+}
+
+@keyframes portraitReactHeal {
+  0% { transform: scale(1); filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.72)); }
+  30% { transform: scale(1.03); filter: drop-shadow(0 0 14px rgba(129, 167, 160, 0.68)); }
+  100% { transform: scale(1); filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.72)); }
+}
+
+.anim-portrait-damage {
+  animation: portraitReactDamage 620ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.anim-portrait-heal {
+  animation: portraitReactHeal 680ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Engraved dialogue plate */
+@keyframes dialoguePlateEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 4px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.anim-dialogue-plate {
+  animation: dialoguePlateEnter 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Ambient active-side lighting veil (behind cards/zones, 4-8% desaturated tint) */
+.arena-ambient-half {
+  transition: opacity 520ms cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+/* AI telegraphed face-down card anticipation glow */
+.ai-card-telegraph {
+  box-shadow:
+    0 10px 26px rgba(0, 0, 0, 0.78),
+    0 0 0 1.5px rgba(214, 138, 102, 0.85),
+    0 0 18px rgba(176, 86, 62, 0.48);
+}
+
 /* Reduced motion honors both OS preference and in-app setting (.reduced-motion class) */
+.reduced-motion .anim-hollow-star-spin,
+.reduced-motion .anim-astrolabe-counter,
+.reduced-motion .anim-versus-plate-in,
+.reduced-motion .anim-versus-left-in,
+.reduced-motion .anim-versus-right-in,
+.reduced-motion .anim-deck-shuffle-top,
+.reduced-motion .anim-deck-shuffle-mid,
+.reduced-motion .anim-portrait-damage,
+.reduced-motion .anim-portrait-heal,
+.reduced-motion .anim-dialogue-plate,
 .reduced-motion .anim-idle-monster,
 .reduced-motion .anim-idle-spell,
 .reduced-motion .anim-ready-float,
@@ -1176,11 +1414,30 @@
   animation: none !important;
   will-change: auto !important;
 }
+.reduced-motion .arena-zone-slot {
+  transition-duration: 120ms !important;
+}
+.reduced-motion .arena-zone-slot.is-zone-hidden {
+  transform: none !important;
+}
+.reduced-motion .pv-bar-smooth {
+  transition-duration: 240ms !important;
+}
 .reduced-motion .card-rarity-sweep {
   display: none !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .anim-hollow-star-spin,
+  .anim-astrolabe-counter,
+  .anim-versus-plate-in,
+  .anim-versus-left-in,
+  .anim-versus-right-in,
+  .anim-deck-shuffle-top,
+  .anim-deck-shuffle-mid,
+  .anim-portrait-damage,
+  .anim-portrait-heal,
+  .anim-dialogue-plate,
   .anim-summon,
   .anim-summon-heavy,
   .anim-board-ripple,
@@ -1220,6 +1477,15 @@
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     will-change: auto !important;
+  }
+  .arena-zone-slot {
+    transition-duration: 80ms !important;
+  }
+  .arena-zone-slot.is-zone-hidden {
+    transform: none !important;
+  }
+  .pv-bar-smooth {
+    transition-duration: 180ms !important;
   }
   .anim-ready-float {
     animation: none !important;

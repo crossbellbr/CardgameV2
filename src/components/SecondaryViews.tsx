@@ -48,27 +48,23 @@ export const TutorialView: React.FC<{ onBack: () => void }> = ({ onBack }) => {
       body: 'Cada Invocação suporta no máximo 1 modificador persistente de ATK por vez (Equipamento, aura contínua ou magia até o fim do turno). Bônus ou penalidades exclusivos de combate somam normalmente e não ocupam o espaço de modificador persistente.',
     },
     {
-      title: '9. Reciclagem de Magia Morta',
-      body: 'Uma vez por turno, se o seu deck ainda tiver mais de 5 cartas, você pode descartar 1 Magia Instantânea da mão (exceto Cartas Resposta) que não possa ser legalmente ativada no momento para comprar 1 carta.',
-    },
-    {
-      title: '10. Cartas Resposta (Pilha LIFO)',
+      title: '9. Cartas Resposta (Pilha LIFO)',
       body: 'Cartas Resposta ficam na mão e só podem ser ativadas quando o gatilho indicado ocorrer (ataque declarado, Mover por efeito, destruição por efeito, invocação de Herói ou redução de ATK). Elas se resolvem da última ativada para a primeira (LIFO), com no máximo 1 cópia de cada nome por evento.',
     },
     {
-      title: '11. Heróis e Limites de Deck',
+      title: '10. Heróis e Limites de Deck',
       body: 'Todo deck contém exatamente 30 cartas: até 2 cópias de cada carta não-Herói e no máximo 1 Herói Lendário no total. Os seis arquétipos (Ferrúneos, Vigília de Véspera, Despertos de Orun, Miríades, Companhia do Elo e Círculo da Seiva) podem ser combinados livremente com cartas Independentes.',
     },
     {
-      title: '12. Economia, Coleção e Progressão Local',
+      title: '11. Economia, Coleção e Progressão Local',
       body: 'No primeiro acesso, você escolhe 1 dos 7 decks iniciais para formar sua coleção inicial. Os demais decks iniciais continuam gratuitos como decks prontos apenas para jogar. Partidas concluídas concedem Pontos: 100 por vitória, 60 por empate, 40 por derrota e 0 por abandono. Use Pontos para abrir Pacote Geral (350), Independente (600) ou de Arquétipo (700).',
     },
     {
-      title: '13. Invocação vs. Classe e Controles',
+      title: '12. Invocação vs. Classe e Controles',
       body: 'Invocação é a categoria da unidade. Apenas Invocações possuem Classe (Guardião, Guerreiro, Mago, Ladino, Monstro ou Arqueiro); Magias e Cartas Resposta nunca possuem Classe. Durante o duelo, você pode arrastar qualquer carta jogável da mão diretamente até a zona destacada ou usar clique e teclado.',
     },
     {
-      title: '14. Jornada da Estrela Oca (Modo Roguelike)',
+      title: '13. Jornada da Estrela Oca (Modo Roguelike)',
       body: 'Encare uma sequência ramificada de 5 etapas contra adversários com decks gerados aleatoriamente a partir de todo o catálogo de 150 cartas. Concluir a 5.ª etapa concede +100 Pontos de bônus além das recompensas normais de partida.',
     },
     {
