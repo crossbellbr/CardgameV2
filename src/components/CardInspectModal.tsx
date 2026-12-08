@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { X } from 'lucide-react';
+import { Check, Lock, Sparkles, X } from 'lucide-react';
 import {
   ARCHETYPE_META,
   CardDefinition,
@@ -11,13 +11,22 @@ import {
   RARITY_META,
 } from '../data/cards';
 import { BUILTIN_CARD_ART } from '../data/assets';
+import {
+  ActiveCardFinish,
+  CARD_FINISH_META,
+  CARD_FINISH_UNLOCK_COST,
+  CardFinishId,
+  getCardAvailableFinishes,
+} from '../data/cardFinishes';
 import { extractCardKeywords, type KeywordId } from '../data/glossary';
 import { FieldMonster } from '../engine/types';
 import { getCurrentAtk } from '../engine/engine';
+import { soundFx } from '../utils/audio';
 import { GameCard } from './GameCard';
 import { CardArtwork } from './CardArtwork';
 import { ArchetypeCrest, RaritySealIcon, ResponseReturnArrowIcon } from './GameIcons';
 import { GlossaryDirectory, KeywordCalloutStack, KeywordText } from './KeywordText';
+import { VariantConversionOverlay } from './VariantConversionOverlay';
 import { getEquipmentAbilityMeta } from '../vfx/frente2Logic';
 
 interface CardInspectModalProps {
@@ -34,6 +43,15 @@ interface CardInspectModalProps {
   } | null;
   /** Enables clicking the card's artwork area inside the inspection modal to open the full uncut illustration lightbox (Collection). */
   enableArtExpand?: boolean;
+  /** Cosmetic UR finish to display on the inspected card ('normal' for AI cards). */
+  finishId?: ActiveCardFinish | null;
+  /** Enables the VARIANTES panel (Collection & Shop only; MUST stay false for duel opponent cards). */
+  enableVariants?: boolean;
+  unlockedFinishes?: readonly CardFinishId[];
+  selectedFinish?: ActiveCardFinish;
+  points?: number;
+  onSelectFinish?: (cardId: number, finishId: CardFinishId | 'normal') => void;
+  onUnlockFinish?: (cardId: number, finishId: CardFinishId) => { ok: boolean; error?: string };
   reducedMotion?: boolean;
   onClose: () => void;
 }
@@ -48,12 +66,25 @@ export const CardInspectModal: React.FC<CardInspectModalProps> = ({
   ownedCount,
   equipmentContext = null,
   enableArtExpand = false,
+  finishId = 'normal',
+  enableVariants = false,
+  unlockedFinishes = [],
+  selectedFinish = 'normal',
+  points = 0,
+  onSelectFinish,
+  onUnlockFinish,
   reducedMotion = false,
   onClose,
 }) => {
   const [lightboxPhase, setLightboxPhase] = useState<'closed' | 'open' | 'closing'>('closed');
   const [fullArtFailed, setFullArtFailed] = useState(false);
   const [glossaryOpenId, setGlossaryOpenId] = useState<KeywordId | null>(null);
+  const [variantsOpen, setVariantsOpen] = useState(false);
+  const [previewFinish, setPreviewFinish] = useState<ActiveCardFinish | null>(null);
+  const [confirmUnlockFinish, setConfirmUnlockFinish] = useState<CardFinishId | null>(null);
+  const [variantError, setVariantError] = useState<string | null>(null);
+  const [convertingFinish, setConvertingFinish] = useState<CardFinishId | null>(null);
+  const unlockGuardRef = useRef(false);
   const closeTimerRef = useRef<number | null>(null);
   const artTriggerRef = useRef<HTMLButtonElement | null>(null);
   const lightboxCloseBtnRef = useRef<HTMLButtonElement | null>(null);
@@ -65,12 +96,17 @@ export const CardInspectModal: React.FC<CardInspectModalProps> = ({
     }
   }, []);
 
-  // Reset expanded artwork state whenever card changes or modal closes
+  // Reset expanded artwork & variant preview state whenever card changes or modal closes
   useEffect(() => {
     clearCloseTimer();
     setLightboxPhase('closed');
     setFullArtFailed(false);
     setGlossaryOpenId(null);
+    setVariantsOpen(false);
+    setPreviewFinish(null);
+    setConfirmUnlockFinish(null);
+    setVariantError(null);
+    setConvertingFinish(null);
   }, [card?.id, customArtUrl, clearCloseTimer]);
 
   useEffect(() => clearCloseTimer, [clearCloseTimer]);
@@ -115,6 +151,11 @@ export const CardInspectModal: React.FC<CardInspectModalProps> = ({
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.stopPropagation();
+        if (convertingFinish) return;
+        if (confirmUnlockFinish) {
+          setConfirmUnlockFinish(null);
+          return;
+        }
         if (lightboxPhase !== 'closed') {
           closeLightbox();
           return;
@@ -128,7 +169,7 @@ export const CardInspectModal: React.FC<CardInspectModalProps> = ({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [card, lightboxPhase, glossaryOpenId, closeLightbox, onClose]);
+  }, [card, convertingFinish, confirmUnlockFinish, lightboxPhase, glossaryOpenId, closeLightbox, onClose]);
 
   if (!card) return null;
 
@@ -147,6 +188,33 @@ export const CardInspectModal: React.FC<CardInspectModalProps> = ({
     : BUILTIN_CARD_ART[card.id]
     ? 'Arte pintada integrada'
     : 'Pendente de ilustração (vetorial provisória)';
+
+  const availableFinishes = getCardAvailableFinishes(card.id);
+  const canShowVariants = enableVariants && availableFinishes.length > 0;
+  const activeDisplayFinish: ActiveCardFinish =
+    previewFinish ?? (finishId && finishId !== 'normal' ? finishId : selectedFinish ?? 'normal');
+  const ownsCard = ownedCount === undefined ? true : ownedCount >= 1;
+
+  const handleConfirmUnlock = (targetFinish: CardFinishId) => {
+    if (!onUnlockFinish || unlockGuardRef.current) return;
+    unlockGuardRef.current = true;
+    setVariantError(null);
+    try {
+      const res = onUnlockFinish(card.id, targetFinish);
+      if (!res.ok) {
+        setVariantError(res.error ?? 'Não foi possível desbloquear esta variante.');
+        setConfirmUnlockFinish(null);
+        return;
+      }
+      setConfirmUnlockFinish(null);
+      setPreviewFinish(targetFinish);
+      setConvertingFinish(targetFinish);
+    } finally {
+      window.setTimeout(() => {
+        unlockGuardRef.current = false;
+      }, 220);
+    }
+  };
 
   return (
     <>
@@ -172,22 +240,60 @@ export const CardInspectModal: React.FC<CardInspectModalProps> = ({
             <X size={16} />
           </button>
 
-          {/* Full inspect card (canonical 5:7.1 ratio) */}
-          <div className="w-[260px] aspect-[5/7.1] mx-auto shrink-0">
-            <GameCard
-              card={card}
-              size="inspect"
-              customArtUrl={customArtUrl}
-              reducedMotion={reducedMotion}
-              currentAtk={currentAtk}
-              combatAtkDelta={
-                fieldMonster && combatAtk !== undefined && combatAtk !== null && currentAtk !== null
-                  ? combatAtk - currentAtk
-                  : 0
-              }
-              onArtClick={enableArtExpand ? openLightbox : undefined}
-              artButtonRef={enableArtExpand ? artTriggerRef : undefined}
-            />
+          {/* Full inspect card (canonical 5:7.1 ratio) + VARIANTES toggle */}
+          <div className="w-[260px] mx-auto shrink-0 flex flex-col gap-2.5">
+            <div className="w-[260px] aspect-[5/7.1]">
+              <GameCard
+                card={card}
+                size="inspect"
+                customArtUrl={customArtUrl}
+                finishId={activeDisplayFinish}
+                allowLockedFinishPreview={canShowVariants && activeDisplayFinish !== 'normal'}
+                reducedMotion={reducedMotion}
+                currentAtk={currentAtk}
+                combatAtkDelta={
+                  fieldMonster && combatAtk !== undefined && combatAtk !== null && currentAtk !== null
+                    ? combatAtk - currentAtk
+                    : 0
+                }
+                onArtClick={enableArtExpand ? openLightbox : undefined}
+                artButtonRef={enableArtExpand ? artTriggerRef : undefined}
+              />
+            </div>
+
+            {previewFinish && previewFinish !== selectedFinish && (
+              <p className="text-center text-[10.5px] text-[#E6CFA0]">
+                Prévia:{' '}
+                <strong>
+                  {previewFinish === 'normal' ? 'Normal' : CARD_FINISH_META[previewFinish].label}
+                </strong>
+                {previewFinish !== 'normal' && !unlockedFinishes.includes(previewFinish)
+                  ? ' (bloqueada)'
+                  : ''}
+              </p>
+            )}
+
+            {canShowVariants && (
+              <button
+                type="button"
+                data-testid="inspect-variants-toggle"
+                onClick={() => {
+                  soundFx.play('click');
+                  setVariantsOpen((v) => !v);
+                  setVariantError(null);
+                }}
+                className={`w-full inline-flex items-center justify-center gap-2 px-3 py-2 border text-[11px] font-display font-semibold uppercase tracking-[0.16em] transition-colors cursor-pointer ${
+                  variantsOpen
+                    ? 'bg-[#251D13] border-[#F2C97D] text-[#F5E0B5]'
+                    : 'bg-[#171920] border-[#8D7856]/65 text-[#E5D7BC] hover:border-[#F2B45B]'
+                }`}
+              >
+                <Sparkles size={12} className="text-[#F2C97D]" />
+                <span>
+                  Variantes ({unlockedFinishes.length}/{availableFinishes.length} UR)
+                </span>
+              </button>
+            )}
           </div>
 
           {/* Literal GDD details & live field breakdown */}
@@ -377,6 +483,221 @@ export const CardInspectModal: React.FC<CardInspectModalProps> = ({
                   )}
                 </div>
               )}
+              {/* Cosmetic UR VARIANTES Panel (§8 & §11) — only for cataloged cards in Collection/Shop */}
+              {canShowVariants && variantsOpen && (
+                <div
+                  data-testid="variants-panel"
+                  className="border-t border-[#8D7856]/45 pt-3 space-y-2.5 text-xs"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="font-display font-semibold uppercase tracking-[0.16em] text-[11px] text-[#F2D29B] flex items-center gap-1.5">
+                      <Sparkles size={12} />
+                      <span>Acabamentos Cosméticos (UR)</span>
+                    </h3>
+                    <span className="text-[10.5px] tabular-nums text-[#B4AA98]">
+                      Saldo: <strong className="text-[#F4DDA8]">{points.toLocaleString('pt-BR')} pts</strong>
+                    </span>
+                  </div>
+
+                  {!ownsCard && (
+                    <p className="text-[11px] text-[#D9A99C] bg-[#241615] border border-[#9E5245]/45 px-2.5 py-1.5">
+                      Você pode visualizar as prévias abaixo, mas precisa possuir ao menos 1 cópia
+                      desta carta na coleção para desbloquear ou equipar variantes UR.
+                    </p>
+                  )}
+
+                  {variantError && (
+                    <p role="alert" className="text-[11px] text-[#F2B8AC] bg-[#2B1615] border border-[#B85746]/60 px-2.5 py-1.5">
+                      {variantError}
+                    </p>
+                  )}
+
+                  <div className="space-y-1.5">
+                    {/* Normal finish row */}
+                    <div
+                      className={`flex items-center justify-between gap-2 p-2 border bg-[#0E1016] ${
+                        activeDisplayFinish === 'normal'
+                          ? 'border-[#C59B57]/75'
+                          : 'border-white/10'
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setPreviewFinish('normal')}
+                        className="flex items-center gap-2.5 min-w-0 text-left flex-1 cursor-pointer"
+                      >
+                        <span className="w-6 h-6 shrink-0 border border-white/25 ur-swatch-normal" />
+                        <div className="min-w-0">
+                          <p className="text-[12px] font-medium text-[#F1EAE0]">Normal</p>
+                          <p className="text-[10px] text-[#8F8779] truncate">
+                            Acabamento clássico oficial
+                          </p>
+                        </div>
+                      </button>
+                      {selectedFinish === 'normal' ? (
+                        <span className="inline-flex items-center gap-1 px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-[#9ECFC5]">
+                          <Check size={11} />
+                          Ativa
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          data-testid="select-finish-normal"
+                          disabled={!onSelectFinish}
+                          onClick={() => {
+                            soundFx.play('click');
+                            onSelectFinish?.(card.id, 'normal');
+                            setPreviewFinish('normal');
+                          }}
+                          className="px-2.5 py-1 bg-[#1B2028] border border-white/18 text-[10.5px] font-medium text-[#ECE4D4] hover:border-[#C59B57] cursor-pointer"
+                        >
+                          Selecionar
+                        </button>
+                      )}
+                    </div>
+
+                    {/* Cataloged UR finish rows */}
+                    {availableFinishes.map((fid) => {
+                      const fm = CARD_FINISH_META[fid];
+                      const isUnlocked = unlockedFinishes.includes(fid);
+                      const isActive = selectedFinish === fid && isUnlocked;
+                      const isPreviewed = activeDisplayFinish === fid;
+                      const canAfford = points >= CARD_FINISH_UNLOCK_COST;
+                      const canUnlock = ownsCard && !isUnlocked && canAfford && Boolean(onUnlockFinish);
+
+                      return (
+                        <div
+                          key={fid}
+                          data-testid={`variant-row-${fid}`}
+                          className={`flex flex-wrap items-center justify-between gap-2 p-2 border bg-[#0E1016] ${
+                            isPreviewed ? 'border-[#F2C97D]/80' : 'border-white/10'
+                          }`}
+                        >
+                          <button
+                            type="button"
+                            data-testid={`preview-finish-${fid}`}
+                            onClick={() => {
+                              soundFx.play('click');
+                              setPreviewFinish(fid);
+                            }}
+                            className="flex items-center gap-2.5 min-w-[165px] text-left flex-1 cursor-pointer"
+                          >
+                            <span className={`w-6 h-6 shrink-0 border border-white/30 ${fm.swatchClass}`} />
+                            <div className="min-w-0">
+                              <p className="text-[12px] font-semibold text-[#F4EDE0] flex items-center gap-1.5 whitespace-nowrap">
+                                <span>{fm.label}</span>
+                                {!isUnlocked && <Lock size={10} className="text-[#9E9482] shrink-0" />}
+                              </p>
+                              <p className="text-[10px] text-[#9A9182] leading-snug">{fm.tagline}</p>
+                            </div>
+                          </button>
+
+                          {isUnlocked ? (
+                            isActive ? (
+                              <span className="inline-flex items-center gap-1 px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-[#F2C97D]">
+                                <Check size={11} />
+                                Ativa
+                              </span>
+                            ) : (
+                              <button
+                                type="button"
+                                data-testid={`select-finish-${fid}`}
+                                disabled={!onSelectFinish}
+                                onClick={() => {
+                                  soundFx.play('click');
+                                  onSelectFinish?.(card.id, fid);
+                                  setPreviewFinish(fid);
+                                }}
+                                className="px-2.5 py-1 bg-[#221C12] border border-[#C59B57]/75 text-[10.5px] font-semibold text-[#F4DFB4] hover:border-[#F2C97D] cursor-pointer"
+                              >
+                                Selecionar
+                              </button>
+                            )
+                          ) : (
+                            <button
+                              type="button"
+                              data-testid={`unlock-finish-${fid}`}
+                              disabled={!canUnlock}
+                              onClick={() => {
+                                soundFx.play('click');
+                                setPreviewFinish(fid);
+                                setVariantError(null);
+                                setConfirmUnlockFinish(fid);
+                              }}
+                              title={
+                                !ownsCard
+                                  ? 'Requer possuir ao menos 1 cópia desta carta'
+                                  : !canAfford
+                                  ? `Necessário ${CARD_FINISH_UNLOCK_COST.toLocaleString('pt-BR')} Pontos`
+                                  : `Desbloquear ${fm.label}`
+                              }
+                              className={`px-2.5 py-1 border text-[10.5px] font-semibold tabular-nums transition-colors ${
+                                canUnlock
+                                  ? 'bg-[#A85E32] border-[#F2B45B] text-[#0D0E11] hover:bg-[#BE6D3C] cursor-pointer'
+                                  : 'bg-[#171920] border-white/12 text-[#7B7468] cursor-not-allowed'
+                              }`}
+                            >
+                              Desbloquear (20.000 Pts)
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* Confirmation Panel before atomic 20.000-point charge */}
+                  {confirmUnlockFinish && (
+                    <div
+                      data-testid="variant-unlock-confirm"
+                      className="p-3 bg-[#19140E] border border-[#F2C97D]/80 space-y-2"
+                    >
+                      <p className="font-display text-[11px] font-semibold uppercase tracking-[0.16em] text-[#F4D28C]">
+                        Confirmar Desbloqueio UR
+                      </p>
+                      <p className="text-[11.5px] text-[#EDE5D4] leading-snug">
+                        Desbloquear <strong>{CARD_FINISH_META[confirmUnlockFinish].label}</strong>{' '}
+                        para <strong>{card.name}</strong> por{' '}
+                        <strong className="text-[#F4DDA8] tabular-nums">
+                          {CARD_FINISH_UNLOCK_COST.toLocaleString('pt-BR')} Pontos
+                        </strong>
+                        ?
+                      </p>
+                      <div className="flex items-center justify-between text-[10.5px] tabular-nums text-[#BFB5A2] border-t border-white/10 pt-1.5">
+                        <span>Saldo atual: {points.toLocaleString('pt-BR')} pts</span>
+                        <span>
+                          Após compra:{' '}
+                          <strong className="text-[#F4DDA8]">
+                            {Math.max(0, points - CARD_FINISH_UNLOCK_COST).toLocaleString('pt-BR')}{' '}
+                            pts
+                          </strong>
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-end gap-2 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => setConfirmUnlockFinish(null)}
+                          className="px-3 py-1 bg-[#14171D] border border-white/15 text-[11px] text-[#CFC5B2] cursor-pointer"
+                        >
+                          Cancelar
+                        </button>
+                        <button
+                          type="button"
+                          data-testid="variant-unlock-confirm-btn"
+                          onClick={() => handleConfirmUnlock(confirmUnlockFinish)}
+                          className="px-3.5 py-1 bg-[#A85E32] border border-[#F2B45B] text-[11px] font-display font-semibold uppercase tracking-wider text-[#0D0E11] hover:bg-[#BE6D3C] cursor-pointer"
+                        >
+                          Confirmar · 20.000 Pts
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  <p className="text-[10px] text-[#8A8274]">
+                    Acabamento estritamente cosmético — não altera ATK, raridade ou regras e aplica-se
+                    somente às suas cartas.
+                  </p>
+                </div>
+              )}
             </div>
 
             <div className="border-t border-white/10 pt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-[11px] text-[#8E877A]">
@@ -531,6 +852,19 @@ export const CardInspectModal: React.FC<CardInspectModalProps> = ({
             </aside>
           </div>
         </div>
+      )}
+      {/* 2.1s Ceremonial UR Variant Conversion Overlay after atomic 20.000-point unlock */}
+      {convertingFinish && (
+        <VariantConversionOverlay
+          card={card}
+          finishId={convertingFinish}
+          customArtUrl={customArtUrl}
+          reducedMotion={reducedMotion}
+          onComplete={() => {
+            setConvertingFinish(null);
+            setVariantsOpen(true);
+          }}
+        />
       )}
     </>
   );

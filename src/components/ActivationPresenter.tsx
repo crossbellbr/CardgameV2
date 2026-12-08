@@ -1,5 +1,6 @@
 import React from 'react';
 import { ARCHETYPE_META, getCard, RARITY_META } from '../data/cards';
+import { ActiveCardFinish } from '../data/cardFinishes';
 import { ActivationItem } from '../vfx/frente2Logic';
 import { GameCard } from './GameCard';
 import { ArchetypeCrest, RaritySealIcon } from './GameIcons';
@@ -8,6 +9,8 @@ interface ActivationPresenterProps {
   active: ActivationItem | null;
   pending: ActivationItem[];
   customArtMap: Record<number, string>;
+  /** Cosmetic finish for the active card (ALWAYS pass 'normal' for opponent/AI activations). */
+  finishId?: ActiveCardFinish;
   durationMs: number;
   reducedMotion: boolean;
 }
@@ -23,6 +26,7 @@ export const ActivationPresenter: React.FC<ActivationPresenterProps> = ({
   active,
   pending,
   customArtMap,
+  finishId = 'normal',
   durationMs,
   reducedMotion,
 }) => {
@@ -65,6 +69,7 @@ export const ActivationPresenter: React.FC<ActivationPresenterProps> = ({
               card={card}
               size="board"
               customArtUrl={customArtMap[card.id]}
+              finishId={finishId}
               reducedMotion={true}
             />
           </div>
@@ -160,6 +165,7 @@ export const ActivationPresenter: React.FC<ActivationPresenterProps> = ({
             card={card}
             size="board"
             customArtUrl={customArtMap[card.id]}
+            finishId={finishId}
             reducedMotion={true}
           />
         </div>

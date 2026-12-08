@@ -72,6 +72,11 @@ import { decideAiAction } from '../engine/ai';
 import { getMatchReward } from '../engine/economy';
 import { CardBack, GameCard } from './GameCard';
 import {
+  ActiveCardFinish,
+  CardFinishId,
+  resolvePlayerCardFinish,
+} from '../data/cardFinishes';
+import {
   ArchetypeCrest,
   AtkBladeIcon,
   HollowStarEmblem,
@@ -132,6 +137,10 @@ interface DuelArenaProps {
   opponentSubtitle?: string;
   roguelikeContext?: DuelRoguelikeContext;
   customArtMap: Record<number, string>;
+  /** Player-owned unlocked UR finishes (NEVER applied to AI opponent cards). */
+  playerUnlockedFinishes?: Record<number, CardFinishId[]>;
+  /** Player-owned active UR finishes (NEVER applied to AI opponent cards). */
+  playerSelectedFinishes?: Record<number, CardFinishId>;
   audioEnabled: boolean;
   animationSpeed: AnimationSpeed;
   reducedMotion: boolean;
@@ -221,6 +230,8 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
   opponentSubtitle,
   roguelikeContext,
   customArtMap,
+  playerUnlockedFinishes,
+  playerSelectedFinishes,
   audioEnabled,
   animationSpeed,
   reducedMotion,
@@ -230,6 +241,13 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
   onRestartMatch,
   onExitToMenu,
 }) => {
+  const getFinishForOwner = useCallback(
+    (owner: PlayerId | null | undefined, cardId: number): ActiveCardFinish => {
+      if (owner !== 'player') return 'normal';
+      return resolvePlayerCardFinish(cardId, playerSelectedFinishes, playerUnlockedFinishes);
+    },
+    [playerSelectedFinishes, playerUnlockedFinishes]
+  );
   const [game, setGame] = useState<GameState>(initialState);
   const gameRef = useRef<GameState>(game);
   gameRef.current = game;
@@ -367,6 +385,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
   } | null>(null);
   const [modalInspectCard, setModalInspectCard] = useState<{
     card: CardDefinition;
+    owner?: PlayerId;
     monster?: FieldMonster | null;
     combatAtk?: number | null;
     equipmentContext?: {
@@ -2612,7 +2631,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
         onDoubleClick={() => {
           if (card && monster) {
             setSelectedEquipmentId(null);
-            setModalInspectCard({ card, monster, combatAtk });
+            setModalInspectCard({ card, owner: side, monster, combatAtk });
           }
         }}
         className={`arena-zone-slot ${
@@ -2742,6 +2761,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
                           setInspected({ card: eqCard });
                           setModalInspectCard({
                             card: eqCard,
+                            owner: side,
                             equipmentContext: {
                               hostCardName: card.name,
                               hostCol: col,
@@ -2776,6 +2796,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
                           card={eqCard}
                           size="board"
                           customArtUrl={customArtMap[eqCard.id]}
+                          finishId={getFinishForOwner(side, eqCard.id)}
                           reducedMotion={true}
                         />
                       </div>
@@ -2813,6 +2834,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
                       card={card}
                       size="board"
                       customArtUrl={customArtMap[card.id]}
+                      finishId={getFinishForOwner(side, card.id)}
                       currentAtk={currentAtk}
                       combatAtkDelta={
                         currentAtk !== null && combatAtk !== null ? combatAtk - currentAtk : 0
@@ -2907,6 +2929,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
                   card={getCard(exitGhost.cardId)}
                   size="board"
                   customArtUrl={customArtMap[exitGhost.cardId]}
+                  finishId={getFinishForOwner(side, exitGhost.cardId)}
                   reducedMotion={true}
                 />
               </div>
@@ -3035,7 +3058,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
         onDoubleClick={() => {
           if (card) {
             setSelectedEquipmentId(null);
-            setModalInspectCard({ card });
+            setModalInspectCard({ card, owner: side });
           }
         }}
         className={`arena-zone-slot ${
@@ -3084,6 +3107,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
                   card={card}
                   size="board"
                   customArtUrl={customArtMap[card.id]}
+                  finishId={getFinishForOwner(side, card.id)}
                   counters={card.id === 22 || card.growthCounterMax !== undefined ? sp.counters : undefined}
                   maxCounters={card.growthCounterMax ?? (card.id === 22 ? 2 : undefined)}
                   reducedMotion={reducedMotion}
@@ -3852,6 +3876,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
                           card={card}
                           size="hand"
                           customArtUrl={customArtMap[card.id]}
+                          finishId={getFinishForOwner('player', card.id)}
                           selected={isSelected || isLegalResponseCard}
                           playable={isPlayable || isLegalResponseCard}
                           dimmed={false}
@@ -3916,7 +3941,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
                           }}
                           onDoubleClick={() => {
                             if (isPlayable) beginPlayHandCard(inst);
-                            else setModalInspectCard({ card });
+                            else setModalInspectCard({ card, owner: 'player' });
                           }}
                         />
                       </div>
@@ -3996,6 +4021,10 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
                     onClick={() =>
                       setModalInspectCard({
                         card: displayedInspected.card,
+                        owner:
+                          displayedInspected.isHoverPreview
+                            ? displayedInspected.side ?? 'player'
+                            : 'ai',
                         monster: displayedInspected.monster,
                         combatAtk: displayedInspected.combatAtk,
                       })
@@ -4282,6 +4311,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
                     size="inspect"
                     textScrollRef={previewScrollRef}
                     customArtUrl={customArtMap[hCard.id]}
+                    finishId={getFinishForOwner(resolvedHoverPreview.side, hCard.id)}
                     currentAtk={resolvedHoverPreview.currentAtk ?? undefined}
                     combatAtkDelta={
                       resolvedHoverPreview.currentAtk !== null &&
@@ -4361,6 +4391,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
             card={getCard(dragState.cardId)}
             size="hand"
             customArtUrl={customArtMap[dragState.cardId]}
+            finishId={getFinishForOwner('player', dragState.cardId)}
             playable={Boolean(dragState.overZone || dragState.overGlobal)}
             selected={true}
             reducedMotion={true}
@@ -4413,6 +4444,10 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
                           card={getCard(eq.cardId)}
                           size="board"
                           customArtUrl={customArtMap[eq.cardId]}
+                          finishId={getFinishForOwner(
+                            fc.destZoneKey.startsWith('player-') ? 'player' : 'ai',
+                            eq.cardId
+                          )}
                           reducedMotion={true}
                         />
                       </div>
@@ -4435,6 +4470,10 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
                       card={getCard(fc.cardId)}
                       size="board"
                       customArtUrl={customArtMap[fc.cardId]}
+                      finishId={getFinishForOwner(
+                        fc.destZoneKey.startsWith('player-') ? 'player' : 'ai',
+                        fc.cardId
+                      )}
                       currentAtk={fc.currentAtk}
                       combatAtkDelta={fc.combatAtkDelta}
                       isReady={fc.isReady}
@@ -4479,6 +4518,10 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
                 card={getCard(fe.cardId)}
                 size="board"
                 customArtUrl={customArtMap[fe.cardId]}
+                finishId={getFinishForOwner(
+                  fe.destZoneKey.startsWith('player-') ? 'player' : 'ai',
+                  fe.cardId
+                )}
                 reducedMotion={true}
               />
             </div>
@@ -4491,6 +4534,11 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
         active={activationQueue.active}
         pending={activationQueue.pending}
         customArtMap={customArtMap}
+        finishId={
+          activationQueue.active && activationQueue.active.actorLabel === player.name
+            ? getFinishForOwner('player', activationQueue.active.cardId)
+            : 'normal'
+        }
         durationMs={activeActivationDurationMs}
         reducedMotion={reducedMotion}
       />
@@ -4744,7 +4792,8 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
                           card={card}
                           size="grid"
                           customArtUrl={customArtMap[card.id]}
-                          onClick={() => setModalInspectCard({ card })}
+                          finishId={getFinishForOwner(discardTab, card.id)}
+                          onClick={() => setModalInspectCard({ card, owner: discardTab })}
                         />
                       </div>
                     );
@@ -5010,6 +5059,11 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
         combatAtk={modalInspectCard?.combatAtk}
         equipmentContext={modalInspectCard?.equipmentContext}
         customArtUrl={modalInspectCard ? customArtMap[modalInspectCard.card.id] : undefined}
+        finishId={
+          modalInspectCard
+            ? getFinishForOwner(modalInspectCard.owner, modalInspectCard.card.id)
+            : 'normal'
+        }
         reducedMotion={reducedMotion}
         onClose={() => {
           setModalInspectCard(null);

@@ -2,13 +2,17 @@ import React, { useMemo, useState } from 'react';
 import {
   ArrowLeft,
   Check,
+  ChevronDown,
+  ChevronUp,
   CopyPlus,
   Eye,
   Plus,
   Save,
   Search,
+  Sparkles,
   Swords,
   Trash2,
+  Trophy,
 } from 'lucide-react';
 import {
   Archetype,
@@ -26,16 +30,29 @@ import {
 } from '../data/cards';
 import { validateDeck } from '../engine/economy';
 import { canAddCardToDraft } from '../engine/deckBuilderRules';
+import {
+  cardHasFinishes,
+  CardFinishId,
+  getCardAvailableFinishes,
+  getCollectorProgress,
+  getUnlockedFinishesForCard,
+  resolvePlayerCardFinish,
+} from '../data/cardFinishes';
 import { GameCard } from './GameCard';
 import { ArchetypeCrest, HeroCrownIcon, RaritySealIcon } from './GameIcons';
 import { CardInspectModal } from './CardInspectModal';
 
 interface CollectionAndDecksViewProps {
+  points?: number;
   collection: Record<number, number>;
+  unlockedCardFinishes?: Record<number, CardFinishId[]>;
+  selectedCardFinishes?: Record<number, CardFinishId>;
   customDecks: DeckDefinition[];
   selectedPlayerDeckId: string;
   customArtMap: Record<number, string>;
   reducedMotion?: boolean;
+  onSelectCardFinish?: (cardId: number, finishId: CardFinishId | 'normal') => void;
+  onUnlockCardFinish?: (cardId: number, finishId: CardFinishId) => { ok: boolean; error?: string };
   onSelectActiveDeck: (deckId: string) => void;
   onSaveCustomDeck: (deck: DeckDefinition) => void;
   onDeleteCustomDeck: (deckId: string) => void;
@@ -44,11 +61,16 @@ interface CollectionAndDecksViewProps {
 }
 
 export const CollectionAndDecksView: React.FC<CollectionAndDecksViewProps> = ({
+  points = 0,
   collection,
+  unlockedCardFinishes = {},
+  selectedCardFinishes = {},
   customDecks,
   selectedPlayerDeckId,
   customArtMap,
   reducedMotion = false,
+  onSelectCardFinish,
+  onUnlockCardFinish,
   onSelectActiveDeck,
   onSaveCustomDeck,
   onDeleteCustomDeck,
@@ -60,7 +82,8 @@ export const CollectionAndDecksView: React.FC<CollectionAndDecksViewProps> = ({
   const [catFilter, setCatFilter] = useState<CardCategory | 'all'>('all');
   const [classFilter, setClassFilter] = useState<CardClass | 'all'>('all');
   const [rarityFilter, setRarityFilter] = useState<Rarity | 'all'>('all');
-  const [ownFilter, setOwnFilter] = useState<'all' | 'owned' | 'missing'>('all');
+  const [ownFilter, setOwnFilter] = useState<'all' | 'owned' | 'missing' | 'ur_eligible' | 'ur_unlocked'>('all');
+  const [showCollectorBars, setShowCollectorBars] = useState(false);
   const [query, setQuery] = useState('');
   const [inspectCard, setInspectCard] = useState<CardDefinition | null>(null);
 
@@ -142,18 +165,13 @@ export const CollectionAndDecksView: React.FC<CollectionAndDecksViewProps> = ({
     [draftCards, isStarterSelected, collection]
   );
 
-  const ownedUnique = useMemo(
-    () => CARDS.filter((c) => (collection[c.id] ?? 0) > 0).length,
-    [collection]
+  const collectorProgress = useMemo(
+    () => getCollectorProgress(collection, unlockedCardFinishes),
+    [collection, unlockedCardFinishes]
   );
-  const totalCopiesOwned = useMemo(
-    () => CARDS.reduce((s, c) => s + (collection[c.id] ?? 0), 0),
-    [collection]
-  );
-  const maxPossibleCopies = useMemo(
-    () => CARDS.reduce((s, c) => s + (c.isHero ? 1 : 2), 0),
-    []
-  );
+  const ownedUnique = collectorProgress.ownedUnique;
+  const totalCopiesOwned = collectorProgress.ownedCopies;
+  const maxPossibleCopies = collectorProgress.maxCopies;
 
   const filteredCards = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -165,6 +183,13 @@ export const CollectionAndDecksView: React.FC<CollectionAndDecksViewProps> = ({
       const owned = collection[c.id] ?? 0;
       if (ownFilter === 'owned' && owned <= 0) return false;
       if (ownFilter === 'missing' && owned > 0) return false;
+      if (ownFilter === 'ur_eligible' && !cardHasFinishes(c.id)) return false;
+      if (
+        ownFilter === 'ur_unlocked' &&
+        getUnlockedFinishesForCard(c.id, unlockedCardFinishes).length === 0
+      ) {
+        return false;
+      }
       if (
         q &&
         !c.name.toLowerCase().includes(q) &&
@@ -175,7 +200,7 @@ export const CollectionAndDecksView: React.FC<CollectionAndDecksViewProps> = ({
       }
       return true;
     });
-  }, [archFilter, catFilter, classFilter, rarityFilter, ownFilter, query, collection]);
+  }, [archFilter, catFilter, classFilter, rarityFilter, ownFilter, query, collection, unlockedCardFinishes]);
 
   const handleAddCardToDraft = (card: CardDefinition) => {
     const eligibility = canAddCardToDraft(card, draftCards, collection, isStarterSelected);
@@ -292,7 +317,7 @@ export const CollectionAndDecksView: React.FC<CollectionAndDecksViewProps> = ({
           </div>
         </div>
 
-        <div className="flex items-center gap-4 text-xs tabular-nums text-[#C8C0B0]">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs tabular-nums text-[#C8C0B0]">
           <span>
             Únicas: <strong className="text-[#F4EFE4]">{ownedUnique}/{CARDS.length}</strong>
           </span>
@@ -300,8 +325,65 @@ export const CollectionAndDecksView: React.FC<CollectionAndDecksViewProps> = ({
           <span>
             Cópias: <strong className="text-[#F2B45B]">{totalCopiesOwned}/{maxPossibleCopies}</strong>
           </span>
+          <span>·</span>
+          <span>
+            Heróis:{' '}
+            <strong className="text-[#F2C97D]">
+              {collectorProgress.heroesOwned}/{collectorProgress.heroesTotal}
+            </strong>
+          </span>
+          <span>·</span>
+          <span>
+            UR:{' '}
+            <strong className="text-[#E6D4F0]">
+              {collectorProgress.urUnlocked}/{collectorProgress.urTotal}
+            </strong>
+          </span>
+          <button
+            type="button"
+            onClick={() => setShowCollectorBars((v) => !v)}
+            className="inline-flex items-center gap-1 text-[10.5px] uppercase tracking-wider text-[#B8AC96] hover:text-[#F2C97D] cursor-pointer"
+          >
+            <span>Arquétipos</span>
+            {showCollectorBars ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
+          </button>
         </div>
       </div>
+
+      {showCollectorBars && (
+        <div className="px-6 py-2.5 border-b border-white/10 bg-[#0E1116] grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5">
+          {collectorProgress.byArchetype.map((row) => {
+            const pct = row.totalUnique > 0 ? (row.ownedUnique / row.totalUnique) * 100 : 0;
+            return (
+              <div
+                key={row.archetype}
+                className="bg-[#13161E] border border-white/10 px-2.5 py-1.5 flex flex-col gap-1"
+              >
+                <div className="flex items-center justify-between gap-1">
+                  <span className="text-[10px] font-medium text-[#E8DFCE] truncate">
+                    {row.label}
+                  </span>
+                  {row.complete && <Trophy size={11} className="text-[#F2B45B] shrink-0" />}
+                </div>
+                <div className="h-1 w-full bg-[#20242E] overflow-hidden">
+                  <div
+                    className="h-full"
+                    style={{ width: `${pct.toFixed(1)}%`, backgroundColor: row.accent }}
+                  />
+                </div>
+                <div className="flex items-center justify-between text-[9.5px] tabular-nums text-[#9B9180]">
+                  <span>
+                    {row.ownedUnique}/{row.totalUnique}
+                  </span>
+                  <span>
+                    UR {row.urUnlocked}/{row.urTotal}
+                  </span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
 
       {/* Filters bar */}
       <div className="px-6 py-2.5 border-b border-white/10 bg-[#101318] flex flex-wrap items-center gap-2 text-xs">
@@ -376,12 +458,20 @@ export const CollectionAndDecksView: React.FC<CollectionAndDecksViewProps> = ({
         <select
           aria-label="Filtrar posse"
           value={ownFilter}
-          onChange={(e) => setOwnFilter(e.target.value as 'all' | 'owned' | 'missing')}
+          onChange={(e) =>
+            setOwnFilter(
+              e.target.value as 'all' | 'owned' | 'missing' | 'ur_eligible' | 'ur_unlocked'
+            )
+          }
           className="px-2.5 py-1.5 bg-[#161A21] border border-white/15 text-[#ECE6D8] cursor-pointer"
         >
           <option value="all">Todas ({CARDS.length})</option>
           <option value="owned">Possuídas ({ownedUnique})</option>
           <option value="missing">Faltando ({CARDS.length - ownedUnique})</option>
+          <option value="ur_eligible">Com variante UR (23)</option>
+          <option value="ur_unlocked">
+            UR desbloqueada ({collectorProgress.urUnlocked})
+          </option>
         </select>
 
         <span className="ml-auto text-[11px] text-[#8E877A] tabular-nums">
@@ -395,17 +485,39 @@ export const CollectionAndDecksView: React.FC<CollectionAndDecksViewProps> = ({
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
             {filteredCards.map((card) => {
               const owned = collection[card.id] ?? 0;
+              const totalUr = getCardAvailableFinishes(card.id).length;
+              const unlockedUr =
+                totalUr > 0 ? getUnlockedFinishesForCard(card.id, unlockedCardFinishes).length : 0;
+              const activeFinish = resolvePlayerCardFinish(
+                card.id,
+                selectedCardFinishes,
+                unlockedCardFinishes
+              );
               return (
-                <div key={card.id} className="aspect-[5/7.1] w-full">
+                <div key={card.id} className="relative aspect-[5/7.1] w-full">
                   <GameCard
                     card={card}
                     size="grid"
                     customArtUrl={customArtMap[card.id]}
                     ownedCount={owned}
+                    finishId={activeFinish}
                     locked={owned === 0}
                     reducedMotion={reducedMotion}
                     onClick={() => setInspectCard(card)}
                   />
+                  {totalUr > 0 && (
+                    <span
+                      title={`${unlockedUr}/${totalUr} variantes UR desbloqueadas`}
+                      className={`pointer-events-none absolute top-7 left-1.5 z-20 inline-flex items-center gap-0.5 px-1 py-0.5 border text-[8px] font-semibold tabular-nums leading-none ${
+                        unlockedUr > 0
+                          ? 'bg-[#19140E]/92 border-[#E6C27A]/75 text-[#F4DDA8]'
+                          : 'bg-[#0C0E13]/84 border-white/18 text-[#ABA190]'
+                      }`}
+                    >
+                      <Sparkles size={8} />
+                      {unlockedUr}/{totalUr}
+                    </span>
+                  )}
                 </div>
               );
             })}
@@ -446,6 +558,11 @@ export const CollectionAndDecksView: React.FC<CollectionAndDecksViewProps> = ({
                       customArtUrl={customArtMap[card.id]}
                       ownedCount={eligibility.owned}
                       deckCount={eligibility.inDeck}
+                      finishId={resolvePlayerCardFinish(
+                        card.id,
+                        selectedCardFinishes,
+                        unlockedCardFinishes
+                      )}
                       locked={eligibility.owned === 0}
                       disabled={isAddDisabled}
                       dimmed={isAddDisabled && eligibility.owned > 0}
@@ -753,6 +870,31 @@ export const CollectionAndDecksView: React.FC<CollectionAndDecksViewProps> = ({
         card={inspectCard}
         customArtUrl={inspectCard ? customArtMap[inspectCard.id] : undefined}
         ownedCount={inspectCard ? collection[inspectCard.id] ?? 0 : undefined}
+        finishId={
+          inspectCard
+            ? resolvePlayerCardFinish(
+                inspectCard.id,
+                selectedCardFinishes,
+                unlockedCardFinishes
+              )
+            : 'normal'
+        }
+        enableVariants={Boolean(onSelectCardFinish && onUnlockCardFinish)}
+        unlockedFinishes={
+          inspectCard ? getUnlockedFinishesForCard(inspectCard.id, unlockedCardFinishes) : []
+        }
+        selectedFinish={
+          inspectCard
+            ? resolvePlayerCardFinish(
+                inspectCard.id,
+                selectedCardFinishes,
+                unlockedCardFinishes
+              )
+            : 'normal'
+        }
+        points={points}
+        onSelectFinish={onSelectCardFinish}
+        onUnlockFinish={onUnlockCardFinish}
         enableArtExpand
         reducedMotion={reducedMotion}
         onClose={() => setInspectCard(null)}

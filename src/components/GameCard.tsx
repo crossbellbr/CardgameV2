@@ -10,6 +10,7 @@ import {
   RARITY_META,
 } from '../data/cards';
 import { GENERATED_ASSETS } from '../data/assets';
+import { ActiveCardFinish } from '../data/cardFinishes';
 import { CardArtwork } from './CardArtwork';
 import { KeywordText } from './KeywordText';
 import {
@@ -57,6 +58,10 @@ interface GameCardProps {
   statusTag?: string;
   ownedCount?: number;
   deckCount?: number;
+  /** Optional cosmetic UR finish (strictly visual; never alters rules, cardId, or AI cards). */
+  finishId?: ActiveCardFinish | null;
+  /** Allows previewing a locked card's UR finish vividly inside the inspection modal. */
+  allowLockedFinishPreview?: boolean;
   reducedMotion?: boolean;
   animClass?: string;
   onClick?: () => void;
@@ -165,6 +170,8 @@ export const GameCard: React.FC<GameCardProps> = ({
   statusTag,
   ownedCount,
   deckCount,
+  finishId = 'normal',
+  allowLockedFinishPreview = false,
   reducedMotion = false,
   animClass = '',
   onClick,
@@ -193,15 +200,31 @@ export const GameCard: React.FC<GameCardProps> = ({
 
   const isInteractive = Boolean(onClick || onDoubleClick || onPointerDown || disabled);
   const isLocked = locked || ownedCount === 0;
+  const effectiveFinish: ActiveCardFinish =
+    finishId && finishId !== 'normal' && (!isLocked || allowLockedFinishPreview)
+      ? finishId
+      : 'normal';
+  const hasUrFinish = effectiveFinish !== 'normal';
+  const showLockedDesat = isLocked && !(allowLockedFinishPreview && hasUrFinish);
   const frameStyle = getRarityFrameStyle(card.rarity, card.isHero);
-  const enableSheen = !reducedMotion && !isLocked && !disabled;
-  const showAmbientRarity = !reducedMotion && !isLocked && !disabled && !dimmed && card.rarity !== 'common';
+  const enableSheen = !reducedMotion && !showLockedDesat && !disabled;
+  const showAmbientRarity =
+    !reducedMotion && !showLockedDesat && !disabled && !dimmed && card.rarity !== 'common';
   const showAura =
     showAmbientRarity &&
     (card.rarity === 'rare' || card.rarity === 'epic' || card.rarity === 'legendary');
+  const heroLivingMotion = card.isHero && !reducedMotion && !showLockedDesat && !disabled;
   const sweepDelayStyle: React.CSSProperties = {
     animationDelay: `${((card.id * 1.37) % 6.5).toFixed(2)}s`,
   };
+  const urClass =
+    effectiveFinish === 'prisma_estelar'
+      ? 'card-ur-prisma'
+      : effectiveFinish === 'gravura_astral'
+      ? 'card-ur-gravura'
+      : effectiveFinish === 'veu_cromatico'
+      ? 'card-ur-veu'
+      : '';
 
   const handlePointerMove = useCallback(
     (e: React.PointerEvent<HTMLElement>) => {
@@ -282,12 +305,15 @@ export const GameCard: React.FC<GameCardProps> = ({
       data-card-id={card.id}
       data-card-size={size}
       data-card-rarity={card.rarity}
+      data-card-finish={effectiveFinish}
       data-card-locked={isLocked ? 'true' : 'false'}
       data-card-disabled={disabled ? 'true' : 'false'}
       data-card-selected={isSelectedActive ? 'true' : undefined}
       data-card-accent={meta.light}
-      className={`relative flex flex-col w-full h-full overflow-hidden rounded-[5px] border-2 bg-[#14171C] text-left transition-[transform,box-shadow,border-color] duration-[160ms] ease-[cubic-bezier(0.22,1,0.36,1)] select-none ${selectionRing} ${
-        isLocked
+      className={`relative flex flex-col w-full h-full overflow-hidden rounded-[5px] border-2 bg-[#14171C] text-left transition-[transform,box-shadow,border-color] duration-[160ms] ease-[cubic-bezier(0.22,1,0.36,1)] select-none ${
+        hasUrFinish ? 'card-ur-framed' : ''
+      } ${selectionRing} ${
+        showLockedDesat
           ? 'opacity-55 grayscale-[0.82] brightness-[0.82]'
           : dimmed || disabled
           ? 'opacity-65 saturate-[0.42]'
@@ -295,6 +321,28 @@ export const GameCard: React.FC<GameCardProps> = ({
       } ${animClass}`}
     >
       {cornerDecor}
+      {hasUrFinish && (
+        <>
+          <div
+            className={`card-ur-layer ${urClass}`}
+            style={sweepDelayStyle}
+            data-ur-overlay={effectiveFinish}
+            aria-hidden="true"
+          />
+          {effectiveFinish === 'gravura_astral' && (
+            <svg
+              aria-hidden="true"
+              className="card-ur-engraving-svg absolute inset-0 w-full h-full pointer-events-none z-[15]"
+            >
+              <rect width="100%" height="100%" fill="url(#eo-ur-astral-pattern)" />
+            </svg>
+          )}
+          <div
+            className={`card-ur-border-rim ${urClass}-rim`}
+            aria-hidden="true"
+          />
+        </>
+      )}
       {showAura && (
         <div
           className={`card-rarity-aura card-rarity-aura-${card.rarity}`}
@@ -384,7 +432,12 @@ export const GameCard: React.FC<GameCardProps> = ({
             title="Clique para ampliar a ilustração"
             className="group/art relative block w-full h-full p-0 m-0 border-0 bg-transparent cursor-zoom-in focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#F2B45B]"
           >
-            <div className="absolute inset-0 w-full h-full pointer-events-none">
+            <div
+              data-hero-motion={heroLivingMotion ? 'active' : undefined}
+              className={`absolute inset-0 w-full h-full pointer-events-none ${
+                heroLivingMotion ? 'hero-art-breathe' : ''
+              }`}
+            >
               <CardArtwork card={card} customArtUrl={customArtUrl} />
             </div>
             <span
@@ -396,7 +449,12 @@ export const GameCard: React.FC<GameCardProps> = ({
             </span>
           </button>
         ) : (
-          <div className="absolute inset-0 w-full h-full">
+          <div
+            data-hero-motion={heroLivingMotion ? 'active' : undefined}
+            className={`absolute inset-0 w-full h-full ${
+              heroLivingMotion ? 'hero-art-breathe' : ''
+            }`}
+          >
             <CardArtwork card={card} customArtUrl={customArtUrl} />
           </div>
         )}
@@ -656,6 +714,9 @@ export const GameCard: React.FC<GameCardProps> = ({
               }`}
             >
               {size === 'hand' ? `#${card.code}` : `#${card.code} · ${rMeta.label}`}
+              {hasUrFinish && (
+                <span className="text-[#F2D29B] font-semibold tracking-[0.06em]"> · UR</span>
+              )}
             </span>
             {displayAtk !== null && (
               <div

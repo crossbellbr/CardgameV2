@@ -11,6 +11,16 @@ import {
   Rarity,
   RARITY_META,
 } from '../data/cards';
+import {
+  CARD_FINISH_BOOSTER_CHANCE,
+  CARD_FINISH_ELIGIBLE_RARITIES,
+  CARD_FINISH_UNLOCK_COST,
+  CardFinishId,
+  getCardAvailableFinishes,
+  getLockedFinishesForCard,
+  getUnlockedFinishesForCard,
+  isValidCardFinishForCard,
+} from '../data/cardFinishes';
 
 export type PackType = 'general' | 'independent' | PlayableArchetype;
 
@@ -253,6 +263,12 @@ function pickUniform<T>(items: T[], rng: () => number): T {
   return items[idx];
 }
 
+export interface UnlockedPackFinishEntry {
+  cardId: number;
+  finishId: CardFinishId;
+  slotIndex: number;
+}
+
 export interface OpenedPackCard {
   cardId: number;
   rarity: Rarity;
@@ -261,6 +277,8 @@ export interface OpenedPackCard {
   convertedPoints: number;
   newOwnedCount: number;
   slotLabel: string;
+  /** Newly unlocked UR finish rolled independently on this slot (null when none). */
+  unlockedFinishId?: CardFinishId | null;
 }
 
 export interface PackOpenResult {
@@ -271,28 +289,16 @@ export interface PackOpenResult {
   totalConvertedPoints: number;
   nextPoints: number;
   nextCollection: Record<number, number>;
+  unlockedFinishes: UnlockedPackFinishEntry[];
+  nextUnlockedCardFinishes: Record<number, CardFinishId[]>;
 }
 
-/**
- * Pure transactional pack purchase & opening (Doc Complementar 1.0.0 §11, §12, §14, §16).
- * Resolves card-by-card so duplicate conversion inside the same pack is exact.
- */
-export function openPackTransaction(
-  packType: PackType,
-  currentPoints: number,
-  currentCollection: Record<number, number>,
-  rng: () => number = Math.random,
-  transactionId: string = `pack-${Date.now()}-${Math.floor(Math.random() * 1e6)}`
-): PackOpenResult {
-  const price = PACK_PRICES[packType];
-  if (currentPoints < price) {
-    throw new Error(`Pontos insuficientes: necessário ${price}, disponível ${currentPoints}.`);
-  }
-
+function getPackSlots(
+  packType: PackType
+): Array<{ pool: number[]; weights: Record<Rarity, number>; label: string }> {
   const slots: Array<{ pool: number[]; weights: Record<Rarity, number>; label: string }> = [];
-  const allIds = CARDS.map((c) => c.id);
-
   if (packType === 'general') {
+    const allIds = CARDS.map((c) => c.id);
     for (let i = 0; i < 4; i++) {
       slots.push({ pool: allIds, weights: RARITY_WEIGHTS_GENERAL, label: 'Catálogo Geral' });
     }
@@ -318,17 +324,72 @@ export function openPackTransaction(
       label: 'Parcela Independente',
     });
   }
+  return slots;
+}
 
+function cloneUnlockedFinishesMap(
+  source: Readonly<Record<number, readonly CardFinishId[]>>
+): Record<number, CardFinishId[]> {
+  const copy: Record<number, CardFinishId[]> = {};
+  for (const [k, v] of Object.entries(source)) {
+    const id = Number(k);
+    if (!Number.isInteger(id) || !Array.isArray(v)) continue;
+    const clean = getUnlockedFinishesForCard(id, source);
+    if (clean.length > 0) copy[id] = clean;
+  }
+  return copy;
+}
+
+/**
+ * Pure transactional pack purchase & opening (Doc Complementar 1.0.0 §11, §12, §14, §16 + UR §7).
+ * Resolves card-by-card so duplicate conversion AND UR finish unlocking inside the same pack are exact.
+ * - Never alters rarity weights, pools, prices, duplicate values, or collection limits.
+ * - Independent 5% UR finish roll runs ONLY on Rare/Epic/Legendary pulls with >= 1 locked finish.
+ * - Never unlocks two finishes in a single card slot; never auto-selects the unlocked finish.
+ */
+export function openPackTransaction(
+  packType: PackType,
+  currentPoints: number,
+  currentCollection: Record<number, number>,
+  rng: () => number = Math.random,
+  transactionId: string = `pack-${Date.now()}-${Math.floor(Math.random() * 1e6)}`,
+  currentUnlockedFinishes: Readonly<Record<number, readonly CardFinishId[]>> = {}
+): PackOpenResult {
+  const price = PACK_PRICES[packType];
+  if (currentPoints < price) {
+    throw new Error(`Pontos insuficientes: necessário ${price}, disponível ${currentPoints}.`);
+  }
+
+  const slots = getPackSlots(packType);
   const nextCollection: Record<number, number> = { ...currentCollection };
+  const nextUnlockedCardFinishes = cloneUnlockedFinishesMap(currentUnlockedFinishes);
   const opened: OpenedPackCard[] = [];
+  const unlockedFinishes: UnlockedPackFinishEntry[] = [];
   let totalConvertedPoints = 0;
 
-  for (const slot of slots) {
+  for (let slotIndex = 0; slotIndex < slots.length; slotIndex++) {
+    const slot = slots[slotIndex];
     const { candidates } = rollWeightedRarity(slot.pool, slot.weights, rng);
     const cardId = pickUniform(candidates, rng);
     const card = getCard(cardId);
     const prevCount = nextCollection[cardId] ?? 0;
     const limit = getCollectionLimit(card);
+
+    // Independent 5% UR finish check (runs equally for new copies AND duplicates converted to Points)
+    let unlockedFinishId: CardFinishId | null = null;
+    if (CARD_FINISH_ELIGIBLE_RARITIES.has(card.rarity)) {
+      const lockedForCard = getLockedFinishesForCard(cardId, nextUnlockedCardFinishes);
+      if (lockedForCard.length > 0) {
+        const urRoll = rng();
+        if (urRoll < CARD_FINISH_BOOSTER_CHANCE) {
+          unlockedFinishId =
+            lockedForCard.length === 1 ? lockedForCard[0] : pickUniform(lockedForCard, rng);
+          const existing = nextUnlockedCardFinishes[cardId] ?? [];
+          nextUnlockedCardFinishes[cardId] = [...existing, unlockedFinishId];
+          unlockedFinishes.push({ cardId, finishId: unlockedFinishId, slotIndex });
+        }
+      }
+    }
 
     if (prevCount >= limit) {
       const converted = getDuplicateConversionPoints(card);
@@ -341,6 +402,7 @@ export function openPackTransaction(
         convertedPoints: converted,
         newOwnedCount: prevCount,
         slotLabel: slot.label,
+        unlockedFinishId,
       });
     } else {
       const updated = prevCount + 1;
@@ -353,6 +415,7 @@ export function openPackTransaction(
         convertedPoints: 0,
         newOwnedCount: updated,
         slotLabel: slot.label,
+        unlockedFinishId,
       });
     }
   }
@@ -365,6 +428,159 @@ export function openPackTransaction(
     totalConvertedPoints,
     nextPoints: currentPoints - price + totalConvertedPoints,
     nextCollection,
+    unlockedFinishes,
+    nextUnlockedCardFinishes,
+  };
+}
+
+export interface PackUrOddsSummary {
+  packType: PackType;
+  /** Exact probability [0..1] of unlocking at least one UR finish in a 4-card pack */
+  atLeastOneChance: number;
+  /** Per-slot probability [0..1] for primary slots (all 4 for general/independent, slots 1–3 for archetype) */
+  perSlotPrimaryChance: number;
+  /** Per-slot probability [0..1] for the 4th independent parcel slot (archetype packs only) */
+  perSlotFourthChance: number | null;
+  /** Count of distinct cards in this pack's effective pool with >= 1 locked UR finish */
+  eligibleCardsRemaining: number;
+  /** Total locked UR finishes remaining across this pack's pool */
+  lockedFinishesRemaining: number;
+  /** Total UR finishes cataloged across this pack's pool */
+  totalFinishesInPool: number;
+  /** Exact number of slots in this pack (always 4) */
+  slotCount: number;
+}
+
+function computeSlotUrChance(
+  poolIds: readonly number[],
+  weights: Record<Rarity, number>,
+  unlockedFinishes: Readonly<Record<number, readonly CardFinishId[]>>
+): number {
+  const byRarity: Record<Rarity, number[]> = {
+    common: [],
+    uncommon: [],
+    rare: [],
+    epic: [],
+    legendary: [],
+  };
+  for (const id of poolIds) {
+    byRarity[getCard(id).rarity].push(id);
+  }
+  const rarities: Rarity[] = ['common', 'uncommon', 'rare', 'epic', 'legendary'];
+  const activeRarities = rarities.filter((r) => byRarity[r].length > 0 && weights[r] > 0);
+  const totalWeight = activeRarities.reduce((sum, r) => sum + weights[r], 0);
+  if (totalWeight <= 0) return 0;
+
+  let slotChance = 0;
+  for (const r of activeRarities) {
+    if (!CARD_FINISH_ELIGIBLE_RARITIES.has(r)) continue;
+    const ids = byRarity[r];
+    const eligibleCount = ids.filter(
+      (id) => getLockedFinishesForCard(id, unlockedFinishes).length > 0
+    ).length;
+    if (eligibleCount === 0) continue;
+    const pRarity = weights[r] / totalWeight;
+    const pCardEligible = eligibleCount / ids.length;
+    slotChance += pRarity * pCardEligible * CARD_FINISH_BOOSTER_CHANCE;
+  }
+  return slotChance;
+}
+
+/**
+ * Exact dynamic probability of unlocking at least one UR finish in the given pack,
+ * recalculated directly from the pack's real pools, rarity weights, slot count (4),
+ * and the player's currently unlocked UR finishes.
+ */
+export function calculatePackUrOdds(
+  packType: PackType,
+  unlockedFinishes: Readonly<Record<number, readonly CardFinishId[]>> = {}
+): PackUrOddsSummary {
+  const slots = getPackSlots(packType);
+  const slotChances = slots.map((s) => computeSlotUrChance(s.pool, s.weights, unlockedFinishes));
+  const noUrProb = slotChances.reduce((acc, p) => acc * (1 - p), 1);
+  const atLeastOneChance = Math.max(0, Math.min(1, 1 - noUrProb));
+
+  const uniquePoolIds = new Set<number>();
+  for (const s of slots) {
+    for (const id of s.pool) uniquePoolIds.add(id);
+  }
+
+  let eligibleCardsRemaining = 0;
+  let lockedFinishesRemaining = 0;
+  let totalFinishesInPool = 0;
+  for (const id of uniquePoolIds) {
+    const all = getCardAvailableFinishes(id);
+    if (all.length === 0) continue;
+    const card = getCard(id);
+    if (!CARD_FINISH_ELIGIBLE_RARITIES.has(card.rarity)) continue;
+    totalFinishesInPool += all.length;
+    const locked = getLockedFinishesForCard(id, unlockedFinishes).length;
+    lockedFinishesRemaining += locked;
+    if (locked > 0) eligibleCardsRemaining += 1;
+  }
+
+  return {
+    packType,
+    atLeastOneChance,
+    perSlotPrimaryChance: slotChances[0] ?? 0,
+    perSlotFourthChance:
+      packType !== 'general' && packType !== 'independent' ? slotChances[3] ?? 0 : null,
+    eligibleCardsRemaining,
+    lockedFinishesRemaining,
+    totalFinishesInPool,
+    slotCount: slots.length,
+  };
+}
+
+export interface UnlockFinishResult {
+  cardId: number;
+  finishId: CardFinishId;
+  pricePaid: number;
+  nextPoints: number;
+  nextUnlockedCardFinishes: Record<number, CardFinishId[]>;
+}
+
+/**
+ * Pure atomic cosmetic finish unlock transaction (20.000 Pontos fixed per locked variant).
+ * - Requires owning >= 1 copy of the base card in collection.
+ * - Never consumes the card or alters copy counts.
+ * - Rejects unknown finishes, already-unlocked finishes, and insufficient points.
+ */
+export function unlockCardFinishTransaction(
+  cardId: number,
+  finishId: CardFinishId,
+  currentPoints: number,
+  currentCollection: Readonly<Record<number, number>>,
+  currentUnlockedFinishes: Readonly<Record<number, readonly CardFinishId[]>>
+): UnlockFinishResult {
+  const card = findCard(cardId);
+  if (!card) {
+    throw new Error('Carta inválida.');
+  }
+  const owned = Math.max(0, Math.floor(currentCollection[cardId] ?? 0));
+  if (owned < 1) {
+    throw new Error(`Você precisa possuir pelo menos 1 cópia de ${card.name} para desbloquear variantes.`);
+  }
+  if (!isValidCardFinishForCard(cardId, finishId)) {
+    throw new Error('Acabamento UR indisponível para esta carta.');
+  }
+  const existing = getUnlockedFinishesForCard(cardId, currentUnlockedFinishes);
+  if (existing.includes(finishId)) {
+    throw new Error('Este acabamento UR já está desbloqueado.');
+  }
+  if (!Number.isFinite(currentPoints) || currentPoints < CARD_FINISH_UNLOCK_COST) {
+    throw new Error(
+      `Pontos insuficientes: necessário ${CARD_FINISH_UNLOCK_COST.toLocaleString('pt-BR')}, disponível ${Math.max(0, Math.floor(currentPoints)).toLocaleString('pt-BR')}.`
+    );
+  }
+  const nextUnlockedCardFinishes = cloneUnlockedFinishesMap(currentUnlockedFinishes);
+  nextUnlockedCardFinishes[cardId] = [...existing, finishId];
+  return {
+    cardId,
+    finishId,
+    pricePaid: CARD_FINISH_UNLOCK_COST,
+    nextPoints: Math.floor(currentPoints) - CARD_FINISH_UNLOCK_COST,
+    nextUnlockedCardFinishes,
   };
 }
 

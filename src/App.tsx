@@ -4,10 +4,16 @@ import { createMatch } from './engine/engine';
 import {
   getMatchReward,
   openPackTransaction,
-  PackOpenResult,
   PackType,
+  unlockCardFinishTransaction,
   validatePlayableDeck,
 } from './engine/economy';
+import {
+  CardFinishId,
+  getCollectorProgress,
+  getUnlockedFinishesForCard,
+  isValidCardFinishForCard,
+} from './data/cardFinishes';
 import { generateOpponentDeck } from './engine/deckGenerator';
 import {
   canStartRoguelikeNode,
@@ -23,6 +29,7 @@ import {
   loadSaveData,
   MatchHistoryRecord,
   parseImportedSaveDetailed,
+  PendingPackReveal,
   persistSaveData,
   SaveData,
   UserSettings,
@@ -44,6 +51,7 @@ import { HistoryView, SettingsView, TutorialView } from './components/SecondaryV
 import { VisualFxLab } from './components/VisualFxLab';
 import { BalanceLabView } from './components/BalanceLabView';
 import { StarterOnboardingOverlay } from './components/StarterOnboardingOverlay';
+import { CardFinishSvgDefs } from './components/ShopVisualDefs';
 import {
   AppScreen,
   getScreenTransitionDurations,
@@ -75,6 +83,7 @@ export default function App() {
   const saveRef = useRef<SaveData>(save);
   saveRef.current = save;
   const packLockRef = useRef<boolean>(false);
+  const finishLockRef = useRef<boolean>(false);
 
   const [customArtMap, setCustomArtMap] = useState<Record<number, string>>({});
   const [screen, setScreen] = useState<Screen>('title');
@@ -501,46 +510,180 @@ export default function App() {
     }
   }, []);
 
-  // Atomic synchronous pack purchase & opening (guarded by saveRef + mutex against double-clicks)
-  const handlePurchasePack = useCallback((packType: PackType): PackOpenResult | null => {
-    if (packLockRef.current) return null;
-    packLockRef.current = true;
-    try {
-      const current = saveRef.current;
-      const txId = `pack-${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
-      const result = openPackTransaction(
-        packType,
-        current.points,
-        current.collection,
-        Math.random,
-        txId
-      );
-      const next: SaveData = {
-        ...current,
-        points: result.nextPoints,
-        collection: result.nextCollection,
-        packHistory: [
-          {
-            transactionId: txId,
-            packType,
-            openedAt: new Date().toISOString(),
-            pricePaid: result.pricePaid,
-            cardIds: result.cards.map((c) => c.cardId),
-            convertedPoints: result.totalConvertedPoints,
-          },
-          ...current.packHistory,
-        ].slice(0, 60),
-      };
+  // Atomic synchronous pack purchase & opening (persists points, collection, UR unlocks & pendingPackReveal together)
+  const handlePurchasePack = useCallback(
+    (packType: PackType, selectedBoosterSlot?: number): PendingPackReveal | null => {
+      if (packLockRef.current) return null;
+      packLockRef.current = true;
+      try {
+        const current = saveRef.current;
+        if (current.pendingPackReveal) return null;
+
+        const beforeCompleted = new Set(
+          getCollectorProgress(current.collection, current.unlockedCardFinishes).completedArchetypes
+        );
+        const txId = `pack-${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
+        const openedAt = new Date().toISOString();
+        const result = openPackTransaction(
+          packType,
+          current.points,
+          current.collection,
+          Math.random,
+          txId,
+          current.unlockedCardFinishes
+        );
+        const afterCompleted = getCollectorProgress(
+          result.nextCollection,
+          result.nextUnlockedCardFinishes
+        ).completedArchetypes;
+        const newlyCompleted = afterCompleted.filter((a) => !beforeCompleted.has(a));
+
+        const pendingReveal: PendingPackReveal = {
+          transactionId: txId,
+          packType,
+          openedAt,
+          pricePaid: result.pricePaid,
+          cards: result.cards,
+          totalConvertedPoints: result.totalConvertedPoints,
+          nextPoints: result.nextPoints,
+          unlockedFinishes: result.unlockedFinishes,
+          revealedIndices: [],
+          torn: false,
+          selectedBoosterSlot,
+          ...(newlyCompleted.length > 0 ? { completedArchetypes: newlyCompleted } : {}),
+        };
+
+        const next: SaveData = {
+          ...current,
+          points: result.nextPoints,
+          collection: result.nextCollection,
+          unlockedCardFinishes: result.nextUnlockedCardFinishes,
+          pendingPackReveal: pendingReveal,
+          packHistory: [
+            {
+              transactionId: txId,
+              packType,
+              openedAt,
+              pricePaid: result.pricePaid,
+              cardIds: result.cards.map((c) => c.cardId),
+              convertedPoints: result.totalConvertedPoints,
+              ...(result.unlockedFinishes.length > 0
+                ? {
+                    unlockedFinishes: result.unlockedFinishes.map((u) => ({
+                      cardId: u.cardId,
+                      finishId: u.finishId,
+                    })),
+                  }
+                : {}),
+            },
+            ...current.packHistory,
+          ].slice(0, 60),
+        };
+        saveRef.current = next;
+        persistSaveData(next);
+        setSave(next);
+        return pendingReveal;
+      } catch {
+        return null;
+      } finally {
+        packLockRef.current = false;
+      }
+    },
+    []
+  );
+
+  const handleUpdatePendingReveal = useCallback((nextReveal: PendingPackReveal) => {
+    setSave((prev) => {
+      if (!prev.pendingPackReveal || prev.pendingPackReveal.transactionId !== nextReveal.transactionId) {
+        return prev;
+      }
+      const next: SaveData = { ...prev, pendingPackReveal: nextReveal };
       saveRef.current = next;
       persistSaveData(next);
-      setSave(next);
-      return result;
-    } catch {
-      return null;
-    } finally {
-      packLockRef.current = false;
-    }
+      return next;
+    });
   }, []);
+
+  const handleClearPendingReveal = useCallback(() => {
+    setSave((prev) => {
+      if (!prev.pendingPackReveal) return prev;
+      const next: SaveData = { ...prev, pendingPackReveal: null };
+      saveRef.current = next;
+      persistSaveData(next);
+      return next;
+    });
+  }, []);
+
+  // Select active cosmetic UR finish for a PLAYER card (never affects AI cards)
+  const handleSelectCardFinish = useCallback(
+    (cardId: number, finishId: CardFinishId | 'normal') => {
+      setSave((prev) => {
+        const nextSelected = { ...prev.selectedCardFinishes };
+        if (finishId === 'normal') {
+          delete nextSelected[cardId];
+        } else {
+          if (!isValidCardFinishForCard(cardId, finishId)) return prev;
+          const unlocked = getUnlockedFinishesForCard(cardId, prev.unlockedCardFinishes);
+          if (!unlocked.includes(finishId)) return prev;
+          nextSelected[cardId] = finishId;
+        }
+        const next: SaveData = { ...prev, selectedCardFinishes: nextSelected };
+        saveRef.current = next;
+        persistSaveData(next);
+        return next;
+      });
+    },
+    []
+  );
+
+  // Atomic 20.000-point cosmetic UR finish unlock (guarded by ref mutex)
+  const handleUnlockCardFinish = useCallback(
+    (cardId: number, finishId: CardFinishId): { ok: boolean; error?: string } => {
+      if (finishLockRef.current) return { ok: false, error: 'Operação em andamento.' };
+      finishLockRef.current = true;
+      try {
+        const current = saveRef.current;
+        const result = unlockCardFinishTransaction(
+          cardId,
+          finishId,
+          current.points,
+          current.collection,
+          current.unlockedCardFinishes
+        );
+        const next: SaveData = {
+          ...current,
+          points: result.nextPoints,
+          unlockedCardFinishes: result.nextUnlockedCardFinishes,
+        };
+        saveRef.current = next;
+        persistSaveData(next);
+        setSave(next);
+        return { ok: true };
+      } catch (err) {
+        return {
+          ok: false,
+          error: err instanceof Error ? err.message : 'Falha ao desbloquear variante UR.',
+        };
+      } finally {
+        finishLockRef.current = false;
+      }
+    },
+    []
+  );
+
+  // Strictly DEV-only points helper — never writes packHistory, matchHistory, or collection
+  const addDevPoints = (amount: number) => {
+    if (!import.meta.env.DEV) return;
+    if (!Number.isFinite(amount) || amount <= 0) return;
+    const current = saveRef.current;
+    const next: SaveData = {
+      ...current,
+      points: Math.min(99_999_999, Math.floor(current.points + amount)),
+    };
+    saveRef.current = next;
+    persistSaveData(next);
+    setSave(next);
+  };
 
   const handleUpdateSettings = useCallback((patch: Partial<UserSettings>) => {
     setSave((prev) => ({ ...prev, settings: { ...prev.settings, ...patch } }));
@@ -623,6 +766,8 @@ export default function App() {
           opponentSubtitle={session.opponentSubtitle}
           roguelikeContext={rlContext}
           customArtMap={customArtMap}
+          playerUnlockedFinishes={save.unlockedCardFinishes}
+          playerSelectedFinishes={save.selectedCardFinishes}
           audioEnabled={save.settings.audioEnabled}
           animationSpeed={save.settings.animationSpeed}
           reducedMotion={save.settings.reducedMotion}
@@ -659,11 +804,16 @@ export default function App() {
     if (screen === 'collection') {
       return (
         <CollectionAndDecksView
+          points={save.points}
           collection={save.collection}
+          unlockedCardFinishes={save.unlockedCardFinishes}
+          selectedCardFinishes={save.selectedCardFinishes}
           customDecks={save.customDecks}
           selectedPlayerDeckId={save.selectedPlayerDeckId}
           customArtMap={customArtMap}
           reducedMotion={save.settings.reducedMotion}
+          onSelectCardFinish={handleSelectCardFinish}
+          onUnlockCardFinish={handleUnlockCardFinish}
           onSelectActiveDeck={(id) =>
             setSave((prev) => ({ ...prev, selectedPlayerDeckId: id }))
           }
@@ -687,11 +837,20 @@ export default function App() {
         <PacksView
           points={save.points}
           collection={save.collection}
+          unlockedCardFinishes={save.unlockedCardFinishes}
+          selectedCardFinishes={save.selectedCardFinishes}
+          pendingPackReveal={save.pendingPackReveal}
           packHistory={save.packHistory}
           customArtMap={customArtMap}
           reducedMotion={save.settings.reducedMotion}
           onPurchasePack={handlePurchasePack}
+          onUpdatePendingReveal={handleUpdatePendingReveal}
+          onClearPendingReveal={handleClearPendingReveal}
+          onSelectCardFinish={handleSelectCardFinish}
+          onUnlockCardFinish={handleUnlockCardFinish}
+          onOpenCollection={() => navigateToScreen('collection')}
           onBack={() => navigateToScreen('title')}
+          {...(import.meta.env.DEV ? { onDevAddPoints: addDevPoints } : {})}
         />
       );
     }
@@ -835,6 +994,7 @@ export default function App() {
 
   return (
     <div className="relative h-full w-full overflow-hidden bg-[#0D0E11]">
+      <CardFinishSvgDefs />
       <div
         className="h-full w-full"
         aria-hidden={isTransitioning ? true : undefined}

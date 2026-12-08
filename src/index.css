@@ -1658,10 +1658,536 @@
   }
 }
 
+/* ============================================================================
+   UR COSMETIC CARD FINISHES, HERO LIVING MOTION, 3D DISPLAY BOXES & BOOSTERS
+   ============================================================================ */
+
+/* Subtle Hero artwork living motion (applied strictly inside overflow-hidden art window) */
+@keyframes heroArtBreathe {
+  0% {
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+  100% {
+    transform: scale(1.018) translate3d(0, -0.45%, 0);
+  }
+}
+
+.hero-art-breathe {
+  transform-origin: 50% 42%;
+  animation: heroArtBreathe 5.2s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+/* Shared UR base layer — masked vertically so art & frame glow vividly while text plate stays readable */
+.card-ur-framed {
+  box-shadow:
+    inset 0 0 0 1px rgba(244, 214, 152, 0.52),
+    0 6px 20px rgba(0, 0, 0, 0.72),
+    0 0 16px rgba(178, 210, 232, 0.16);
+}
+
+.card-ur-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 15;
+  pointer-events: none;
+  border-radius: inherit;
+  mix-blend-mode: color-dodge;
+  -webkit-mask-image: linear-gradient(
+    180deg,
+    rgba(0, 0, 0, 0.42) 0%,
+    rgba(0, 0, 0, 0.34) 11%,
+    rgba(0, 0, 0, 1) 14%,
+    rgba(0, 0, 0, 1) 55%,
+    rgba(0, 0, 0, 0.18) 60%,
+    rgba(0, 0, 0, 0.15) 91%,
+    rgba(0, 0, 0, 0.46) 100%
+  );
+  mask-image: linear-gradient(
+    180deg,
+    rgba(0, 0, 0, 0.42) 0%,
+    rgba(0, 0, 0, 0.34) 11%,
+    rgba(0, 0, 0, 1) 14%,
+    rgba(0, 0, 0, 1) 55%,
+    rgba(0, 0, 0, 0.18) 60%,
+    rgba(0, 0, 0, 0.15) 91%,
+    rgba(0, 0, 0, 0.46) 100%
+  );
+}
+
+.card-ur-border-rim {
+  position: absolute;
+  inset: 0;
+  z-index: 21;
+  pointer-events: none;
+  border-radius: inherit;
+  padding: 2.5px;
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: 0.78;
+}
+
+/* 1. PRISMA ESTELAR — fine diagonal & vertical RGB diffraction lines + antique gold specular */
+@keyframes urPrismaShift {
+  0% {
+    background-position: 0% 0%, 100% 0%, 50% 50%;
+  }
+  50% {
+    background-position: 100% 60%, 0% 100%, 50% 50%;
+  }
+  100% {
+    background-position: 0% 0%, 100% 0%, 50% 50%;
+  }
+}
+
+.card-ur-prisma {
+  opacity: calc(0.42 + var(--glare, 0) * 0.24);
+  background-image:
+    repeating-linear-gradient(
+      118deg,
+      rgba(255, 198, 122, 0) 0px,
+      rgba(255, 214, 148, 0.24) 2px,
+      rgba(126, 226, 255, 0.26) 4px,
+      rgba(218, 148, 255, 0.22) 6px,
+      rgba(255, 198, 122, 0) 11px
+    ),
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 240, 206, 0) 0px,
+      rgba(255, 240, 206, 0.14) 1px,
+      rgba(255, 240, 206, 0) 4px
+    ),
+    radial-gradient(
+      circle at var(--mx, 42%) var(--my, 30%),
+      rgba(255, 232, 184, 0.56) 0%,
+      rgba(148, 224, 255, 0.24) 28%,
+      rgba(222, 146, 255, 0.14) 48%,
+      rgba(0, 0, 0, 0) 70%
+    );
+  background-size: 220% 220%, 100% 100%, 100% 100%;
+  animation: urPrismaShift 9.5s ease-in-out infinite;
+  transition: opacity 220ms ease;
+}
+
+.card-ur-prisma-rim {
+  background: linear-gradient(
+    125deg,
+    rgba(246, 199, 118, 0.92),
+    rgba(130, 224, 248, 0.85),
+    rgba(220, 152, 248, 0.85),
+    rgba(246, 199, 118, 0.92)
+  );
+  background-size: 240% 240%;
+  animation: urPrismaShift 8s linear infinite;
+}
+
+/* 2. GRAVURA ASTRAL — irregular SVG micro-engraving lattice + sweeping metallic interference */
+@keyframes urAstralSweep {
+  0% {
+    background-position: -60% -40%, 50% 50%;
+  }
+  50% {
+    background-position: 140% 120%, 50% 50%;
+  }
+  100% {
+    background-position: -60% -40%, 50% 50%;
+  }
+}
+
+.card-ur-gravura {
+  opacity: calc(0.4 + var(--glare, 0) * 0.26);
+  background-image:
+    linear-gradient(
+      132deg,
+      rgba(0, 0, 0, 0) 14%,
+      rgba(138, 222, 212, 0.28) 32%,
+      rgba(246, 206, 134, 0.42) 44%,
+      rgba(198, 162, 245, 0.3) 56%,
+      rgba(0, 0, 0, 0) 74%
+    ),
+    radial-gradient(
+      ellipse at var(--mx, 52%) var(--my, 34%),
+      rgba(248, 222, 168, 0.48) 0%,
+      rgba(132, 204, 228, 0.2) 36%,
+      rgba(0, 0, 0, 0) 68%
+    );
+  background-size: 260% 260%, 100% 100%;
+  animation: urAstralSweep 10.5s ease-in-out infinite;
+  transition: opacity 220ms ease;
+}
+
+.card-ur-engraving-svg {
+  mix-blend-mode: screen;
+  opacity: calc(0.28 + var(--glare, 0) * 0.24);
+  -webkit-mask-image: linear-gradient(
+    180deg,
+    rgba(0, 0, 0, 0.3) 0%,
+    rgba(0, 0, 0, 0.95) 14%,
+    rgba(0, 0, 0, 0.95) 54%,
+    rgba(0, 0, 0, 0.14) 60%,
+    rgba(0, 0, 0, 0.12) 92%,
+    rgba(0, 0, 0, 0.36) 100%
+  );
+  mask-image: linear-gradient(
+    180deg,
+    rgba(0, 0, 0, 0.3) 0%,
+    rgba(0, 0, 0, 0.95) 14%,
+    rgba(0, 0, 0, 0.95) 54%,
+    rgba(0, 0, 0, 0.14) 60%,
+    rgba(0, 0, 0, 0.12) 92%,
+    rgba(0, 0, 0, 0.36) 100%
+  );
+  transition: opacity 220ms ease;
+}
+
+.card-ur-gravura-rim {
+  background: conic-gradient(
+    from 35deg,
+    rgba(244, 200, 124, 0.9),
+    rgba(116, 212, 204, 0.8),
+    rgba(196, 158, 240, 0.82),
+    rgba(244, 200, 124, 0.9)
+  );
+}
+
+/* 3. VÉU CROMÁTICO — broad organic liquid-iridescent waves */
+@keyframes urVeilDrift {
+  0% {
+    background-position: 0% 20%, 100% 80%, 50% 50%;
+    filter: hue-rotate(0deg);
+  }
+  50% {
+    background-position: 100% 70%, 0% 25%, 50% 50%;
+    filter: hue-rotate(24deg);
+  }
+  100% {
+    background-position: 0% 20%, 100% 80%, 50% 50%;
+    filter: hue-rotate(0deg);
+  }
+}
+
+.card-ur-veu {
+  opacity: calc(0.4 + var(--glare, 0) * 0.24);
+  background-image:
+    radial-gradient(
+      ellipse 78% 58% at 24% 32%,
+      rgba(232, 146, 198, 0.38) 0%,
+      rgba(130, 188, 245, 0.26) 44%,
+      rgba(0, 0, 0, 0) 74%
+    ),
+    radial-gradient(
+      ellipse 75% 56% at 78% 48%,
+      rgba(128, 232, 208, 0.36) 0%,
+      rgba(244, 196, 120, 0.26) 46%,
+      rgba(0, 0, 0, 0) 76%
+    ),
+    conic-gradient(
+      from 160deg at var(--mx, 50%) var(--my, 34%),
+      rgba(245, 192, 126, 0.22),
+      rgba(128, 224, 218, 0.26),
+      rgba(154, 168, 248, 0.26),
+      rgba(236, 148, 202, 0.28),
+      rgba(245, 192, 126, 0.22)
+    );
+  background-size: 160% 160%, 160% 160%, 100% 100%;
+  animation: urVeilDrift 11.5s ease-in-out infinite;
+  transition: opacity 220ms ease;
+}
+
+.card-ur-veu-rim {
+  background: linear-gradient(
+    145deg,
+    rgba(236, 152, 204, 0.88),
+    rgba(130, 226, 216, 0.88),
+    rgba(164, 174, 248, 0.86),
+    rgba(245, 198, 126, 0.9)
+  );
+  background-size: 200% 200%;
+  animation: urPrismaShift 9s ease-in-out infinite;
+}
+
+/* Miniature swatches used inside VARIANTES selector */
+.ur-swatch-normal {
+  background: linear-gradient(135deg, #272B33 0%, #15181E 60%, #0E1015 100%);
+}
+.ur-swatch-prisma {
+  background:
+    repeating-linear-gradient(
+      118deg,
+      rgba(255, 206, 132, 0.72) 0px,
+      rgba(126, 226, 255, 0.75) 2.5px,
+      rgba(220, 152, 255, 0.72) 5px,
+      rgba(255, 206, 132, 0.35) 7.5px
+    ),
+    #1c1f27;
+}
+.ur-swatch-gravura {
+  background:
+    linear-gradient(135deg, rgba(246, 206, 134, 0.78), rgba(118, 214, 206, 0.72), rgba(196, 158, 242, 0.78)),
+    #181c23;
+}
+.ur-swatch-veu {
+  background:
+    conic-gradient(from 140deg, #e898c8, #82e0d4, #9aa8f6, #f2c47a, #e898c8);
+}
+
+/* ── 3D Physical Display Box (Expositor) ─────────────────────────────────── */
+.display-box-scene {
+  perspective: 1100px;
+}
+
+.display-box-cube {
+  position: relative;
+  transform-style: preserve-3d;
+  transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.display-box-face {
+  position: absolute;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.display-box-lid {
+  transform-origin: 50% 0%;
+  transform-style: preserve-3d;
+  transition: transform 560ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.display-box-floor-shadow {
+  background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.78) 0%, rgba(0, 0, 0, 0.35) 48%, rgba(0, 0, 0, 0) 76%);
+  filter: blur(8px);
+}
+
+/* ── Organic Flexible Laminated Booster Pouch ────────────────────────────── */
+.booster-scene {
+  perspective: 1200px;
+}
+
+.booster-flip-body {
+  position: relative;
+  transform-style: preserve-3d;
+  transition: transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.booster-face {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.booster-face-back {
+  transform: rotateY(180deg);
+}
+
+.booster-crimp-ribs {
+  background-image: repeating-linear-gradient(
+    90deg,
+    rgba(255, 245, 224, 0.24) 0px,
+    rgba(255, 245, 224, 0.24) 1.5px,
+    rgba(0, 0, 0, 0.44) 1.5px,
+    rgba(0, 0, 0, 0.44) 4px
+  );
+}
+
+.booster-crimp-ribs-h {
+  background-image: repeating-linear-gradient(
+    0deg,
+    rgba(255, 245, 224, 0.16) 0px,
+    rgba(255, 245, 224, 0.16) 1px,
+    rgba(0, 0, 0, 0.38) 1px,
+    rgba(0, 0, 0, 0.38) 3px
+  );
+}
+
+.booster-pillow-shading {
+  background:
+    radial-gradient(ellipse 96% 82% at 50% 48%, rgba(255, 248, 232, 0.08) 0%, rgba(0, 0, 0, 0) 56%, rgba(0, 0, 0, 0.56) 100%),
+    linear-gradient(
+      90deg,
+      rgba(0, 0, 0, 0.62) 0%,
+      rgba(255, 244, 222, 0.14) 8%,
+      rgba(0, 0, 0, 0.06) 19%,
+      rgba(255, 250, 238, 0.12) 48%,
+      rgba(0, 0, 0, 0.08) 80%,
+      rgba(255, 244, 222, 0.15) 92%,
+      rgba(0, 0, 0, 0.65) 100%
+    );
+}
+
+.booster-wrinkle-filter {
+  filter: url(#eo-foil-wrinkle);
+  mix-blend-mode: screen;
+}
+
+.booster-micro-filter {
+  filter: url(#eo-foil-micro);
+  mix-blend-mode: overlay;
+}
+
+@keyframes boosterFoilGlide {
+  0% {
+    background-position: 0% 35%;
+  }
+  50% {
+    background-position: 100% 65%;
+  }
+  100% {
+    background-position: 0% 35%;
+  }
+}
+
+.booster-specular-band {
+  background: linear-gradient(
+    112deg,
+    rgba(255, 255, 255, 0) 14%,
+    rgba(255, 246, 226, 0.08) 32%,
+    rgba(255, 250, 236, 0.34) 41%,
+    rgba(255, 246, 226, 0.06) 49%,
+    rgba(216, 234, 255, 0.14) 61%,
+    rgba(255, 255, 255, 0) 76%
+  );
+  background-size: 240% 240%;
+  mix-blend-mode: screen;
+  animation: boosterFoilGlide 7.5s ease-in-out infinite;
+}
+
+@keyframes sealHintSlide {
+  0% {
+    transform: translateX(0);
+    opacity: 0.35;
+  }
+  50% {
+    transform: translateX(42px);
+    opacity: 0.95;
+  }
+  100% {
+    transform: translateX(84px);
+    opacity: 0.25;
+  }
+}
+
+.booster-seal-hint {
+  animation: sealHintSlide 2.2s ease-in-out infinite;
+}
+
+/* ── 4-Card Deal, Interactive Fan & 3D Flip Reveal ───────────────────────── */
+.fan-card-slot {
+  perspective: 1100px;
+  transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1), opacity 320ms ease;
+}
+
+.fan-card-flipper {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.fan-card-flipper.is-revealed {
+  transform: rotateY(180deg);
+}
+
+.fan-card-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.fan-card-face-front {
+  transform: rotateY(180deg);
+}
+
+@keyframes urSpotlightPulse {
+  0% {
+    opacity: 0.45;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 0.9;
+    transform: scale(1.04);
+  }
+  100% {
+    opacity: 0.45;
+    transform: scale(0.96);
+  }
+}
+
+.ur-reveal-spotlight {
+  background: radial-gradient(
+    ellipse at center,
+    rgba(246, 206, 134, 0.34) 0%,
+    rgba(130, 218, 240, 0.18) 38%,
+    rgba(216, 152, 242, 0.12) 56%,
+    rgba(0, 0, 0, 0) 74%
+  );
+  animation: urSpotlightPulse 2.8s ease-in-out infinite;
+}
+
+/* ── 20.000-Point UR Variant Conversion Ceremony ─────────────────────────── */
+@keyframes variantConvertSpin {
+  0% {
+    transform: translateY(22px) scale(0.92) rotateY(0deg);
+  }
+  20% {
+    transform: translateY(-6px) scale(1.04) rotateY(180deg);
+  }
+  48% {
+    transform: translateY(-10px) scale(1.08) rotateY(540deg);
+  }
+  72% {
+    transform: translateY(-4px) scale(1.06) rotateY(720deg);
+  }
+  100% {
+    transform: translateY(0) scale(1) rotateY(720deg);
+  }
+}
+
+.variant-convert-stage {
+  perspective: 1400px;
+}
+
+.variant-convert-card {
+  transform-style: preserve-3d;
+  animation: variantConvertSpin 1.95s cubic-bezier(0.24, 0.88, 0.28, 1) forwards;
+}
+
+@keyframes variantSealIn {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.94);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.variant-seal-in {
+  animation: variantSealIn 420ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
 /* Reduced motion honors both OS preference and in-app setting (.reduced-motion class) */
 .reduced-motion .title-backdrop-breathe,
 .reduced-motion .title-mist-layer-a,
 .reduced-motion .title-mist-layer-b,
+.reduced-motion .hero-art-breathe,
+.reduced-motion .card-ur-prisma,
+.reduced-motion .card-ur-prisma-rim,
+.reduced-motion .card-ur-gravura,
+.reduced-motion .card-ur-veu,
+.reduced-motion .card-ur-veu-rim,
+.reduced-motion .booster-specular-band,
+.reduced-motion .booster-seal-hint,
+.reduced-motion .ur-reveal-spotlight,
+.reduced-motion .variant-convert-card,
+.reduced-motion .variant-seal-in,
 .reduced-motion .anim-hollow-star-spin,
 .reduced-motion .anim-astrolabe-counter,
 .reduced-motion .anim-versus-plate-in,
@@ -1702,6 +2228,16 @@
 .reduced-motion .title-backdrop-breathe {
   transform: scale(1.03) !important;
 }
+.reduced-motion .hero-art-breathe {
+  transform: none !important;
+}
+.reduced-motion .display-box-cube,
+.reduced-motion .display-box-lid,
+.reduced-motion .booster-flip-body,
+.reduced-motion .fan-card-slot,
+.reduced-motion .fan-card-flipper {
+  transition-duration: 90ms !important;
+}
 .reduced-motion .title-nav-card {
   transition-duration: 120ms !important;
 }
@@ -1722,6 +2258,17 @@
   .title-backdrop-breathe,
   .title-mist-layer-a,
   .title-mist-layer-b,
+  .hero-art-breathe,
+  .card-ur-prisma,
+  .card-ur-prisma-rim,
+  .card-ur-gravura,
+  .card-ur-veu,
+  .card-ur-veu-rim,
+  .booster-specular-band,
+  .booster-seal-hint,
+  .ur-reveal-spotlight,
+  .variant-convert-card,
+  .variant-seal-in,
   .anim-hollow-star-spin,
   .anim-astrolabe-counter,
   .anim-versus-plate-in,
@@ -1775,6 +2322,16 @@
   }
   .title-backdrop-breathe {
     transform: scale(1.03) !important;
+  }
+  .hero-art-breathe {
+    transform: none !important;
+  }
+  .display-box-cube,
+  .display-box-lid,
+  .booster-flip-body,
+  .fan-card-slot,
+  .fan-card-flipper {
+    transition-duration: 80ms !important;
   }
   .title-nav-card {
     transition-duration: 80ms !important;

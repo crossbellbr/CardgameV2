@@ -13,7 +13,7 @@ import {
 test('createDefaultSave starts awaiting onboarding with empty collection and 700 points', () => {
   const fresh = createDefaultSave();
   assert.equal(fresh.version, SAVE_SCHEMA_VERSION);
-  assert.equal(SAVE_SCHEMA_VERSION, 3);
+  assert.equal(SAVE_SCHEMA_VERSION, 4);
   assert.equal(fresh.onboardingCompleted, false);
   assert.equal(fresh.claimedStarterDeckId, null);
   assert.equal(fresh.points, INITIAL_POINTS);
@@ -104,7 +104,7 @@ test('lossless v1 -> v2 migration preserves all owned cards (e.g. 62 legacy card
   const parsed = parseImportedSaveDetailed(JSON.stringify(v1Save));
   assert.ok(parsed);
   assert.equal(parsed.warnings.length, 0);
-  assert.equal(parsed.save.version, 3);
+  assert.equal(parsed.save.version, 4);
   assert.equal(parsed.save.migratedFromVersion, 1);
   assert.equal(parsed.save.onboardingCompleted, true);
   assert.equal(parsed.save.points, 1850);
