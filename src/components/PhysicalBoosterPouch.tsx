@@ -61,6 +61,57 @@ function toPercentPolygon(points: ReadonlyArray<[number, number]>, closeTop: boo
   return `polygon(${coords.join(', ')}, 100% 100%, 0% 100%)`;
 }
 
+function sampleTearY(xLogical: number): number {
+  if (xLogical <= TEAR_POINTS[0][0]) return TEAR_POINTS[0][1];
+  for (let i = 1; i < TEAR_POINTS.length; i++) {
+    const [x0, y0] = TEAR_POINTS[i - 1];
+    const [x1, y1] = TEAR_POINTS[i];
+    if (xLogical <= x1) {
+      const t = (xLogical - x0) / Math.max(0.0001, x1 - x0);
+      return y0 + (y1 - y0) * t;
+    }
+  }
+  return TEAR_POINTS[TEAR_POINTS.length - 1][1];
+}
+
+function getTornPrefixPoints(progress: number): Array<[number, number]> {
+  const splitX = Math.max(0, Math.min(200, progress * 200));
+  const out: Array<[number, number]> = [];
+  for (const [x, y] of TEAR_POINTS) {
+    if (x < splitX) out.push([x, y]);
+    else break;
+  }
+  out.push([splitX, sampleTearY(splitX)]);
+  return out;
+}
+
+/**
+ * Progressive lower pouch body clip:
+ * - Left of splitX (0..progress): drops along the irregular serrated tear edge.
+ * - Right of splitX (progress..1): stays intact at y = 0% (still SEALED!).
+ */
+function buildProgressiveLowerClip(progress: number): string {
+  if (progress >= 0.995) return LOWER_BODY_CLIP;
+  const pts = getTornPrefixPoints(progress);
+  const splitPct = ((Math.min(200, Math.max(0, progress * 200)) / 200) * 100).toFixed(2);
+  const coords = pts.map(([x, y]) => `${(x / 2).toFixed(2)}% ${((y / 320) * 100).toFixed(2)}%`);
+  return `polygon(${coords.join(', ')}, ${splitPct}% 0%, 100% 0%, 100% 100%, 0% 100%)`;
+}
+
+/**
+ * Progressive upper torn flap clip:
+ * Only includes the ALREADY-TORN strip (0..splitX) so the untorn right side never lifts early.
+ */
+function buildProgressiveUpperFlapClip(progress: number): string {
+  if (progress >= 0.995) return UPPER_FLAP_CLIP;
+  const pts = getTornPrefixPoints(progress);
+  const splitPct = ((Math.min(200, Math.max(0, progress * 200)) / 200) * 100).toFixed(2);
+  const coords = [...pts]
+    .reverse()
+    .map(([x, y]) => `${(x / 2).toFixed(2)}% ${((y / 320) * 100).toFixed(2)}%`);
+  return `polygon(0% 0%, ${splitPct}% 0%, ${coords.join(', ')})`;
+}
+
 const UPPER_FLAP_CLIP = toPercentPolygon(TEAR_POINTS, true);
 const LOWER_BODY_CLIP = toPercentPolygon(TEAR_POINTS, false);
 const TEAR_LINE_PATH = `M ${TEAR_POINTS.map(([x, y]) => `${x} ${y}`).join(' L ')}`;
@@ -97,16 +148,30 @@ export const PhysicalBoosterPouch: React.FC<PhysicalBoosterPouchProps> = ({
   const completedRef = useRef(initiallyTorn || mode === 'opened_stage');
   const animFrameRef = useRef<number | null>(null);
   const tearZoneRef = useRef<HTMLDivElement | null>(null);
+  const tearProgressRef = useRef(initiallyTorn || mode === 'opened_stage' ? 1 : 0);
+  const dragStartRef = useRef<{
+    startX: number;
+    baseProgress: number;
+    width: number;
+    pointerId: number;
+  } | null>(null);
+
+  const updateTearProgress = useCallback((value: number) => {
+    const clamped = Math.max(0, Math.min(1, value));
+    tearProgressRef.current = clamped;
+    setTearProgress(clamped);
+  }, []);
 
   useEffect(() => {
     if (initiallyTorn || mode === 'opened_stage') {
-      setTearProgress(1);
+      updateTearProgress(1);
       completedRef.current = true;
     } else if (mode === 'tear') {
-      setTearProgress(0);
+      updateTearProgress(0);
       completedRef.current = false;
+      dragStartRef.current = null;
     }
-  }, [initiallyTorn, mode, packType, slotIndex]);
+  }, [initiallyTorn, mode, packType, slotIndex, updateTearProgress]);
 
   useEffect(() => {
     return () => {
@@ -115,91 +180,136 @@ export const PhysicalBoosterPouch: React.FC<PhysicalBoosterPouchProps> = ({
   }, []);
 
   const triggerAutoTear = useCallback(
-    (startFrom = 0) => {
+    (startFrom = 0, snapOnly = false) => {
       if (completedRef.current) return;
       soundFx.play('seal_tear');
 
-      if (reducedMotion) {
+      if (reducedMotion || startFrom >= 0.98) {
         completedRef.current = true;
-        setTearProgress(1);
+        updateTearProgress(1);
         onTearComplete?.();
         return;
       }
 
       if (animFrameRef.current !== null) cancelAnimationFrame(animFrameRef.current);
       const startTime = performance.now();
-      const duration = Math.max(240, 460 * (1 - startFrom));
+      const remaining = Math.max(0.01, 1 - startFrom);
+      // Short crisp finish snap after manual drag; smooth full peel when using the accessible button
+      const duration = snapOnly ? Math.max(95, Math.min(180, remaining * 520)) : Math.max(220, 360 * remaining);
 
       const step = (now: number) => {
         const elapsed = now - startTime;
         const t = Math.min(1, elapsed / duration);
-        // Organic slight hesitation + snap-through easing (real laminated film release)
-        const eased =
-          t < 0.28
-            ? (t / 0.28) * 0.22
-            : 0.22 + (1 - Math.pow(1 - (t - 0.28) / 0.72, 2.4)) * 0.78;
-        const p = startFrom + (1 - startFrom) * eased;
-        setTearProgress(p);
+        const eased = snapOnly
+          ? 1 - Math.pow(1 - t, 2.2)
+          : t < 0.24
+          ? (t / 0.24) * 0.2
+          : 0.2 + (1 - Math.pow(1 - (t - 0.24) / 0.76, 2.3)) * 0.8;
+        const p = startFrom + remaining * eased;
+        updateTearProgress(p);
         if (t < 1) {
           animFrameRef.current = requestAnimationFrame(step);
         } else {
           animFrameRef.current = null;
           completedRef.current = true;
-          setTearProgress(1);
+          updateTearProgress(1);
           onTearComplete?.();
         }
       };
       animFrameRef.current = requestAnimationFrame(step);
     },
-    [onTearComplete, reducedMotion]
+    [onTearComplete, reducedMotion, updateTearProgress]
   );
+
+  const releaseSealCapture = useCallback((el: HTMLDivElement | null, pointerId?: number) => {
+    if (!el || pointerId === undefined) return;
+    try {
+      if (el.hasPointerCapture(pointerId)) {
+        el.releasePointerCapture(pointerId);
+      }
+    } catch {
+      // Ignore if pointer capture already released by browser
+    }
+  }, []);
 
   const handleSealPointerDown = useCallback(
     (e: React.PointerEvent<HTMLDivElement>) => {
       if (mode !== 'tear' || completedRef.current) return;
       e.stopPropagation();
-      e.currentTarget.setPointerCapture(e.pointerId);
+      e.preventDefault();
+      if (animFrameRef.current !== null) {
+        cancelAnimationFrame(animFrameRef.current);
+        animFrameRef.current = null;
+      }
+      const rect = tearZoneRef.current?.getBoundingClientRect();
+      if (!rect || rect.width <= 0) return;
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {
+        // Fallback smoothly on synthetic/test pointer events
+      }
+      // Record drag origin so progress strictly tracks cursor displacement from pointerdown (no jump!)
+      dragStartRef.current = {
+        startX: e.clientX,
+        baseProgress: tearProgressRef.current,
+        width: rect.width,
+        pointerId: e.pointerId,
+      };
       setIsDragging(true);
       soundFx.play('seal_tension');
-      const rect = tearZoneRef.current?.getBoundingClientRect();
-      if (rect && rect.width > 0) {
-        const rel = Math.max(0.04, Math.min(1, (e.clientX - rect.left) / rect.width));
-        setTearProgress((prev) => Math.max(prev, rel * 0.5));
-      }
     },
     [mode]
   );
 
   const handleSealPointerMove = useCallback(
     (e: React.PointerEvent<HTMLDivElement>) => {
-      if (!isDragging || mode !== 'tear' || completedRef.current) return;
-      const rect = tearZoneRef.current?.getBoundingClientRect();
-      if (!rect || rect.width <= 0) return;
-      const raw = (e.clientX - rect.left) / rect.width;
-      const next = Math.max(tearProgress, Math.min(1, raw));
-      if (next > tearProgress + 0.008) {
-        setTearProgress(next);
+      const drag = dragStartRef.current;
+      if (!drag || drag.pointerId !== e.pointerId || mode !== 'tear' || completedRef.current) return;
+      // Full pouch tear spans ~84% of the seal width from the point where the user gripped
+      const travelDistance = Math.max(110, drag.width * 0.84);
+      const deltaX = e.clientX - drag.startX;
+      const candidate = drag.baseProgress + deltaX / travelDistance;
+      // Physical foil never un-rips past the already torn notch; moves forward smoothly with cursor
+      const current = tearProgressRef.current;
+      const next = Math.max(current, Math.min(1, candidate));
+      if (next > current + 0.003) {
+        updateTearProgress(next);
         soundFx.playSealDrag(next);
       }
-      if (next >= 0.78) {
+      if (next >= 0.96) {
+        dragStartRef.current = null;
         setIsDragging(false);
-        triggerAutoTear(next);
+        releaseSealCapture(e.currentTarget, e.pointerId);
+        triggerAutoTear(next, true);
       }
     },
-    [isDragging, mode, tearProgress, triggerAutoTear]
+    [mode, releaseSealCapture, triggerAutoTear, updateTearProgress]
   );
 
-  const handleSealPointerUp = useCallback(() => {
-    if (!isDragging) return;
-    setIsDragging(false);
-    if (completedRef.current) return;
-    if (tearProgress >= 0.5) {
-      triggerAutoTear(tearProgress);
-    } else if (tearProgress > 0.04) {
-      // Elastic partial snap-back if barely tugged (real flexible foil stays slightly puckered)
-      setTearProgress(0);
-    }
-  }, [isDragging, tearProgress, triggerAutoTear]);
+  const handleSealPointerUp = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      const drag = dragStartRef.current;
+      if (!drag || drag.pointerId !== e.pointerId) return;
+      dragStartRef.current = null;
+      setIsDragging(false);
+      releaseSealCapture(e.currentTarget, e.pointerId);
+      if (completedRef.current) return;
+      const p = tearProgressRef.current;
+      if (e.type === 'pointercancel') {
+        if (p < 0.12) updateTearProgress(0);
+        return;
+      }
+      if (p >= 0.86) {
+        // Short natural snap-through only when the user dragged nearly all the way across
+        triggerAutoTear(p, true);
+      } else if (p < 0.12) {
+        // Elastic relaxation if barely tugged
+        updateTearProgress(0);
+      }
+      // Mid-tear (0.12..0.86) stays physically parted where the user released so they can keep ripping
+    },
+    [releaseSealCapture, triggerAutoTear, updateTearProgress]
+  );
 
   const handleBodyPointerMove = useCallback(
     (e: React.PointerEvent<HTMLElement>) => {
@@ -580,20 +690,24 @@ export const PhysicalBoosterPouch: React.FC<PhysicalBoosterPouchProps> = ({
       >
         {/* ══ FRONT FACE (with organic split into interior + lower body + curling upper flap) ══ */}
         <div className="booster-face absolute inset-0">
-          {/* A. Dark Aluminized Metallic Interior Lining + Peeking Card Tops (visible once seal opens) */}
-          {tearProgress > 0.02 && (
+          {/* A. Dark Aluminized Metallic Interior Lining — revealed ONLY up to current splitPct (untorn side stays sealed!) */}
+          {tearProgress > 0.01 && (
             <div
               data-booster-interior="true"
               className="absolute inset-x-[3px] top-[11%] h-[22%] overflow-hidden pointer-events-none"
               style={{
                 borderRadius: '48% 48% 8% 8% / 26% 26% 10% 10%',
+                clipPath:
+                  tearProgress < 0.995
+                    ? `inset(0 ${(100 - Math.min(100, tearProgress * 100)).toFixed(2)}% 0 0)`
+                    : undefined,
                 background:
                   'linear-gradient(180deg, #090B0E 0%, #2B2F36 28%, #16181D 58%, #07080B 100%)',
                 boxShadow:
                   'inset 0 4px 12px rgba(236,228,210,0.22), inset 0 -10px 18px rgba(0,0,0,0.92)',
-                opacity: Math.min(1, openMouthScale * 1.4),
-                transform: `scaleY(${(0.35 + openMouthScale * 0.65).toFixed(3)})`,
-                transformOrigin: '50% 85%',
+                opacity: Math.min(1, 0.45 + openMouthScale * 0.55),
+                transform: `scaleY(${(0.42 + openMouthScale * 0.58).toFixed(3)})`,
+                transformOrigin: '0% 85%',
               }}
             >
               {/* Metallic foil rear-wall sheen */}
@@ -630,24 +744,24 @@ export const PhysicalBoosterPouch: React.FC<PhysicalBoosterPouchProps> = ({
             </div>
           )}
 
-          {/* B. Lower Main Pouch Body (clipped along the irregular asymmetric serrated tear line) */}
+          {/* B. Main Pouch Body (progressive clip: torn left drops along serrated teeth, untorn right stays SEALED at y=0) */}
           <div
             className="absolute inset-0"
             style={{
-              clipPath: tearProgress > 0.005 ? LOWER_BODY_CLIP : undefined,
+              clipPath: tearProgress > 0.005 ? buildProgressiveLowerClip(tearProgress) : undefined,
               filter:
                 tearProgress > 0.05
                   ? 'drop-shadow(0 12px 22px rgba(0,0,0,0.72))'
                   : 'drop-shadow(0 10px 18px rgba(0,0,0,0.62))',
               transform:
                 tearProgress > 0.02
-                  ? `perspective(800px) rotateX(${(-tearProgress * 3.5).toFixed(1)}deg)`
+                  ? `perspective(800px) rotateX(${(-tearProgress * 2.6).toFixed(1)}deg)`
                   : undefined,
             }}
           >
             {renderPrintedFront(false)}
 
-            {/* Subtle flared inner shadow + thin pale metallic aluminum thickness edge along lower torn lip */}
+            {/* Pale metallic aluminum thickness edge drawn strictly along the ALREADY-TORN portion */}
             {tearProgress > 0.01 && (
               <svg
                 viewBox="0 0 200 320"
@@ -657,58 +771,77 @@ export const PhysicalBoosterPouch: React.FC<PhysicalBoosterPouchProps> = ({
               >
                 <path
                   d={TEAR_LINE_PATH}
+                  pathLength={100}
                   fill="none"
-                  stroke="rgba(246,240,226,0.88)"
+                  stroke="rgba(246,240,226,0.9)"
                   strokeWidth="2.1"
                   strokeLinecap="round"
                   strokeLinejoin="round"
                   filter="url(#eo-tear-fiber)"
-                  strokeDasharray="240"
-                  strokeDashoffset={Math.max(0, 240 * (1 - Math.min(1, tearProgress * 1.15)))}
+                  strokeDasharray="100"
+                  strokeDashoffset={Math.max(0, 100 * (1 - tearProgress))}
                 />
                 <path
                   d={TEAR_LINE_PATH}
+                  pathLength={100}
                   fill="none"
                   stroke="rgba(162,174,188,0.68)"
                   strokeWidth="0.9"
                   transform="translate(0, 1.4)"
-                  strokeDasharray="240"
-                  strokeDashoffset={Math.max(0, 240 * (1 - Math.min(1, tearProgress * 1.15)))}
+                  strokeDasharray="100"
+                  strokeDashoffset={Math.max(0, 100 * (1 - tearProgress))}
                 />
               </svg>
             )}
           </div>
 
-          {/* C. Upper Curling / Folding Torn Flap (hinged on right shoulder so it curls realistically backward) */}
-          {tearProgress > 0.005 && (
+          {/* C. Upper Curling Torn Flap — spans ONLY the already-torn strip (0..splitPct) and hinges at the live tear tip */}
+          {tearProgress > 0.01 && (
             <div
               data-booster-flap="true"
               className="absolute inset-0 pointer-events-none"
               style={{
-                transformOrigin: '95% 16%',
-                transform: `translate3d(${flapTranslateX.toFixed(1)}px, ${flapTranslateY.toFixed(
-                  1
-                )}px, ${(tearProgress * 14).toFixed(1)}px) rotateZ(${flapRotateZ.toFixed(
-                  1
-                )}deg) rotateX(${flapRotateX.toFixed(1)}deg) rotateY(${flapRotateY.toFixed(1)}deg)`,
+                transformOrigin: isSettledOpen
+                  ? '95% 16%'
+                  : `${Math.min(97, Math.max(2, tearProgress * 100)).toFixed(2)}% 16%`,
+                transform: isSettledOpen
+                  ? `translate3d(${flapTranslateX.toFixed(1)}px, ${flapTranslateY.toFixed(
+                      1
+                    )}px, 14px) rotateZ(${flapRotateZ.toFixed(1)}deg) rotateX(${flapRotateX.toFixed(
+                      1
+                    )}deg) rotateY(${flapRotateY.toFixed(1)}deg)`
+                  : `translate3d(${(tearProgress * 4).toFixed(1)}px, ${(-tearProgress * 10).toFixed(
+                      1
+                    )}px, ${(tearProgress * 12).toFixed(1)}px) rotateZ(${(
+                      12 +
+                      tearProgress * 28
+                    ).toFixed(1)}deg) rotateX(${(18 + tearProgress * 44).toFixed(
+                      1
+                    )}deg) rotateY(${(tearProgress * 18).toFixed(1)}deg)`,
                 opacity: flapOpenOpacity,
                 zIndex: 35,
                 filter: 'drop-shadow(0 8px 10px rgba(0,0,0,0.68))',
               }}
             >
-              <div className="w-full h-full" style={{ clipPath: UPPER_FLAP_CLIP }}>
+              <div
+                className="w-full h-full"
+                style={{ clipPath: buildProgressiveUpperFlapClip(tearProgress) }}
+              >
                 {renderPrintedFront(true)}
                 {/* Exposed pale aluminum/dark metallic tint as flap curls back under light */}
                 <div
                   className="absolute inset-0"
                   style={{
                     background: `linear-gradient(180deg, rgba(220,226,234,${(
-                      tearProgress * 0.28
-                    ).toFixed(2)}) 0%, rgba(16,18,22,${(tearProgress * 0.42).toFixed(2)}) 100%)`,
+                      0.1 +
+                      tearProgress * 0.24
+                    ).toFixed(2)}) 0%, rgba(16,18,22,${(0.14 + tearProgress * 0.32).toFixed(
+                      2
+                    )}) 100%)`,
                   }}
                 />
               </div>
-              {/* Matching irregular metallic thickness lip on the curled flap underside */}
+              {/* Matching irregular metallic thickness lip drawn ONLY along the torn portion */}
               <svg
                 viewBox="0 0 200 320"
                 preserveAspectRatio="none"
@@ -717,10 +850,13 @@ export const PhysicalBoosterPouch: React.FC<PhysicalBoosterPouchProps> = ({
               >
                 <path
                   d={TEAR_LINE_PATH}
+                  pathLength={100}
                   fill="none"
                   stroke="rgba(238,232,216,0.9)"
                   strokeWidth="1.9"
                   filter="url(#eo-tear-fiber)"
+                  strokeDasharray="100"
+                  strokeDashoffset={Math.max(0, 100 * (1 - tearProgress))}
                 />
               </svg>
             </div>

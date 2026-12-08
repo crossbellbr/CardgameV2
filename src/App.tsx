@@ -405,11 +405,12 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Keep body data-state accurate outside DuelArena
+  // Keep body data-state accurate outside DuelArena and reset document scroll on screen change
   useEffect(() => {
     if (screen !== 'duel') {
       document.body.dataset.state = 'title';
     }
+    window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
   }, [screen]);
 
   const handleClaimStarter = useCallback((starterDeckId: string) => {
@@ -992,11 +993,19 @@ export default function App() {
     );
   };
 
+  const isViewportLocked = screen === 'duel' && Boolean(session);
+
   return (
-    <div className="relative h-full w-full overflow-hidden bg-[#0D0E11]">
+    <div
+      className={
+        isViewportLocked
+          ? 'relative h-[100dvh] w-full overflow-hidden bg-[#0D0E11]'
+          : 'relative min-h-[100dvh] w-full overflow-x-hidden bg-[#0D0E11]'
+      }
+    >
       <CardFinishSvgDefs />
       <div
-        className="h-full w-full"
+        className={isViewportLocked ? 'h-full w-full' : 'min-h-[100dvh] w-full'}
         aria-hidden={isTransitioning ? true : undefined}
         inert={isTransitioning ? true : undefined}
       >

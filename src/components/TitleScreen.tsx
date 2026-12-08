@@ -135,7 +135,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
   const availablePacks = Math.floor(points / 350);
 
   return (
-    <div className="relative min-h-screen lg:h-screen w-full overflow-x-hidden overflow-y-auto lg:overflow-hidden bg-[#0A0B0E] text-[#F1EBE0] flex flex-col justify-between select-none">
+    <div className="relative min-h-[100dvh] w-full overflow-x-hidden bg-[#0A0B0E] text-[#F1EBE0] flex flex-col justify-between select-none">
       {/* §5 Isolated cinematic backdrop layer (ONLY this layer moves; UI remains fixed) */}
       <div aria-hidden="true" className="pointer-events-none fixed inset-0 overflow-hidden z-0">
         {!bgFailed ? (

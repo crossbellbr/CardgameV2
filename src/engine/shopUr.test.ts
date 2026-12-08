@@ -62,13 +62,18 @@ describe('Packaging Art Mapping & Reserved Menu Exclusion (§2)', () => {
     }
 
     const layouts = new Set<string>();
+    const primaryCards = new Set<number>();
     for (const pt of allPackTypes) {
       const cfg = PACK_PACKAGING_CONFIG[pt];
       assert.ok(cfg, `Missing packaging config for ${pt}`);
       layouts.add(cfg.layout);
+      primaryCards.add(cfg.primaryCardId);
       assert.equal(cfg.boosterCrops.length, 5, `${pt} must define 5 booster crop positions`);
     }
     assert.equal(layouts.size, 8, 'Every pack type must have a distinct layout composition');
+    assert.equal(primaryCards.size, 8, 'Every pack type must have a unique primary centerpiece card');
+    assert.equal(PACK_PACKAGING_CONFIG.general.primaryCardId, 54);
+    assert.notEqual(PACK_PACKAGING_CONFIG.general.primaryCardId, PACK_PACKAGING_CONFIG.orun.primaryCardId);
   });
 
   it('uses ONLY local BUILTIN_CARD_ART paths and NEVER uses the 4 main-menu reserved card arts (#1, #71, #78, #100)', () => {

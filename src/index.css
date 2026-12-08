@@ -48,9 +48,11 @@
   html,
   body,
   #root {
-    height: 100%;
+    min-height: 100%;
+    height: auto;
     margin: 0;
     padding: 0;
+    overflow-x: hidden;
     background-color: #0D0E11;
     color: #ECE6D8;
     font-family: var(--font-sans);
@@ -1730,115 +1732,77 @@
   opacity: 0.78;
 }
 
-/* 1. PRISMA ESTELAR — fine diagonal & vertical RGB diffraction lines + antique gold specular */
-@keyframes urPrismaShift {
-  0% {
-    background-position: 0% 0%, 100% 0%, 50% 50%;
-  }
-  50% {
-    background-position: 100% 60%, 0% 100%, 50% 50%;
-  }
-  100% {
-    background-position: 0% 0%, 100% 0%, 50% 50%;
-  }
-}
-
+/* 1. PRISMA ESTELAR — static, legible holographic refraction & antique gold rim (no auto-animation) */
 .card-ur-prisma {
-  opacity: calc(0.42 + var(--glare, 0) * 0.24);
+  opacity: calc(0.38 + var(--glare, 0) * 0.22);
   background-image:
-    repeating-linear-gradient(
-      118deg,
-      rgba(255, 198, 122, 0) 0px,
-      rgba(255, 214, 148, 0.24) 2px,
-      rgba(126, 226, 255, 0.26) 4px,
-      rgba(218, 148, 255, 0.22) 6px,
-      rgba(255, 198, 122, 0) 11px
-    ),
-    repeating-linear-gradient(
-      90deg,
-      rgba(255, 240, 206, 0) 0px,
-      rgba(255, 240, 206, 0.14) 1px,
-      rgba(255, 240, 206, 0) 4px
+    linear-gradient(
+      128deg,
+      rgba(255, 206, 132, 0.24) 0%,
+      rgba(136, 224, 248, 0.20) 34%,
+      rgba(216, 158, 246, 0.18) 64%,
+      rgba(255, 220, 156, 0.24) 100%
     ),
     radial-gradient(
-      circle at var(--mx, 42%) var(--my, 30%),
-      rgba(255, 232, 184, 0.56) 0%,
-      rgba(148, 224, 255, 0.24) 28%,
-      rgba(222, 146, 255, 0.14) 48%,
-      rgba(0, 0, 0, 0) 70%
+      ellipse 72% 58% at var(--mx, 36%) var(--my, 28%),
+      rgba(255, 236, 194, 0.44) 0%,
+      rgba(154, 226, 250, 0.20) 38%,
+      rgba(214, 160, 246, 0.10) 60%,
+      rgba(0, 0, 0, 0) 78%
     );
-  background-size: 220% 220%, 100% 100%, 100% 100%;
-  animation: urPrismaShift 9.5s ease-in-out infinite;
   transition: opacity 220ms ease;
 }
 
 .card-ur-prisma-rim {
   background: linear-gradient(
-    125deg,
-    rgba(246, 199, 118, 0.92),
-    rgba(130, 224, 248, 0.85),
-    rgba(220, 152, 248, 0.85),
-    rgba(246, 199, 118, 0.92)
+    132deg,
+    rgba(246, 202, 126, 0.90) 0%,
+    rgba(136, 220, 244, 0.82) 38%,
+    rgba(214, 158, 242, 0.82) 70%,
+    rgba(246, 202, 126, 0.90) 100%
   );
-  background-size: 240% 240%;
-  animation: urPrismaShift 8s linear infinite;
 }
 
-/* 2. GRAVURA ASTRAL — irregular SVG micro-engraving lattice + sweeping metallic interference */
-@keyframes urAstralSweep {
-  0% {
-    background-position: -60% -40%, 50% 50%;
-  }
-  50% {
-    background-position: 140% 120%, 50% 50%;
-  }
-  100% {
-    background-position: -60% -40%, 50% 50%;
-  }
-}
-
+/* 2. GRAVURA ASTRAL — fine celestial engraving + soft diffuse organic glow (no hard square/grid sweep) */
 .card-ur-gravura {
-  opacity: calc(0.4 + var(--glare, 0) * 0.26);
+  opacity: calc(0.34 + var(--glare, 0) * 0.24);
   background-image:
-    linear-gradient(
-      132deg,
-      rgba(0, 0, 0, 0) 14%,
-      rgba(138, 222, 212, 0.28) 32%,
-      rgba(246, 206, 134, 0.42) 44%,
-      rgba(198, 162, 245, 0.3) 56%,
+    radial-gradient(
+      ellipse 88% 66% at var(--mx, 48%) var(--my, 30%),
+      rgba(248, 224, 174, 0.36) 0%,
+      rgba(148, 218, 212, 0.16) 42%,
       rgba(0, 0, 0, 0) 74%
     ),
     radial-gradient(
-      ellipse at var(--mx, 52%) var(--my, 34%),
-      rgba(248, 222, 168, 0.48) 0%,
-      rgba(132, 204, 228, 0.2) 36%,
-      rgba(0, 0, 0, 0) 68%
+      ellipse 78% 60% at 78% 70%,
+      rgba(192, 164, 238, 0.18) 0%,
+      rgba(128, 206, 204, 0.10) 44%,
+      rgba(0, 0, 0, 0) 76%
+    ),
+    radial-gradient(
+      ellipse 70% 52% at 22% 20%,
+      rgba(142, 216, 210, 0.14) 0%,
+      rgba(0, 0, 0, 0) 70%
     );
-  background-size: 260% 260%, 100% 100%;
-  animation: urAstralSweep 10.5s ease-in-out infinite;
-  transition: opacity 220ms ease;
+  transition: opacity 240ms ease;
 }
 
 .card-ur-engraving-svg {
   mix-blend-mode: screen;
-  opacity: calc(0.28 + var(--glare, 0) * 0.24);
-  -webkit-mask-image: linear-gradient(
-    180deg,
-    rgba(0, 0, 0, 0.3) 0%,
-    rgba(0, 0, 0, 0.95) 14%,
-    rgba(0, 0, 0, 0.95) 54%,
-    rgba(0, 0, 0, 0.14) 60%,
-    rgba(0, 0, 0, 0.12) 92%,
-    rgba(0, 0, 0, 0.36) 100%
+  opacity: calc(0.28 + var(--glare, 0) * 0.22);
+  -webkit-mask-image: radial-gradient(
+    ellipse 96% 68% at 50% 34%,
+    rgba(0, 0, 0, 0.95) 0%,
+    rgba(0, 0, 0, 0.72) 52%,
+    rgba(0, 0, 0, 0.12) 78%,
+    rgba(0, 0, 0, 0.04) 100%
   );
-  mask-image: linear-gradient(
-    180deg,
-    rgba(0, 0, 0, 0.3) 0%,
-    rgba(0, 0, 0, 0.95) 14%,
-    rgba(0, 0, 0, 0.95) 54%,
-    rgba(0, 0, 0, 0.14) 60%,
-    rgba(0, 0, 0, 0.12) 92%,
-    rgba(0, 0, 0, 0.36) 100%
+  mask-image: radial-gradient(
+    ellipse 96% 68% at 50% 34%,
+    rgba(0, 0, 0, 0.95) 0%,
+    rgba(0, 0, 0, 0.72) 52%,
+    rgba(0, 0, 0, 0.12) 78%,
+    rgba(0, 0, 0, 0.04) 100%
   );
   transition: opacity 220ms ease;
 }

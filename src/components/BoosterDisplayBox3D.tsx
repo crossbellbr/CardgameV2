@@ -53,10 +53,10 @@ export const BoosterDisplayBox3D: React.FC<BoosterDisplayBox3DProps> = ({
     setTilt({ rx: -7, ry: 12, hovered: false });
   }, []);
 
-  // Dimensions in px for crisp 3D face alignment
-  const W = 196;
-  const H = 228;
-  const D = 54;
+  // Dimensions in px for crisp 3D face alignment (tuned for unified 4x2 desktop gallery)
+  const W = 182;
+  const H = 208;
+  const D = 48;
   const halfD = D / 2;
 
   const lidLiftDeg = reducedMotion ? (tilt.hovered ? 8 : 0) : tilt.hovered ? 26 : 0;
@@ -71,12 +71,12 @@ export const BoosterDisplayBox3D: React.FC<BoosterDisplayBox3DProps> = ({
       onPointerEnter={() => setTilt((prev) => ({ ...prev, hovered: true }))}
       onPointerLeave={handlePointerLeave}
       aria-label={`Abrir expositor ${spec.name} — ${spec.price} pontos por booster`}
-      className="group relative flex flex-col items-center pt-5 pb-4 px-3 bg-transparent border-0 text-left cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F2B45B]"
+      className="group relative flex flex-col items-center pt-3 pb-2.5 px-2 bg-transparent border-0 text-left cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F2B45B]"
     >
       {/* Subtle directional warm rim aura on hover */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-4 top-6 h-[210px] rounded-full transition-opacity duration-300"
+        className="pointer-events-none absolute inset-x-4 top-4 h-[196px] rounded-full transition-opacity duration-300"
         style={{
           background: `radial-gradient(ellipse at center, ${cfg.glowRgba} 0%, transparent 70%)`,
           opacity: tilt.hovered || isSelected ? 0.85 : 0.25,
@@ -86,7 +86,7 @@ export const BoosterDisplayBox3D: React.FC<BoosterDisplayBox3DProps> = ({
       {/* 3D Perspective Stage */}
       <div
         className="display-box-scene relative flex items-center justify-center"
-        style={{ width: W + 34, height: H + 26 }}
+        style={{ width: W + 28, height: H + 22 }}
       >
         {/* Grounded contact shadow on darkened wood shelf */}
         <div

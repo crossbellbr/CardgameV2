@@ -180,7 +180,7 @@ export const BalanceLabView: React.FC<BalanceLabViewProps> = ({ customDecks, onB
   return (
     <div
       data-testid="balance-lab-view"
-      className="h-screen w-screen overflow-hidden bg-[#0D0E11] text-[#ECE6D8] flex flex-col"
+      className="min-h-[100dvh] w-full overflow-x-hidden bg-[#0D0E11] text-[#ECE6D8] flex flex-col"
     >
       {/* Top header */}
       <header className="shrink-0 px-6 py-3.5 bg-[#121418] border-b border-white/10 flex flex-wrap items-center justify-between gap-4">
@@ -292,7 +292,7 @@ export const BalanceLabView: React.FC<BalanceLabViewProps> = ({ customDecks, onB
       )}
 
       {/* Main scrollable content */}
-      <main className="flex-1 min-h-0 overflow-y-auto px-6 md:px-10 py-6">
+      <main className="flex-1 min-w-0 px-4 sm:px-6 md:px-10 py-6">
         {activeTab === 'audit' && (
           <AuditTab
             config={auditConfig}

@@ -3147,7 +3147,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
       data-testid="duel-arena"
       data-intro-phase={introPhase}
       data-active-side={activeSide}
-      className="relative h-screen w-screen overflow-hidden bg-[#090A0D] text-[#ECE6D8] flex flex-col select-none"
+      className="relative h-[100dvh] w-full overflow-hidden bg-[#090A0D] text-[#ECE6D8] flex flex-col select-none"
     >
       {/* Top-down carved obsidian arena surface (full viewport physical table, NO backdrop-blur over Canvas2D) */}
       {!bgFailed ? (
@@ -3843,8 +3843,8 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
                         isBeingDragged
                           ? 'opacity-25'
                           : isDimmedVisual && !isHovered && !isSelected
-                          ? 'opacity-72 saturate-[0.78]'
-                          : 'opacity-100'
+                          ? 'opacity-100 brightness-[0.84] saturate-[0.76]'
+                          : 'opacity-100 brightness-100 saturate-100'
                       }`}
                     >
                       {/* Inline contextual quick-play chip directly above selected playable hand card */}

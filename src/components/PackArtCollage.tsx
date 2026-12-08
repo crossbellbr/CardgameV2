@@ -128,7 +128,7 @@ export const PackArtCollage: React.FC<PackArtCollageProps> = ({
     const sec = cfg.secondaryCardIds;
     switch (cfg.layout) {
       case 'hex_mosaic': {
-        // Pacote Geral: 6-card relic mosaic framing central #25 Titã de Obsidiana
+        // Pacote Geral: 6-card relic mosaic framing central #54 Fôlego do Caçador
         return (
           <>
             <div className="absolute inset-0 grid grid-cols-2 grid-rows-3 gap-[1.5px] opacity-60">
@@ -137,7 +137,7 @@ export const PackArtCollage: React.FC<PackArtCollageProps> = ({
               <ArtSlice cardId={sec[2]} config={cfg} objectPosition="50% 28%" />
               <ArtSlice cardId={sec[3]} config={cfg} objectPosition="50% 24%" />
               <ArtSlice cardId={sec[4]} config={cfg} objectPosition="50% 38%" />
-              <ArtSlice cardId={cfg.primaryCardId} config={cfg} objectPosition="50% 24%" />
+              <ArtSlice cardId={cfg.primaryCardId} config={cfg} objectPosition="50% 56%" />
             </div>
             <div
               className="absolute inset-[10%] overflow-hidden shadow-2xl"

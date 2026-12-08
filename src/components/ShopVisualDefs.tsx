@@ -14,28 +14,49 @@ export const CardFinishSvgDefs: React.FC = () => (
     style={{ position: 'fixed', width: 0, height: 0, overflow: 'hidden' }}
   >
     <defs>
-      {/* Irregular astral micro-engraving pattern used by Gravura Astral UR finish */}
+      {/* Organic astral micro-engraving pattern used by Gravura Astral UR finish (no boxy grid lines) */}
       <pattern
         id="eo-ur-astral-pattern"
-        width="56"
-        height="56"
+        width="88"
+        height="88"
         patternUnits="userSpaceOnUse"
-        patternTransform="rotate(14)"
+        patternTransform="rotate(11)"
       >
         <path
-          d="M0 14 L18 7 L34 19 L56 11 M0 41 L21 31 L39 46 L56 36 M11 0 L24 22 L14 44 L22 56 M40 0 L31 25 L45 48 L39 56"
+          d="M-6 26 Q22 10 46 28 T94 24"
           fill="none"
-          stroke="rgba(255,244,218,0.55)"
-          strokeWidth="0.65"
+          stroke="rgba(255,244,218,0.34)"
+          strokeWidth="0.6"
         />
         <path
-          d="M28 8 L31 15 L38 18 L31 21 L28 28 L25 21 L18 18 L25 15 Z"
+          d="M-4 68 Q28 52 58 70 T92 62"
           fill="none"
-          stroke="rgba(182,232,255,0.52)"
+          stroke="rgba(218,236,248,0.28)"
+          strokeWidth="0.5"
+        />
+        <path
+          d="M20 44 A24 24 0 0 1 62 28"
+          fill="none"
+          stroke="rgba(248,214,148,0.30)"
+          strokeWidth="0.55"
+          strokeDasharray="3 4"
+        />
+        <path
+          d="M34 14 L36.6 20.4 L43 23 L36.6 25.6 L34 32 L31.4 25.6 L25 23 L31.4 20.4 Z"
+          fill="none"
+          stroke="rgba(196,236,248,0.52)"
           strokeWidth="0.55"
         />
-        <circle cx="10" cy="30" r="1.1" fill="rgba(245,198,122,0.55)" />
-        <circle cx="46" cy="24" r="0.9" fill="rgba(220,185,255,0.55)" />
+        <path
+          d="M70 52 L71.8 56.2 L76 58 L71.8 59.8 L70 64 L68.2 59.8 L64 58 L68.2 56.2 Z"
+          fill="none"
+          stroke="rgba(255,232,182,0.48)"
+          strokeWidth="0.5"
+        />
+        <circle cx="14" cy="54" r="1.05" fill="rgba(245,204,132,0.52)" />
+        <circle cx="58" cy="18" r="0.8" fill="rgba(220,192,252,0.48)" />
+        <circle cx="46" cy="74" r="0.9" fill="rgba(168,228,224,0.46)" />
+        <circle cx="80" cy="30" r="0.7" fill="rgba(255,244,216,0.42)" />
       </pattern>
     </defs>
   </svg>

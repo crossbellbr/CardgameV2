@@ -279,9 +279,9 @@ export const CollectionAndDecksView: React.FC<CollectionAndDecksViewProps> = ({
   }, [draftCards]);
 
   return (
-    <div className="min-h-screen w-full bg-[#0D0E11] text-[#ECE6D8] flex flex-col">
+    <div className="min-h-[100dvh] w-full overflow-x-hidden bg-[#0D0E11] text-[#ECE6D8] flex flex-col">
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4 px-6 py-3.5 border-b border-white/10 bg-[#12151A]">
+      <div className="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-6 py-3.5 border-b border-white/10 bg-[#12151A]">
         <div className="flex items-center gap-4">
           <button
             type="button"
@@ -386,7 +386,7 @@ export const CollectionAndDecksView: React.FC<CollectionAndDecksViewProps> = ({
       )}
 
       {/* Filters bar */}
-      <div className="px-6 py-2.5 border-b border-white/10 bg-[#101318] flex flex-wrap items-center gap-2 text-xs">
+      <div className="px-4 sm:px-6 py-2.5 border-b border-white/10 bg-[#101318] flex flex-wrap items-center gap-2 text-xs">
         <div className="relative min-w-[190px] flex-1 max-w-xs">
           <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[#8E877A]" />
           <input
@@ -481,8 +481,8 @@ export const CollectionAndDecksView: React.FC<CollectionAndDecksViewProps> = ({
 
       {/* Main Content */}
       {tab === 'collection' ? (
-        <main className="flex-1 p-6 max-w-[1640px] w-full mx-auto">
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
+        <main className="flex-1 p-4 sm:p-6 max-w-[1640px] w-full mx-auto">
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 sm:gap-4">
             {filteredCards.map((card) => {
               const owned = collection[card.id] ?? 0;
               const totalUr = getCardAvailableFinishes(card.id).length;
@@ -524,9 +524,9 @@ export const CollectionAndDecksView: React.FC<CollectionAndDecksViewProps> = ({
           </div>
         </main>
       ) : (
-        <div className="flex-1 grid grid-cols-1 lg:grid-cols-[1fr_340px] min-h-0">
+        <div className="flex-1 grid grid-cols-1 lg:grid-cols-[1fr_340px] items-start min-h-0">
           {/* Card Pool */}
-          <main className="p-5 overflow-y-auto">
+          <main className="p-4 sm:p-5 min-w-0">
             <p className="text-[11px] text-[#9C9588] mb-3">
               {isStarterSelected
                 ? 'Deck Pronto · Gratuito para jogar (somente leitura). Você pode inspecionar as cartas ou clicar em Duplicar para montar sua versão.'
@@ -605,7 +605,7 @@ export const CollectionAndDecksView: React.FC<CollectionAndDecksViewProps> = ({
           </main>
 
           {/* Deck Editor Rail */}
-          <aside className="border-l border-white/10 bg-[#111419] flex flex-col min-h-0">
+          <aside className="border-t lg:border-t-0 lg:border-l border-white/10 bg-[#111419] flex flex-col min-h-0 lg:sticky lg:top-0 lg:max-h-[100dvh]">
             <div className="p-4 border-b border-white/10 space-y-3">
               <div className="flex items-center gap-1.5">
                 <select

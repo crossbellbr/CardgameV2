@@ -478,12 +478,16 @@ export const PacksView: React.FC<PacksViewProps> = ({
 
   const inspectCard = inspectCardId !== null ? getCard(inspectCardId) : null;
 
-  const generalAndIndep = PACK_SPECS.slice(0, 2);
-  const archetypeSpecs = PACK_SPECS.slice(2);
+  const showDevBar =
+    import.meta.env.DEV &&
+    Boolean(devProps.onDevAddPoints) &&
+    stage !== 'tearing' &&
+    stage !== 'dealing' &&
+    stage !== 'fan_reveal';
 
   return (
     <div
-      className="relative min-h-screen w-full text-[#ECE6D8] flex flex-col overflow-x-hidden"
+      className="relative min-h-[100dvh] w-full text-[#ECE6D8] flex flex-col overflow-x-hidden"
       style={{
         background:
           'radial-gradient(ellipse 80% 48% at 50% 0%, rgba(112, 82, 46, 0.24) 0%, rgba(16, 17, 21, 0.96) 56%, #090A0D 100%)',
@@ -651,7 +655,11 @@ export const PacksView: React.FC<PacksViewProps> = ({
       </header>
 
       {/* ══ MAIN STAGE ══ */}
-      <main className="relative z-10 flex-1 max-w-[1380px] w-full mx-auto px-4 sm:px-6 py-6 flex flex-col gap-6">
+      <main
+        className={`relative z-10 flex-1 max-w-[1380px] w-full mx-auto px-4 sm:px-6 py-4 sm:py-5 flex flex-col gap-5 ${
+          showDevBar ? 'pb-20 sm:pb-16' : ''
+        }`}
+      >
         {errorMsg && (
           <div
             role="alert"
@@ -683,114 +691,32 @@ export const PacksView: React.FC<PacksViewProps> = ({
         )}
 
         {/* ─────────────────────────────────────────────────────────────────
-            STAGE 1: EXHIBITION HALL (8 Physical 3D Display Boxes on Shelves)
+            STAGE 1: EXHIBITION HALL (Unified 4×2 Gallery of 8 3D Boxes)
            ───────────────────────────────────────────────────────────────── */}
         {stage === 'hall' && (
-          <div className="flex flex-col gap-8">
-            {/* Shelf 1: Relíquias Universais (Geral & Independente) */}
-            <section aria-label="Expositores Universais">
+          <div className="flex flex-col gap-5">
+            <section aria-label="Galeria de Expositores">
               <div className="flex flex-wrap items-baseline justify-between gap-2 mb-2 border-b border-[#5A4932]/45 pb-1.5">
                 <div>
                   <h2 className="font-display text-sm sm:text-base uppercase tracking-[0.18em] text-[#E9DBC0]">
-                    Expositores Universais
+                    Expositores Selados
                   </h2>
                   <p className="text-[11px] text-[#988E7C]">
-                    Selecione um expositor físico para abrir a tampa e escolher um dos 5 boosters —
-                    a compra só ocorre ao confirmar o booster.
+                    Abra uma caixa para escolher entre 5 boosters — a compra só ocorre ao confirmar.
+                    Duplicatas convertidas também concorrem ao acabamento UR (5% independente).
                   </p>
                 </div>
-                <span className="text-[10.5px] uppercase tracking-[0.16em] text-[#8E8371]">
-                  2 Caixas Seladas
+                <span className="text-[10.5px] uppercase tracking-[0.16em] text-[#8E8371] tabular-nums">
+                  8 Caixas · 4 Cartas/Booster
                 </span>
               </div>
 
-              <div className="relative rounded-[2px] border border-[#4E3F2C]/55 bg-gradient-to-b from-[#131214]/90 via-[#101013]/95 to-[#0C0A09] px-4 pt-3 pb-4 shadow-[inset_0_24px_48px_rgba(0,0,0,0.55)]">
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 justify-items-center">
-                  {generalAndIndep.map((spec) => {
-                    const odds = urOddsByPack[spec.type];
-                    return (
-                      <BoosterDisplayBox3D
-                        key={spec.type}
-                        spec={spec}
-                        urAtLeastOnePercent={formatPercentPt(odds.atLeastOneChance)}
-                        lockedUrRemaining={odds.lockedFinishesRemaining}
-                        ownedInPoolLabel={getPoolOwnedLabel(spec.type)}
-                        canAfford={points >= spec.price}
-                        isSelected={selectedPackType === spec.type}
-                        reducedMotion={reducedMotion}
-                        onOpenBox={handleOpenBox}
-                      />
-                    );
-                  })}
-
-                  {/* Editorial Archive Note filling right side on wide desktop */}
-                  <div className="hidden lg:flex lg:col-span-2 flex-col justify-between self-stretch my-4 p-5 border border-[#4E3F2C]/45 bg-[#0D0E12]/75">
-                    <div>
-                      <p className="text-[10px] uppercase tracking-[0.22em] text-[#C9A86A]">
-                        Protocolo da Câmara
-                      </p>
-                      <h3 className="mt-1 font-display text-lg font-semibold text-[#F2EADF]">
-                        Acabamentos Ultra-Raros (UR)
-                      </h3>
-                      <p className="mt-2 text-[12px] text-[#B9AF9C] leading-relaxed">
-                        Cada carta <strong>Rara, Épica ou Lendária</strong> obtida em qualquer
-                        booster possui{' '}
-                        <strong className="text-[#F2C97D]">
-                          {(CARD_FINISH_BOOSTER_CHANCE * 100).toFixed(0)}% de chance independente
-                        </strong>{' '}
-                        de desbloquear uma variante cosmética UR ainda bloqueada — inclusive quando
-                        a cópia for convertida em Pontos.
-                      </p>
-                    </div>
-                    <div className="mt-4 pt-3 border-t border-white/10 grid grid-cols-3 gap-3 text-[11px]">
-                      {(['prisma_estelar', 'gravura_astral', 'veu_cromatico'] as const).map(
-                        (fid) => {
-                          const fm = CARD_FINISH_META[fid];
-                          return (
-                            <div key={fid} className="flex items-center gap-2 min-w-0">
-                              <span
-                                className={`w-5 h-5 shrink-0 border border-white/25 ${fm.swatchClass}`}
-                              />
-                              <div className="min-w-0">
-                                <p className="text-[10.5px] font-semibold text-[#ECE4D4] truncate">
-                                  {fm.label}
-                                </p>
-                                <p className="text-[9px] text-[#8D8475] truncate">Cosmético UR</p>
-                              </div>
-                            </div>
-                          );
-                        }
-                      )}
-                    </div>
-                  </div>
-                </div>
-                {/* Darkened wood & brass shelf ledge */}
+              <div className="relative rounded-[2px] border border-[#4E3F2C]/55 bg-gradient-to-b from-[#131214]/90 via-[#101013]/95 to-[#0C0A09] px-3 sm:px-4 pt-2 pb-3 shadow-[inset_0_24px_48px_rgba(0,0,0,0.55)]">
                 <div
-                  aria-hidden="true"
-                  className="mt-1 h-2 w-full border-t border-[#7B623D]/60 bg-gradient-to-b from-[#2B2116] to-[#120D08]"
-                />
-              </div>
-            </section>
-
-            {/* Shelf 2: Os Seis Arquétipos */}
-            <section aria-label="Expositores de Arquétipo">
-              <div className="flex flex-wrap items-baseline justify-between gap-2 mb-2 border-b border-[#5A4932]/45 pb-1.5">
-                <div>
-                  <h2 className="font-display text-sm sm:text-base uppercase tracking-[0.18em] text-[#E9DBC0]">
-                    Expositores dos Seis Arquétipos
-                  </h2>
-                  <p className="text-[11px] text-[#988E7C]">
-                    3 cartas do arquétipo + 1 carta da parcela independente · 700 pts por booster
-                  </p>
-                </div>
-                <span className="text-[10.5px] uppercase tracking-[0.16em] text-[#8E8371]">
-                  6 Caixas Seladas
-                </span>
-              </div>
-
-              <div className="relative rounded-[2px] border border-[#4E3F2C]/55 bg-gradient-to-b from-[#131214]/90 via-[#101013]/95 to-[#0C0A09] px-4 pt-3 pb-4 shadow-[inset_0_24px_48px_rgba(0,0,0,0.55)]">
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-4 gap-y-6 justify-items-center">
-                  {archetypeSpecs.map((spec) => {
+                  data-testid="shop-boxes-grid"
+                  className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-3 gap-y-4 justify-items-center"
+                >
+                  {PACK_SPECS.map((spec) => {
                     const odds = urOddsByPack[spec.type];
                     return (
                       <BoosterDisplayBox3D
@@ -1762,22 +1688,22 @@ export const PacksView: React.FC<PacksViewProps> = ({
         )}
       </main>
 
-      {/* ══ STRICTLY DEV-ONLY POINTS TESTING FOOTER (§14) ══
-          Dead-code eliminated in production builds because Vite statically replaces import.meta.env.DEV with false. */}
-      {import.meta.env.DEV && devProps.onDevAddPoints && (
+      {/* ══ STRICTLY DEV-ONLY POINTS TESTING BAR (§14) ══
+          Compact fixed bar hidden during tearing/dealing/fan_reveal; dead-code eliminated in production builds. */}
+      {import.meta.env.DEV && showDevBar && devProps.onDevAddPoints && (
         <footer
           data-testid="dev-tools-footer"
-          className="relative z-10 mt-auto border-t border-dashed border-[#8E6A3A]/55 bg-[#0A0908]/95"
+          className="fixed bottom-0 inset-x-0 z-40 border-t border-dashed border-[#8E6A3A]/65 bg-[#0A0908]/95 backdrop-blur-sm shadow-[0_-6px_20px_rgba(0,0,0,0.65)]"
         >
-          <div className="max-w-[1380px] mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2 text-[10.5px] uppercase tracking-[0.2em] text-[#B8945E]">
-              <Wrench size={12} />
-              <span>FERRAMENTAS DE DESENVOLVIMENTO</span>
+          <div className="max-w-[1380px] mx-auto px-3 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 text-[10px] uppercase tracking-[0.18em] text-[#B8945E]">
+              <Wrench size={11} />
+              <span>DEV · Pontos</span>
               {devNotice && (
                 <span className="ml-2 normal-case tracking-normal text-[#9ECFC5]">{devNotice}</span>
               )}
             </div>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
               {[1_000, 10_000, 50_000, 100_000].map((amount) => (
                 <button
                   key={amount}
@@ -1785,12 +1711,12 @@ export const PacksView: React.FC<PacksViewProps> = ({
                   data-testid={`dev-add-points-${amount}`}
                   onClick={() => {
                     devProps.onDevAddPoints?.(amount);
-                    setDevNotice(`+${amount.toLocaleString('pt-BR')} pontos adicionados`);
-                    window.setTimeout(() => setDevNotice(null), 2200);
+                    setDevNotice(`+${amount.toLocaleString('pt-BR')} pts`);
+                    window.setTimeout(() => setDevNotice(null), 2000);
                   }}
-                  className="px-2.5 py-1 bg-[#18130D] border border-[#8E6A3A]/60 text-[11px] font-medium tabular-nums text-[#E8CFA1] hover:border-[#F2B45B] hover:bg-[#231B12] cursor-pointer"
+                  className="px-2 py-0.5 bg-[#18130D] border border-[#8E6A3A]/60 text-[10.5px] font-medium tabular-nums text-[#E8CFA1] hover:border-[#F2B45B] hover:bg-[#231B12] cursor-pointer"
                 >
-                  +{amount.toLocaleString('pt-BR')} Pontos
+                  +{amount.toLocaleString('pt-BR')}
                 </button>
               ))}
             </div>
