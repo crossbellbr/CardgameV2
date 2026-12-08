@@ -1,6 +1,12 @@
 import { CARDS, getCard } from '../data/cards';
-import { COLUMNS, isTreeSpell, recalculateContinuousModifiers } from '../engine/engine';
 import {
+  COLUMNS,
+  getCounterLimit,
+  recalculateContinuousModifiers,
+  setCounterCount,
+} from '../engine/engine';
+import {
+  AtkModifier,
   AttachedEquipment,
   CardInstance,
   ColumnIndex,
@@ -109,7 +115,7 @@ function validatePlayerSpec(
       }
     }
     if (m.persistentModValue !== undefined && !Number.isFinite(m.persistentModValue)) {
-      errors.push(`${label} ${colLabel}: modificador persistente inválido.`);
+      errors.push(`${label} ${colLabel}: modificador de ATK inválido.`);
     }
   });
 
@@ -126,7 +132,8 @@ function validatePlayerSpec(
       errors.push(`${label} ${colLabel}: #${def.id} ${def.name} não é Magia Permanente e não pode permanecer em campo.`);
     }
     const cnt = sp.counters ?? 0;
-    const maxCnt = def.id === 22 ? 3 : def.growthCounterMax ?? 0;
+    const counterType = def.id === 22 ? 'ash' : 'growth';
+    const maxCnt = getCounterLimit(def.id, counterType) ?? 0;
     if (cnt < 0 || !Number.isInteger(cnt)) {
       errors.push(`${label} ${colLabel}: contador deve ser inteiro >= 0.`);
     } else if (maxCnt > 0 && cnt > maxCnt) {
@@ -228,6 +235,32 @@ function buildPlayerState(
         occupiesSpellZone: false,
       }));
 
+      const atkModifiers: AtkModifier[] = [];
+      if (ms.persistentModValue !== undefined && ms.persistentModValue !== 0) {
+        atkModifiers.push({
+          id: nextId(),
+          sourceInstanceId: nextId(),
+          sourceCardId: ms.persistentModSourceCardId ?? ms.cardId,
+          sourceOwnerId: ms.persistentModValue >= 0 ? id : id === 'player' ? 'ai' : 'player',
+          value: ms.persistentModValue,
+          scope: 'normal',
+          duration: (ms.persistentModDuration === 'continuous' ? 'while_source_exists' : ms.persistentModDuration) ?? 'permanent',
+          label: `Cenário (${ms.persistentModValue > 0 ? '+' : ''}${ms.persistentModValue})`,
+        });
+      }
+      if (ms.combatModValue !== undefined && ms.combatModValue !== 0) {
+        atkModifiers.push({
+          id: nextId(),
+          sourceInstanceId: nextId(),
+          sourceCardId: ms.combatModSourceCardId ?? ms.cardId,
+          sourceOwnerId: ms.combatModValue >= 0 ? id : id === 'player' ? 'ai' : 'player',
+          value: ms.combatModValue,
+          scope: 'combat',
+          duration: 'next_combat',
+          label: `Cenário combate (${ms.combatModValue > 0 ? '+' : ''}${ms.combatModValue})`,
+        });
+      }
+
       const fm: FieldMonster = {
         instanceId: mInstId,
         cardId: ms.cardId,
@@ -239,32 +272,9 @@ function buildPlayerState(
         isReady: ms.isReady,
         hasAttackedThisTurn: ms.hasAttackedThisTurn ?? false,
         usedOncePerTurn: false,
-        persistentModifier:
-          ms.persistentModValue !== undefined && ms.persistentModValue !== 0
-            ? {
-                id: nextId(),
-                sourceInstanceId: nextId(),
-                sourceCardId: ms.persistentModSourceCardId ?? ms.cardId,
-                sourceOwnerId: ms.persistentModValue >= 0 ? id : id === 'player' ? 'ai' : 'player',
-                value: ms.persistentModValue,
-                duration: ms.persistentModDuration ?? 'permanent',
-                label: `Cenário (${ms.persistentModValue > 0 ? '+' : ''}${ms.persistentModValue})`,
-              }
-            : null,
+        atkModifiers,
         suspendedSourceIds: [],
         suppressedThisResolution: [],
-        combatModifiers:
-          ms.combatModValue !== undefined && ms.combatModValue !== 0
-            ? [
-                {
-                  id: nextId(),
-                  sourceCardId: ms.combatModSourceCardId ?? ms.cardId,
-                  value: ms.combatModValue,
-                  label: `Cenário combate (${ms.combatModValue > 0 ? '+' : ''}${ms.combatModValue})`,
-                  untilNextCombatOrEndTurn: true,
-                },
-              ]
-            : [],
         suspendPositiveNextCombat: ms.suspendPositiveNextCombat ?? false,
         attachedEquipment,
         ...(ms.enteredByTransform ? { enteredByTransform: true } : {}),
@@ -277,15 +287,19 @@ function buildPlayerState(
     const ss: ScenarioSpellSlot | null = spec.spells[col];
     if (ss) {
       const def = getCard(ss.cardId);
-      const maxCnt = def.id === 22 ? 3 : isTreeSpell(def.id) ? def.growthCounterMax ?? 3 : 0;
-      spells[col] = {
+      const counterType = def.id === 22 ? 'ash' : 'growth';
+      const maxCnt = getCounterLimit(def.id, counterType) ?? 0;
+      const spInst: FieldSpell = {
         instanceId: nextId(),
         cardId: ss.cardId,
         ownerId: id,
         controllerId: id,
         column: col,
-        counters: maxCnt > 0 ? Math.max(0, Math.min(maxCnt, ss.counters ?? 0)) : 0,
       };
+      if (maxCnt > 0 && (ss.counters ?? 0) > 0) {
+        setCounterCount(spInst, counterType, Math.max(0, Math.min(maxCnt, ss.counters ?? 0)));
+      }
+      spells[col] = spInst;
     }
   });
 
@@ -397,7 +411,7 @@ export const PRESET_SCENARIOS: ScenarioSpec[] = [
     id: 'preset_145_vs_debuff',
     name: 'Trava de Rebites (#145) vs Fumaça Cegante (#21)',
     description:
-      'P1 (Vigília) tem #21 Fumaça Cegante pronta para enfraquecer um Ferrúneos equipado com #8 Placa de Têmpera (slot de modificador persistente livre); P2 segura #145 Trava de Rebites na mão.',
+      'P1 (Vigília) tem #21 Fumaça Cegante pronta para enfraquecer um Ferrúneos equipado com #8 Placa de Têmpera; P2 segura #145 Trava de Rebites na mão.',
     turnNumber: 4,
     activePlayer: 'player',
     firstPlayer: 'ai',

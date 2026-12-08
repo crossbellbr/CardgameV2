@@ -6,7 +6,31 @@ import {
   sanitizeOverrides,
 } from '../balance/experimentRegistry';
 import {
+  addCounter,
+  canAddCounter,
+  cardAcceptsCounter,
+  clearCounters,
+  formatCounterGroupLabel,
+  getCardCounterRules,
+  getCounterCount,
+  getCounterDotColor,
+  getCounterGroups,
+  getCounterLimit,
+  getCounterRule,
+  getCounterTypeMeta,
+  getTotalCounterCount,
+  hasCounter,
+  registerCounterType,
+  removeCounter,
+  setCounterCount,
+  transferCounter,
+} from './counters';
+import { migrateFieldMonster, migrateFieldSpell, migrateGameState } from './migration';
+import {
   ActionValidation,
+  AtkModifier,
+  AtkModifierDuration,
+  AtkModifierScope,
   AttachedEquipment,
   CardInstance,
   ChoiceOption,
@@ -18,7 +42,6 @@ import {
   GameState,
   LogEntry,
   PendingEvent,
-  PersistentModifier,
   PlayerId,
   PlayerState,
   ResponseWindowState,
@@ -26,10 +49,48 @@ import {
   VisualEvent,
 } from './types';
 
+export {
+  addCounter,
+  canAddCounter,
+  cardAcceptsCounter,
+  clearCounters,
+  formatCounterGroupLabel,
+  getCardCounterRules,
+  getCounterCount,
+  getCounterDotColor,
+  getCounterGroups,
+  getCounterLimit,
+  getCounterRule,
+  getCounterTypeMeta,
+  getTotalCounterCount,
+  hasCounter,
+  migrateFieldMonster,
+  migrateFieldSpell,
+  migrateGameState,
+  registerCounterType,
+  removeCounter,
+  setCounterCount,
+  transferCounter,
+};
+
 export const COLUMNS: ColumnIndex[] = [0, 1, 2, 3];
+export const MIN_ATK = 0;
+export const MAX_ATK = 10;
 const MAX_PV = 20;
 const INITIAL_HAND_SIZE = 7;
 const MAX_EVENT_BUDGET = 60;
+
+export function clampAtk(rawAtk: number): number {
+  return Math.max(MIN_ATK, Math.min(MAX_ATK, rawAtk));
+}
+
+/**
+ * Empty-column direct attack deals full combat ATK directly to opponent PV
+ * (minus any explicit damage reduction effects, floored at 0).
+ */
+export function computeEmptyColumnDamage(combatAtk: number, reduction = 0): number {
+  return Math.max(0, Math.max(0, combatAtk) - Math.max(0, reduction));
+}
 
 export function getOpponent(player: PlayerId): PlayerId {
   return player === 'player' ? 'ai' : 'player';
@@ -179,7 +240,7 @@ export function isSpellZoneLocked(
 }
 
 export function isTreeSpell(cardId: number): boolean {
-  return getCard(cardId).growthCounterMax !== undefined;
+  return cardAcceptsCounter(cardId, 'growth');
 }
 
 export function hasAlliedTreeWithCounters(
@@ -188,7 +249,7 @@ export function hasAlliedTreeWithCounters(
   minCounters: number
 ): boolean {
   return state.players[player].spells.some(
-    (sp) => sp !== null && isTreeSpell(sp.cardId) && sp.counters >= minCounters
+    (sp) => sp !== null && isTreeSpell(sp.cardId) && getCounterCount(sp, 'growth') >= minCounters
   );
 }
 
@@ -201,7 +262,7 @@ export function hasAlliedTreeNearColumn(
   return COLUMNS.some((c) => {
     if (c !== col && !isAdjacent(c, col)) return false;
     const sp = state.players[player].spells[c];
-    return Boolean(sp && isTreeSpell(sp.cardId) && sp.counters >= minCounters);
+    return Boolean(sp && isTreeSpell(sp.cardId) && getCounterCount(sp, 'growth') >= minCounters);
   });
 }
 
@@ -236,14 +297,72 @@ function columnHasTremorTarget(state: GameState, col: ColumnIndex): boolean {
   const maxAtk = getExperimentParam(state, 'c33_max_target_atk', 3);
   for (const side of ['player', 'ai'] as PlayerId[]) {
     const m = state.players[side].monsters[col];
-    if (m && getCurrentAtk(m, state) <= maxAtk && m.persistentModifier === null) return true;
+    if (m && getCurrentAtk(m, state) <= maxAtk) return true;
   }
   return false;
 }
 
+export function getNormalAtkModifiers(monster: FieldMonster): AtkModifier[] {
+  return monster.atkModifiers.filter((mod) => mod.scope === 'normal');
+}
+
+export function getCombatOnlyAtkModifiers(monster: FieldMonster): AtkModifier[] {
+  return monster.atkModifiers.filter((mod) => mod.scope === 'combat');
+}
+
+export function hasNormalAtkModifier(monster: FieldMonster): boolean {
+  return monster.atkModifiers.some((mod) => mod.scope === 'normal');
+}
+
+export function hasPositiveAtkModifier(monster: FieldMonster): boolean {
+  return monster.atkModifiers.some((mod) => mod.value > 0);
+}
+
 export function hasNegativeAtkModifier(monster: FieldMonster): boolean {
-  if (monster.persistentModifier && monster.persistentModifier.value < 0) return true;
-  return monster.combatModifiers.some((cm) => cm.value < 0);
+  return monster.atkModifiers.some((mod) => mod.value < 0);
+}
+
+export function removeAtkModifierById(monster: FieldMonster, modifierId: string): AtkModifier | null {
+  const idx = monster.atkModifiers.findIndex((m) => m.id === modifierId);
+  if (idx === -1) return null;
+  const [removed] = monster.atkModifiers.splice(idx, 1);
+  return removed;
+}
+
+export function removeModifiersBySource(monster: FieldMonster, sourceInstanceId: string): AtkModifier[] {
+  const removed: AtkModifier[] = [];
+  const kept: AtkModifier[] = [];
+  for (const mod of monster.atkModifiers) {
+    if (mod.sourceInstanceId === sourceInstanceId) {
+      removed.push(mod);
+    } else {
+      kept.push(mod);
+    }
+  }
+  monster.atkModifiers = kept;
+  return removed;
+}
+
+function pickNormalModifierToRemove(
+  monster: FieldMonster,
+  prefer: 'positive' | 'negative'
+): AtkModifier | null {
+  const normals = monster.atkModifiers.filter((m) => m.scope === 'normal');
+  if (normals.length === 0) return null;
+  if (prefer === 'positive') {
+    const positives = normals.filter((m) => m.value > 0);
+    if (positives.length > 0) {
+      positives.sort((a, b) => b.value - a.value);
+      return positives[0];
+    }
+    return normals[0];
+  }
+  const negatives = normals.filter((m) => m.value < 0);
+  if (negatives.length > 0) {
+    negatives.sort((a, b) => a.value - b.value);
+    return negatives[0];
+  }
+  return normals[0];
 }
 
 export function removeOneNegativeAtkModifier(
@@ -253,45 +372,27 @@ export function removeOneNegativeAtkModifier(
   sourceCardId: number,
   reason: string
 ): boolean {
-  if (monster.persistentModifier && monster.persistentModifier.value < 0) {
-    const prev = getCurrentAtk(monster, state);
-    const removed = monster.persistentModifier;
-    monster.persistentModifier = null;
-    const next = getCurrentAtk(monster, state);
-    emitVisual(state, {
-      eventType: 'atk-changed',
-      cardId: sourceCardId,
-      target: { player, zone: 'monster', col: monster.column, instanceId: monster.instanceId },
-      value: next - prev,
-      result: `${reason}: removeu ${removed.label}`,
-    });
-    addLog(
-      state,
-      `${reason} removeu ${removed.label} de ${getCard(monster.cardId).name} (${colLabel(monster.column)}).`,
-      'spell',
-      sourceCardId
-    );
-    return true;
-  }
-  const cIdx = monster.combatModifiers.findIndex((cm) => cm.value < 0);
-  if (cIdx !== -1) {
-    const [removed] = monster.combatModifiers.splice(cIdx, 1);
-    emitVisual(state, {
-      eventType: 'atk-changed',
-      cardId: sourceCardId,
-      target: { player, zone: 'monster', col: monster.column, instanceId: monster.instanceId },
-      value: Math.abs(removed.value),
-      result: `${reason}: removeu ${removed.label}`,
-    });
-    addLog(
-      state,
-      `${reason} removeu ${removed.label} de ${getCard(monster.cardId).name} (${colLabel(monster.column)}).`,
-      'spell',
-      sourceCardId
-    );
-    return true;
-  }
-  return false;
+  const targetMod =
+    monster.atkModifiers.find((m) => m.scope === 'normal' && m.value < 0) ??
+    monster.atkModifiers.find((m) => m.scope === 'combat' && m.value < 0);
+  if (!targetMod) return false;
+  const prev = getCurrentAtk(monster, state);
+  removeAtkModifierById(monster, targetMod.id);
+  const next = getCurrentAtk(monster, state);
+  emitVisual(state, {
+    eventType: 'atk-changed',
+    cardId: sourceCardId,
+    target: { player, zone: 'monster', col: monster.column, instanceId: monster.instanceId },
+    value: targetMod.scope === 'normal' ? next - prev : Math.abs(targetMod.value),
+    result: `${reason}: removeu ${targetMod.label}`,
+  });
+  addLog(
+    state,
+    `${reason} removeu ${targetMod.label} de ${getCard(monster.cardId).name} (${colLabel(monster.column)}).`,
+    'spell',
+    sourceCardId
+  );
+  return true;
 }
 
 export function isProtectedFromEnemyMove(
@@ -337,7 +438,7 @@ export function isProtectedFromEnemyMove(
     const protectedByBosque = COLUMNS.some((c) => {
       if (c !== monster.column && !isAdjacent(c, monster.column)) return false;
       const sp = state.players[targetPlayer].spells[c];
-      return Boolean(sp && sp.cardId === 103 && sp.counters >= minC);
+      return Boolean(sp && sp.cardId === 103 && getCounterCount(sp, 'growth') >= minC);
     });
     if (protectedByBosque) return true;
   }
@@ -371,30 +472,82 @@ export function adjustEnemyAtkPenalty(
   return rawValue;
 }
 
-export function getCurrentAtk(monster: FieldMonster, state?: GameState): number {
-  const base = getEffectiveBaseAtk(state, monster.cardId);
-  const mod = monster.persistentModifier ? monster.persistentModifier.value : 0;
-  return Math.max(0, base + mod);
+export function formatModifierDuration(
+  mod: Pick<AtkModifier, 'duration' | 'currentCombatOnly'>
+): string {
+  switch (mod.duration) {
+    case 'permanent':
+      return 'Permanente em campo';
+    case 'next_combat':
+      return 'Até o próximo combate da Invocação';
+    case 'while_source_exists':
+      return 'Contínuo';
+    case 'equipment':
+      return 'Equipamento';
+    case 'end_of_turn':
+      return mod.currentCombatOnly ? 'Apenas neste combate' : 'Até o fim do turno';
+  }
 }
 
-export function getCombatAtk(
+export interface AtkBreakdownEntry {
+  id: string;
+  label: string;
+  sourceName: string;
+  value: number;
+  scope: AtkModifierScope;
+  duration: AtkModifierDuration;
+  durationLabel: string;
+  suppressed?: boolean;
+}
+
+export interface AtkBreakdown {
+  baseAtk: number;
+  normalModifiers: AtkBreakdownEntry[];
+  combatModifiers: AtkBreakdownEntry[];
+  situationalCombatBonus: number;
+  rawCurrentAtk: number;
+  finalCurrentAtk: number;
+  currentClampedMax: boolean;
+  currentClampedMin: boolean;
+  rawCombatAtk: number;
+  finalCombatAtk: number;
+  combatClampedMax: boolean;
+  combatClampedMin: boolean;
+  suspendPositiveNextCombat: boolean;
+}
+
+export function getRawCurrentAtk(monster: FieldMonster, state?: GameState): number {
+  const base = getEffectiveBaseAtk(state, monster.cardId);
+  let modSum = 0;
+  for (const mod of monster.atkModifiers) {
+    if (mod.scope === 'normal') modSum += mod.value;
+  }
+  return base + modSum;
+}
+
+export function getCurrentAtk(monster: FieldMonster, state?: GameState): number {
+  return clampAtk(getRawCurrentAtk(monster, state));
+}
+
+function getRawCombatAtkDetails(
   state: GameState,
   player: PlayerId,
   monster: FieldMonster,
   context?: { isAttacker?: boolean; defender?: FieldMonster | null; activeCombat?: boolean }
-): number {
+): { rawCombatAtk: number; situationalCombatBonus: number } {
   const def = getCard(monster.cardId);
   const base = getEffectiveBaseAtk(state, monster.cardId);
   const suppressPos = monster.suspendPositiveNextCombat;
 
-  let persistent = monster.persistentModifier ? monster.persistentModifier.value : 0;
-  if (suppressPos && persistent > 0) persistent = 0;
+  let normalSum = 0;
+  let explicitCombatSum = 0;
+  for (const mod of monster.atkModifiers) {
+    if (suppressPos && mod.value > 0) continue;
+    if (mod.scope === 'normal') normalSum += mod.value;
+    else explicitCombatSum += mod.value;
+  }
 
   let combatSum = 0;
-  for (const cm of monster.combatModifiers) {
-    if (suppressPos && cm.value > 0) continue;
-    combatSum += cm.value;
-  }
 
   // #42 Javali de Carga: +1 combat ATK during controller's combat phase if no Move happened this turn
   if (
@@ -470,8 +623,9 @@ export function getCombatAtk(
       const hasMudaBonus = COLUMNS.some((c) => {
         const sp = ps.spells[c];
         if (!sp || sp.cardId !== 102) return false;
-        if (c === monster.column && sp.counters >= 1) return true;
-        if (isAdjacent(c, monster.column) && sp.counters >= 3) return true;
+        const growth = getCounterCount(sp, 'growth');
+        if (c === monster.column && growth >= 1) return true;
+        if (isAdjacent(c, monster.column) && growth >= 3) return true;
         return false;
       });
       if (hasMudaBonus) combatSum += 1;
@@ -558,7 +712,82 @@ export function getCombatAtk(
     }
   }
 
-  return Math.max(0, base + persistent + combatSum);
+  return {
+    rawCombatAtk: base + normalSum + explicitCombatSum + combatSum,
+    situationalCombatBonus: combatSum,
+  };
+}
+
+export function getCombatAtk(
+  state: GameState,
+  player: PlayerId,
+  monster: FieldMonster,
+  context?: { isAttacker?: boolean; defender?: FieldMonster | null; activeCombat?: boolean }
+): number {
+  return clampAtk(getRawCombatAtkDetails(state, player, monster, context).rawCombatAtk);
+}
+
+export function getAtkBreakdown(
+  monster: FieldMonster,
+  state?: GameState,
+  player?: PlayerId,
+  context?: { isAttacker?: boolean; defender?: FieldMonster | null; activeCombat?: boolean }
+): AtkBreakdown {
+  const baseAtk = getEffectiveBaseAtk(state, monster.cardId);
+  const suppressPos = monster.suspendPositiveNextCombat;
+  const toEntry = (mod: AtkModifier): AtkBreakdownEntry => {
+    let sourceName = mod.label;
+    try {
+      sourceName = getCard(mod.sourceCardId).name;
+    } catch {
+      // keep label fallback
+    }
+    return {
+      id: mod.id,
+      label: mod.label,
+      sourceName,
+      value: mod.value,
+      scope: mod.scope,
+      duration: mod.duration,
+      durationLabel: formatModifierDuration(mod),
+      suppressed: suppressPos && mod.value > 0,
+    };
+  };
+  const normalModifiers = monster.atkModifiers.filter((m) => m.scope === 'normal').map(toEntry);
+  const combatModifiers = monster.atkModifiers.filter((m) => m.scope === 'combat').map(toEntry);
+  const rawCurrentAtk = getRawCurrentAtk(monster, state);
+  const finalCurrentAtk = clampAtk(rawCurrentAtk);
+
+  let rawCombatAtk = baseAtk;
+  let situationalCombatBonus = 0;
+  if (state) {
+    const owner = player ?? monster.controllerId;
+    const details = getRawCombatAtkDetails(state, owner, monster, context);
+    rawCombatAtk = details.rawCombatAtk;
+    situationalCombatBonus = details.situationalCombatBonus;
+  } else {
+    for (const mod of monster.atkModifiers) {
+      if (suppressPos && mod.value > 0) continue;
+      rawCombatAtk += mod.value;
+    }
+  }
+  const finalCombatAtk = clampAtk(rawCombatAtk);
+
+  return {
+    baseAtk,
+    normalModifiers,
+    combatModifiers,
+    situationalCombatBonus,
+    rawCurrentAtk,
+    finalCurrentAtk,
+    currentClampedMax: rawCurrentAtk > MAX_ATK,
+    currentClampedMin: rawCurrentAtk < MIN_ATK,
+    rawCombatAtk,
+    finalCombatAtk,
+    combatClampedMax: rawCombatAtk > MAX_ATK,
+    combatClampedMin: rawCombatAtk < MIN_ATK,
+    suspendPositiveNextCombat: suppressPos,
+  };
 }
 
 export function findMonsterById(
@@ -619,6 +848,44 @@ export function getAllPermanentTargets(
 // CONTINUOUS MODIFIER ENGINE (GDD §9.2)
 // ============================================================================
 
+export function reconcileContinuousModifier(
+  state: GameState,
+  monster: FieldMonster,
+  key: string,
+  desired: Omit<AtkModifier, 'id' | 'continuousEffectKey'> | null
+): void {
+  const existingIdx = monster.atkModifiers.findIndex((m) => m.continuousEffectKey === key);
+  const isBlocked =
+    desired !== null &&
+    (monster.suspendedSourceIds.includes(desired.sourceInstanceId) ||
+      monster.suppressedThisResolution.includes(desired.sourceInstanceId));
+
+  if (!desired || desired.value === 0 || isBlocked) {
+    if (existingIdx !== -1) {
+      monster.atkModifiers.splice(existingIdx, 1);
+    }
+    return;
+  }
+
+  if (existingIdx !== -1) {
+    const cur = monster.atkModifiers[existingIdx];
+    cur.sourceInstanceId = desired.sourceInstanceId;
+    cur.sourceCardId = desired.sourceCardId;
+    cur.sourceOwnerId = desired.sourceOwnerId;
+    cur.value = desired.value;
+    cur.scope = desired.scope;
+    cur.duration = desired.duration;
+    cur.label = desired.label;
+    cur.currentCombatOnly = desired.currentCombatOnly;
+  } else {
+    monster.atkModifiers.push({
+      ...desired,
+      id: allocId(state, 'mod'),
+      continuousEffectKey: key,
+    });
+  }
+}
+
 export function recalculateContinuousModifiers(state: GameState): void {
   const emptyZones = countEmptyMonsterZones(state);
   const order: PlayerId[] = [state.activePlayer, getOpponent(state.activePlayer)];
@@ -631,133 +898,114 @@ export function recalculateContinuousModifiers(state: GameState): void {
 
       const prevAtk = getCurrentAtk(m, state);
 
-      // Re-evaluate existing continuous/equipment modifier
-      if (m.persistentModifier) {
-        const pm = m.persistentModifier;
+      // Remove any suspended/suppressed modifiers and orphaned equipment/continuous entries
+      const attachedIds = new Set(m.attachedEquipment.map((eq) => eq.instanceId));
+      m.atkModifiers = m.atkModifiers.filter((mod) => {
         if (
-          m.suspendedSourceIds.includes(pm.sourceInstanceId) ||
-          m.suppressedThisResolution.includes(pm.sourceInstanceId)
+          m.suspendedSourceIds.includes(mod.sourceInstanceId) ||
+          m.suppressedThisResolution.includes(mod.sourceInstanceId)
         ) {
-          m.persistentModifier = null;
-        } else if (pm.duration === 'continuous') {
-          if (pm.sourceCardId === 13) {
-            const val = Math.min(getExperimentParam(state, 'c13_max_bonus', 3), emptyZones);
-            if (val <= 0) m.persistentModifier = null;
-            else pm.value = val;
-          } else if (pm.sourceCardId === 18) {
-            const c18Val = getExperimentParam(state, 'c18_atk_bonus', 1);
-            if (hasPerm || c18Val <= 0) m.persistentModifier = null;
-            else pm.value = c18Val;
-          } else if (pm.sourceCardId === 97) {
-            const entBonus = computeEntCascaNovaBonus(state, p, col);
-            if (entBonus <= 0) m.persistentModifier = null;
-            else {
-              pm.value = entBonus;
-              pm.label = `Ent de Casca Nova (+${entBonus})`;
-            }
-          }
-        } else if (pm.duration === 'equipment') {
-          const stillAttached = m.attachedEquipment.some(
-            (eq) => eq.instanceId === pm.sourceInstanceId
-          );
-          if (!stillAttached) m.persistentModifier = null;
-          else if (pm.sourceCardId === 7 || pm.sourceCardId === 117) {
-            const val =
-              pm.sourceCardId === 7
-                ? getExperimentParam(state, 'c07_atk_bonus', 2)
-                : getExperimentParam(state, 'c117_atk_bonus', 1);
-            if (val <= 0) m.persistentModifier = null;
-            else {
-              pm.value = val;
-              pm.label = `${getCard(pm.sourceCardId).name} (+${val})`;
-            }
-          }
+          return false;
         }
-      }
+        if (mod.duration === 'equipment' && !attachedIds.has(mod.sourceInstanceId)) {
+          return false;
+        }
+        return true;
+      });
 
-      // If persistent modifier slot is empty, check continuous sources in priority order (Magias > Monstros, GDD §8.3)
-      if (!m.persistentModifier) {
-        // #07 Lâmina Rubra / #117 Sela de Couro Lunar equipment continuous source
-        const atkEq = m.attachedEquipment.find(
-          (eq) =>
-            (eq.cardId === 7 || eq.cardId === 117) &&
-            !m.suspendedSourceIds.includes(eq.instanceId) &&
-            !m.suppressedThisResolution.includes(eq.instanceId)
+      // Reconcile EVERY attached ATK-granting equipment independently (stack freely across copies/sources)
+      for (const eq of m.attachedEquipment) {
+        if (eq.cardId !== 7 && eq.cardId !== 117) continue;
+        const val =
+          eq.cardId === 7
+            ? getExperimentParam(state, 'c07_atk_bonus', 2)
+            : getExperimentParam(state, 'c117_atk_bonus', 1);
+        reconcileContinuousModifier(
+          state,
+          m,
+          `eq:${eq.instanceId}:atk`,
+          val > 0
+            ? {
+                sourceInstanceId: eq.instanceId,
+                sourceCardId: eq.cardId,
+                sourceOwnerId: eq.controllerId,
+                value: val,
+                scope: 'normal',
+                duration: 'equipment',
+                label: `${getCard(eq.cardId).name} (+${val})`,
+              }
+            : null
         );
-        if (atkEq) {
-          const val =
-            atkEq.cardId === 7
-              ? getExperimentParam(state, 'c07_atk_bonus', 2)
-              : getExperimentParam(state, 'c117_atk_bonus', 1);
-          if (val > 0) {
-            m.persistentModifier = {
-              id: allocId(state, 'mod'),
-              sourceInstanceId: atkEq.instanceId,
-              sourceCardId: atkEq.cardId,
-              sourceOwnerId: atkEq.controllerId,
-              value: val,
-              duration: 'equipment',
-              label: `${getCard(atkEq.cardId).name} (+${val})`,
-            };
-          }
-        }
       }
 
-      if (!m.persistentModifier) {
-        // #13 Espectro da Brasa
-        if (
-          m.cardId === 13 &&
-          !m.suspendedSourceIds.includes(m.instanceId) &&
-          !m.suppressedThisResolution.includes(m.instanceId)
-        ) {
-          const val = Math.min(getExperimentParam(state, 'c13_max_bonus', 3), emptyZones);
-          if (val > 0) {
-            m.persistentModifier = {
-              id: allocId(state, 'mod'),
-              sourceInstanceId: m.instanceId,
-              sourceCardId: 13,
-              sourceOwnerId: p,
-              value: val,
-              duration: 'continuous',
-              label: `Espectro da Brasa (+${val})`,
-            };
-          }
-        } else if (
-          m.cardId === 18 &&
-          !hasPerm &&
-          !m.suspendedSourceIds.includes(m.instanceId) &&
-          !m.suppressedThisResolution.includes(m.instanceId)
-        ) {
-          const c18Val = getExperimentParam(state, 'c18_atk_bonus', 1);
-          if (c18Val > 0) {
-            m.persistentModifier = {
-              id: allocId(state, 'mod'),
-              sourceInstanceId: m.instanceId,
-              sourceCardId: 18,
-              sourceOwnerId: p,
-              value: c18Val,
-              duration: 'continuous',
-              label: `Vigia das Cinzas (+${c18Val})`,
-            };
-          }
-        } else if (
-          m.cardId === 97 &&
-          !m.suspendedSourceIds.includes(m.instanceId) &&
-          !m.suppressedThisResolution.includes(m.instanceId)
-        ) {
-          const entBonus = computeEntCascaNovaBonus(state, p, col);
-          if (entBonus > 0) {
-            m.persistentModifier = {
-              id: allocId(state, 'mod'),
-              sourceInstanceId: m.instanceId,
-              sourceCardId: 97,
-              sourceOwnerId: p,
-              value: entBonus,
-              duration: 'continuous',
-              label: `Ent de Casca Nova (+${entBonus})`,
-            };
-          }
-        }
+      // Reconcile monster-intrinsic continuous effects via stable keys (never duplicates, never blocks others)
+      const c13Key = `cont:${m.instanceId}:c13_empty_zones`;
+      if (m.cardId === 13) {
+        const val = Math.min(getExperimentParam(state, 'c13_max_bonus', 3), emptyZones);
+        reconcileContinuousModifier(
+          state,
+          m,
+          c13Key,
+          val > 0
+            ? {
+                sourceInstanceId: m.instanceId,
+                sourceCardId: 13,
+                sourceOwnerId: p,
+                value: val,
+                scope: 'normal',
+                duration: 'while_source_exists',
+                label: `Espectro da Brasa (+${val})`,
+              }
+            : null
+        );
+      } else {
+        reconcileContinuousModifier(state, m, c13Key, null);
+      }
+
+      const c18Key = `cont:${m.instanceId}:c18_no_perms`;
+      if (m.cardId === 18) {
+        const c18Val = getExperimentParam(state, 'c18_atk_bonus', 1);
+        reconcileContinuousModifier(
+          state,
+          m,
+          c18Key,
+          !hasPerm && c18Val > 0
+            ? {
+                sourceInstanceId: m.instanceId,
+                sourceCardId: 18,
+                sourceOwnerId: p,
+                value: c18Val,
+                scope: 'normal',
+                duration: 'while_source_exists',
+                label: `Vigia das Cinzas (+${c18Val})`,
+              }
+            : null
+        );
+      } else {
+        reconcileContinuousModifier(state, m, c18Key, null);
+      }
+
+      const c97Key = `cont:${m.instanceId}:c97_adj_tree`;
+      if (m.cardId === 97) {
+        const entBonus = computeEntCascaNovaBonus(state, p, col);
+        reconcileContinuousModifier(
+          state,
+          m,
+          c97Key,
+          entBonus > 0
+            ? {
+                sourceInstanceId: m.instanceId,
+                sourceCardId: 97,
+                sourceOwnerId: p,
+                value: entBonus,
+                scope: 'normal',
+                duration: 'while_source_exists',
+                label: `Ent de Casca Nova (+${entBonus})`,
+              }
+            : null
+        );
+      } else {
+        reconcileContinuousModifier(state, m, c97Key, null);
       }
 
       const nextAtk = getCurrentAtk(m, state);
@@ -783,8 +1031,9 @@ function computeEntCascaNovaBonus(
   for (const c of COLUMNS) {
     if (!isAdjacent(c, col)) continue;
     const sp = state.players[player].spells[c];
-    if (sp && isTreeSpell(sp.cardId) && sp.counters > maxCounters) {
-      maxCounters = sp.counters;
+    const g = sp && isTreeSpell(sp.cardId) ? getCounterCount(sp, 'growth') : 0;
+    if (g > maxCounters) {
+      maxCounters = g;
     }
   }
   if (maxCounters >= 3) return 2;
@@ -803,18 +1052,22 @@ function clearResolutionSuppressions(state: GameState): void {
   }
 }
 
-function tryApplyPersistentModifier(
+export function applyAtkModifier(
   state: GameState,
   targetPlayer: PlayerId,
   monster: FieldMonster,
-  mod: Omit<PersistentModifier, 'id'>,
-  initiatorId: PlayerId
-): boolean {
-  if (monster.persistentModifier !== null) return false;
-  if (monster.suspendedSourceIds.includes(mod.sourceInstanceId)) return false;
+  mod: Omit<AtkModifier, 'id'>,
+  initiatorId: PlayerId,
+  options?: { emitVisual?: boolean; adjustPenalty?: boolean }
+): AtkModifier | null {
+  if (mod.value === 0) return null;
+  if (monster.suspendedSourceIds.includes(mod.sourceInstanceId)) return null;
+  if (monster.suppressedThisResolution.includes(mod.sourceInstanceId)) return null;
+
   let appliedValue = mod.value;
   let appliedLabel = mod.label;
-  if (mod.value < 0 && initiatorId !== targetPlayer) {
+  const shouldAdjust = options?.adjustPenalty !== false;
+  if (shouldAdjust && mod.value < 0 && initiatorId !== targetPlayer) {
     const adjusted = adjustEnemyAtkPenalty(state, targetPlayer, monster, initiatorId, mod.value);
     if (adjusted === 0) {
       addLog(
@@ -823,7 +1076,7 @@ function tryApplyPersistentModifier(
         'neutral',
         30
       );
-      return false;
+      return null;
     }
     if (adjusted !== mod.value) {
       appliedValue = adjusted;
@@ -838,22 +1091,39 @@ function tryApplyPersistentModifier(
       );
     }
   }
+
   const prev = getCurrentAtk(monster, state);
-  monster.persistentModifier = {
+  const created: AtkModifier = {
     ...mod,
     value: appliedValue,
     label: appliedLabel,
     id: allocId(state, 'mod'),
   };
-  const next = getCurrentAtk(monster, state);
-  emitVisual(state, {
-    eventType: 'atk-changed',
-    cardId: mod.sourceCardId,
-    target: { player: targetPlayer, zone: 'monster', col: monster.column, instanceId: monster.instanceId },
-    value: next - prev,
-    result: appliedLabel,
-  });
-  return true;
+
+  if (mod.continuousEffectKey) {
+    const existingIdx = monster.atkModifiers.findIndex(
+      (existing) => existing.continuousEffectKey === mod.continuousEffectKey
+    );
+    if (existingIdx !== -1) {
+      monster.atkModifiers[existingIdx] = created;
+    } else {
+      monster.atkModifiers.push(created);
+    }
+  } else {
+    monster.atkModifiers.push(created);
+  }
+
+  if (options?.emitVisual !== false && mod.scope === 'normal') {
+    const next = getCurrentAtk(monster, state);
+    emitVisual(state, {
+      eventType: 'atk-changed',
+      cardId: mod.sourceCardId,
+      target: { player: targetPlayer, zone: 'monster', col: monster.column, instanceId: monster.instanceId },
+      value: next - prev,
+      result: appliedLabel,
+    });
+  }
+  return created;
 }
 
 // ============================================================================
@@ -1156,7 +1426,7 @@ function beginTurn(state: GameState, player: PlayerId): void {
     // #102 Muda da Árvore-Mãe: +1 growth counter (max 3); at 3 counters restore 1 PV
     if (sp.cardId === 102) {
       addGrowthCounter(state, player, col, 1, 102, 'início da Fase de Ação');
-      if (sp.counters >= 3) {
+      if (getCounterCount(sp, 'growth') >= 3) {
         changePv(state, player, 1, 102, 'Muda da Árvore-Mãe (estágio 3)');
       }
     }
@@ -1188,7 +1458,7 @@ function beginTurn(state: GameState, player: PlayerId): void {
           player,
           sourceCardId: 88,
           title: 'Pátio dos Companheiros',
-          subtitle: 'Escolha um monstro Companhia do Elo para receber +1 ATK no próximo combate deste turno.',
+          subtitle: 'Escolha uma Invocação Companhia do Elo para receber +1 ATK no próximo combate dela.',
           optional: false,
           effectKey: 'patio_buff',
           options: compAllies.map(({ col: ac, m: am }) => ({
@@ -1238,10 +1508,10 @@ function beginTurn(state: GameState, player: PlayerId): void {
   for (const col of COLUMNS) {
     const m = ps.monsters[col];
     if (!m) continue;
-    // #03 Martelo de Escória: mandatory +2 ATK until end of turn if no persistent modifier
-    if (m.cardId === 3 && !m.persistentModifier) {
+    // #03 Martelo de Escória: mandatory +2 ATK until end of turn
+    if (m.cardId === 3) {
       if (
-        tryApplyPersistentModifier(
+        applyAtkModifier(
           state,
           player,
           m,
@@ -1250,6 +1520,7 @@ function beginTurn(state: GameState, player: PlayerId): void {
             sourceCardId: 3,
             sourceOwnerId: player,
             value: 2,
+            scope: 'normal',
             duration: 'end_of_turn',
             label: 'Martelo de Escória (+2)',
           },
@@ -1264,9 +1535,9 @@ function beginTurn(state: GameState, player: PlayerId): void {
       changePv(state, opp.id, -1, 16, 'Piromante da Fenda');
     }
     // #129 Arqueiro das Brasas Mortas: if opponent has <= 3 cards in hand, +1 ATK until end of turn
-    if (m.cardId === 129 && opp.hand.length <= 3 && !m.persistentModifier) {
+    if (m.cardId === 129 && opp.hand.length <= 3) {
       if (
-        tryApplyPersistentModifier(
+        applyAtkModifier(
           state,
           player,
           m,
@@ -1275,6 +1546,7 @@ function beginTurn(state: GameState, player: PlayerId): void {
             sourceCardId: 129,
             sourceOwnerId: player,
             value: 1,
+            scope: 'normal',
             duration: 'end_of_turn',
             label: 'Arqueiro das Brasas Mortas (+1)',
           },
@@ -1365,10 +1637,8 @@ function finishTurn(state: GameState): void {
     for (const col of COLUMNS) {
       const m = side.monsters[col];
       if (!m) continue;
-      if (m.persistentModifier && m.persistentModifier.duration === 'end_of_turn') {
-        m.persistentModifier = null;
-      }
-      m.combatModifiers = [];
+      // Expire strictly `end_of_turn` modifiers; `next_combat` survives turn transitions until consumed in combat.
+      m.atkModifiers = m.atkModifiers.filter((mod) => mod.duration !== 'end_of_turn');
       m.suspendedSourceIds = [];
       m.suppressedThisResolution = [];
       m.suspendPositiveNextCombat = false;
@@ -1430,9 +1700,7 @@ function destroyPermanent(
     if (eq.occupiesSpellZone && ps.spells[col]?.instanceId === eq.instanceId) {
       ps.spells[col] = null;
     }
-    if (m.persistentModifier && m.persistentModifier.sourceInstanceId === eq.instanceId) {
-      m.persistentModifier = null;
-    }
+    removeModifiersBySource(m, eq.instanceId);
     sendToOwnerDiscard(state, eq);
     emitVisual(state, {
       eventType: 'permanent-destroyed',
@@ -1454,28 +1722,30 @@ function notifyMonsterDestructionsBatch(state: GameState, count: number): void {
     for (const col of COLUMNS) {
       const sp = ps.spells[col];
       if (!sp || sp.cardId !== 22) continue;
-      sp.counters += count;
+      const ashLimit = getCounterLimit(sp.cardId, 'ash') ?? 2;
+      const res = addCounter(sp, 'ash', count);
+      const currentAsh = res.next;
       emitVisual(state, {
         eventType: 'counter-added',
         cardId: 22,
         target: { player: p, zone: 'spell', col, instanceId: sp.instanceId },
-        value: Math.min(2, sp.counters),
-        result: `Cinzas: ${Math.min(2, sp.counters)}/2`,
+        value: currentAsh,
+        result: `Cinzas: ${currentAsh}/${ashLimit}`,
       });
       addLog(
         state,
-        `Pira de Cinzas (${ps.name}, ${colLabel(col)}) recebeu +${count} marcador${count > 1 ? 'es' : ''} (${Math.min(2, sp.counters)}/2).`,
+        `Pira de Cinzas (${ps.name}, ${colLabel(col)}) recebeu +${count} marcador${count > 1 ? 'es' : ''} de Cinza (${currentAsh}/${ashLimit}).`,
         'spell',
         22
       );
-      if (sp.counters >= 2) {
+      if (currentAsh >= ashLimit) {
         ps.spells[col] = null;
         sendToOwnerDiscard(state, sp);
         emitVisual(state, {
           eventType: 'permanent-destroyed',
           cardId: 22,
           target: { player: p, zone: 'spell', col, instanceId: sp.instanceId },
-          result: 'Pira consumida (2/2)',
+          result: `Pira consumida (${ashLimit}/${ashLimit})`,
         });
         changePv(state, getOpponent(p), -2, 22, 'Pira de Cinzas');
       }
@@ -1493,7 +1763,7 @@ export type LeaveFieldReason =
   | 'sacrificed'
   | 'returned';
 
-/** Adds growth counters strictly to Permanent spells with `growthCounterMax` (never #22 Pira de Cinzas). */
+/** Adds growth counters strictly to Permanent spells declaring a `growth` counterRule (never #22 Pira de Cinzas). */
 export function addGrowthCounter(
   state: GameState,
   player: PlayerId,
@@ -1507,24 +1777,26 @@ export function addGrowthCounter(
   const sp = ps.spells[spellCol];
   if (!sp) return 0;
   const def = getCard(sp.cardId);
-  if (def.growthCounterMax === undefined) return 0;
+  if (!cardAcceptsCounter(def, 'growth')) return 0;
 
-  const prev = sp.counters;
-  const next = Math.min(def.growthCounterMax, prev + amount);
-  const actual = next - prev;
+  const limit = getCounterLimit(def, 'growth');
+  const res = addCounter(sp, 'growth', amount, { requireRule: true });
+  const prev = res.previous;
+  const next = res.next;
+  const actual = res.added;
   if (actual <= 0) return 0;
 
-  sp.counters = next;
+  const ratioLabel = limit !== undefined ? `${next}/${limit}` : `${next}`;
   emitVisual(state, {
     eventType: 'counter-added',
     cardId: sp.cardId,
     target: { player, zone: 'spell', col: spellCol, instanceId: sp.instanceId },
     value: next,
-    result: `Cresc.: ${next}/${def.growthCounterMax}`,
+    result: `Cresc.: ${ratioLabel}`,
   });
   addLog(
     state,
-    `${def.name} (${ps.name}, ${colLabel(spellCol)}) ganhou +${actual} marcador de crescimento (${next}/${def.growthCounterMax}, ${reason}).`,
+    `${def.name} (${ps.name}, ${colLabel(spellCol)}) ganhou +${actual} marcador de Crescimento (${ratioLabel}, ${reason}).`,
     'spell',
     sourceCardId
   );
@@ -1534,16 +1806,24 @@ export function addGrowthCounter(
     const m = ps.monsters[col];
     if (m && m.cardId === 94 && !m.usedOncePerTurn) {
       m.usedOncePerTurn = true;
-      m.combatModifiers.push({
-        id: allocId(state, 'cmod'),
-        sourceCardId: 94,
-        value: 1,
-        label: 'Guardiã do Pólen (+1)',
-        untilNextCombatOrEndTurn: true,
-      });
+      applyAtkModifier(
+        state,
+        player,
+        m,
+        {
+          sourceInstanceId: m.instanceId,
+          sourceCardId: 94,
+          sourceOwnerId: player,
+          value: 1,
+          scope: 'combat',
+          duration: 'next_combat',
+          label: 'Guardiã do Pólen (+1)',
+        },
+        player
+      );
       addLog(
         state,
-        `Guardiã do Pólen (${colLabel(col)}) recebeu +1 ATK em seu próximo combate neste turno.`,
+        `Guardiã do Pólen (${colLabel(col)}) recebeu +1 ATK em seu próximo combate.`,
         'neutral',
         94
       );
@@ -1731,42 +2011,45 @@ export function transformMonster(
     controllerId: prev.ownerId,
   });
 
-  // Preserve equipment (rebind host id) & valid persistent modifier
+  // Preserve equipment (rebind host id) & valid ATK modifiers (drop self-sourced continuous mods from old form)
   const preservedEquipment = prev.attachedEquipment.map((eq) => ({
     ...eq,
     attachedToInstanceId: newInst!.instanceId,
   }));
-  const preservedPersistent =
-    prev.persistentModifier &&
-    !(prev.persistentModifier.duration === 'continuous' && prev.persistentModifier.sourceInstanceId === prev.instanceId)
-      ? { ...prev.persistentModifier }
-      : null;
+  const preservedMods: AtkModifier[] = prev.atkModifiers
+    .filter((mod) => !(mod.duration === 'while_source_exists' && mod.sourceInstanceId === prev.instanceId))
+    .map((mod) => ({ ...mod }));
 
-  const preservedCombatMods = [...prev.combatModifiers];
   if (opts.combatAtkPenalty && opts.combatAtkPenalty !== 0) {
-    preservedCombatMods.push({
-      id: allocId(state, 'cmod'),
+    preservedMods.push({
+      id: allocId(state, 'mod'),
+      sourceInstanceId: `resp-77-${newInst.instanceId}`,
       sourceCardId: 77,
+      sourceOwnerId: player,
       value: opts.combatAtkPenalty,
+      scope: 'combat',
+      duration: 'end_of_turn',
+      currentCombatOnly: true,
       label: `Metamorfose Repentina (${opts.combatAtkPenalty})`,
     });
   }
 
+  const prevCounters = getCounterGroups(prev);
   const nextFm: FieldMonster = {
     instanceId: newInst.instanceId,
     cardId: newInst.cardId,
     ownerId: newInst.ownerId,
     controllerId: player,
+    ...(prevCounters.length > 0 ? { counters: prevCounters } : {}),
     summonerId: player,
     column: col,
     sawOpponentTurnStart: prev.sawOpponentTurnStart,
     isReady: prev.isReady,
     hasAttackedThisTurn: prev.hasAttackedThisTurn,
     usedOncePerTurn: false,
-    persistentModifier: preservedPersistent,
+    atkModifiers: preservedMods,
     suspendedSourceIds: [...prev.suspendedSourceIds],
     suppressedThisResolution: [...prev.suppressedThisResolution],
-    combatModifiers: preservedCombatMods,
     suspendPositiveNextCombat: prev.suspendPositiveNextCombat,
     attachedEquipment: preservedEquipment,
     enteredByTransform: true,
@@ -1923,7 +2206,7 @@ function handleMonsterLeftField(
     if (monster.cardId === 101) {
       const trees = COLUMNS.map((c) => ({ col: c, sp: ps.spells[c] })).filter(
         (x): x is { col: ColumnIndex; sp: FieldSpell } =>
-          Boolean(x.sp && isTreeSpell(x.sp.cardId) && x.sp.counters < (getCard(x.sp.cardId).growthCounterMax ?? 0))
+          Boolean(x.sp && isTreeSpell(x.sp.cardId) && canAddCounter(x.sp, 'growth', 1, { requireRule: true }))
       );
       if (trees.length === 1) {
         addGrowthCounter(state, controller, trees[0].col, 1, 101, 'Guardião das Sementes');
@@ -1934,15 +2217,19 @@ function handleMonsterLeftField(
           player: controller,
           sourceCardId: 101,
           title: 'Guardião das Sementes',
-          subtitle: 'Escolha uma Árvore Permanente aliada para receber +1 marcador de crescimento.',
+          subtitle: 'Escolha uma Árvore Permanente aliada para receber +1 marcador de Crescimento.',
           optional: false,
           effectKey: 'tree_growth_pick',
-          options: trees.map(({ col: tc, sp }) => ({
-            id: `${tc}:${sp.instanceId}`,
-            label: `${getCard(sp.cardId).name} (${colLabel(tc)}, ${sp.counters}/${getCard(sp.cardId).growthCounterMax})`,
-            cardId: sp.cardId,
-            col: tc,
-          })),
+          options: trees.map(({ col: tc, sp }) => {
+            const cur = getCounterCount(sp, 'growth');
+            const lim = getCounterLimit(sp.cardId, 'growth');
+            return {
+              id: `${tc}:${sp.instanceId}`,
+              label: `${getCard(sp.cardId).name} (${colLabel(tc)}, ${lim !== undefined ? `${cur}/${lim}` : cur})`,
+              cardId: sp.cardId,
+              col: tc,
+            };
+          }),
           context: { sourceCardId: 101, reason: 'Guardião das Sementes' },
         });
       }
@@ -1979,19 +2266,28 @@ function handleMonsterLeftField(
           isAdjacent(x.col, col) && Boolean(x.m && getCard(x.m.cardId).archetype === 'companhia')
       );
       if (bonus > 0 && adjComp.length === 1) {
-        adjComp[0].m.combatModifiers.push({
-          id: allocId(state, 'cmod'),
-          sourceCardId: 136,
-          value: bonus,
-          label: `Guarda da Estrada Velha (+${bonus})`,
-          untilNextCombatOrEndTurn: true,
-        });
+        applyAtkModifier(
+          state,
+          controller,
+          adjComp[0].m,
+          {
+            sourceInstanceId: monster.instanceId,
+            sourceCardId: 136,
+            sourceOwnerId: controller,
+            value: bonus,
+            scope: 'combat',
+            duration: 'next_combat',
+            label: `Guarda da Estrada Velha (+${bonus})`,
+          },
+          controller,
+          { emitVisual: false }
+        );
         emitVisual(state, {
           eventType: 'atk-changed',
           cardId: 136,
           target: { player: controller, zone: 'monster', col: adjComp[0].col, instanceId: adjComp[0].m.instanceId },
           value: bonus,
-          result: `Guarda da Estrada Velha (+${bonus} combate)`,
+          result: `Guarda da Estrada Velha (+${bonus} próximo combate)`,
         });
         addLog(
           state,
@@ -2006,7 +2302,7 @@ function handleMonsterLeftField(
           player: controller,
           sourceCardId: 136,
           title: 'Guarda da Estrada Velha',
-          subtitle: `Escolha uma Invocação Companhia adjacente para receber +${bonus} ATK no próximo combate deste turno.`,
+          subtitle: `Escolha uma Invocação Companhia adjacente para receber +${bonus} ATK no próximo combate dela.`,
           optional: false,
           effectKey: 'combat_death_buff',
           options: adjComp.map(({ col: ac, m: am }) => ({
@@ -2016,7 +2312,12 @@ function handleMonsterLeftField(
             instanceId: am.instanceId,
             col: ac,
           })),
-          context: { sourceCardId: 136, value: bonus, label: `Guarda da Estrada Velha (+${bonus})` },
+          context: {
+            sourceInstanceId: monster.instanceId,
+            sourceCardId: 136,
+            value: bonus,
+            label: `Guarda da Estrada Velha (+${bonus})`,
+          },
         });
       }
     }
@@ -2043,13 +2344,21 @@ function handleMonsterLeftField(
           isAdjacent(x.col, col) && Boolean(x.m && getCard(x.m.cardId).archetype === 'companhia')
       );
       if (adjComp.length === 1) {
-        adjComp[0].m.combatModifiers.push({
-          id: allocId(state, 'cmod'),
-          sourceCardId: 83,
-          value: 1,
-          label: 'Javali Couraçado (+1)',
-          untilNextCombatOrEndTurn: true,
-        });
+        applyAtkModifier(
+          state,
+          controller,
+          adjComp[0].m,
+          {
+            sourceInstanceId: monster.instanceId,
+            sourceCardId: 83,
+            sourceOwnerId: controller,
+            value: 1,
+            scope: 'combat',
+            duration: 'next_combat',
+            label: 'Javali Couraçado (+1)',
+          },
+          controller
+        );
         addLog(
           state,
           `Javali Couraçado concedeu +1 ATK no próximo combate a ${getCard(adjComp[0].m.cardId).name}.`,
@@ -2063,7 +2372,7 @@ function handleMonsterLeftField(
           player: controller,
           sourceCardId: 83,
           title: 'Javali Couraçado',
-          subtitle: 'Escolha um companheiro adjacente para receber +1 ATK no próximo combate deste turno.',
+          subtitle: 'Escolha uma Invocação Companhia adjacente para receber +1 ATK no próximo combate dela.',
           optional: false,
           effectKey: 'combat_death_buff',
           options: adjComp.map(({ col: ac, m: am }) => ({
@@ -2073,7 +2382,7 @@ function handleMonsterLeftField(
             instanceId: am.instanceId,
             col: ac,
           })),
-          context: { sourceCardId: 83, label: 'Javali Couraçado (+1)' },
+          context: { sourceInstanceId: monster.instanceId, sourceCardId: 83, label: 'Javali Couraçado (+1)' },
         });
       }
     }
@@ -2085,13 +2394,21 @@ function handleMonsterLeftField(
           (x.col === col || isAdjacent(x.col, col)) && Boolean(x.m)
       );
       if (nearAllies.length === 1) {
-        nearAllies[0].m.combatModifiers.push({
-          id: allocId(state, 'cmod'),
-          sourceCardId: 122,
-          value: 1,
-          label: 'Lírio Guardião (+1)',
-          untilNextCombatOrEndTurn: true,
-        });
+        applyAtkModifier(
+          state,
+          controller,
+          nearAllies[0].m,
+          {
+            sourceInstanceId: monster.instanceId,
+            sourceCardId: 122,
+            sourceOwnerId: controller,
+            value: 1,
+            scope: 'combat',
+            duration: 'next_combat',
+            label: 'Lírio Guardião (+1)',
+          },
+          controller
+        );
         addLog(
           state,
           `Lírio Guardião concedeu +1 ATK no próximo combate a ${getCard(nearAllies[0].m.cardId).name}.`,
@@ -2105,7 +2422,7 @@ function handleMonsterLeftField(
           player: controller,
           sourceCardId: 122,
           title: 'Lírio Guardião',
-          subtitle: 'Escolha um monstro aliado próximo para receber +1 ATK no próximo combate deste turno.',
+          subtitle: 'Escolha uma Invocação aliada próxima para receber +1 ATK no próximo combate dela.',
           optional: false,
           effectKey: 'combat_death_buff',
           options: nearAllies.map(({ col: ac, m: am }) => ({
@@ -2115,7 +2432,7 @@ function handleMonsterLeftField(
             instanceId: am.instanceId,
             col: ac,
           })),
-          context: { sourceCardId: 122, label: 'Lírio Guardião (+1)' },
+          context: { sourceInstanceId: monster.instanceId, sourceCardId: 122, label: 'Lírio Guardião (+1)' },
         });
       }
     }
@@ -2201,9 +2518,8 @@ function executeRawMove(
     }
   }
 
-  // Clear ALL ATK modifiers (positive and negative)
-  m.persistentModifier = null;
-  m.combatModifiers = [];
+  // Clear ALL ATK modifiers (positive and negative, normal and combat)
+  m.atkModifiers = [];
   m.column = toCol;
   ps.monsters[fromCol] = null;
   ps.monsters[toCol] = m;
@@ -2277,15 +2593,13 @@ function triggerTerrenoInstavel(
     const sp = state.players[owner].spells[col];
     if (!sp || sp.cardId !== 49) continue;
 
-    // Opponent's #49 applies a negative ATK modifier -> must open Response window for #59 Lastro de Basalto.
-    if (monster.persistentModifier === null) {
-      pendingEnemyTriggers.push({ owner, sourceInstanceId: sp.instanceId });
-    }
+    // Opponent's #49 applies a negative ATK modifier once per real entrance/Move event (stacks freely).
+    pendingEnemyTriggers.push({ owner, sourceInstanceId: sp.instanceId });
   }
 
   for (const trig of pendingEnemyTriggers) {
     const live = findMonsterById(state, monster.instanceId);
-    if (!live || live.monster.persistentModifier !== null) break;
+    if (!live) break;
     initiateNegativeModifier(
       state,
       trig.owner,
@@ -2341,10 +2655,10 @@ function initiateNegativeModifier(
   sourceInstanceId: string,
   sourceCardId: number,
   value: number,
-  duration: PersistentModifier['duration'],
+  duration: AtkModifierDuration,
   label: string,
   remainingTargets?: Array<{ player: PlayerId; instanceId: string }>,
-  opts?: { modKind?: 'persistent' | 'combat'; untilNextCombatOrEndTurn?: boolean }
+  opts?: { modScope?: AtkModifierScope; currentCombatOnly?: boolean }
 ): void {
   const event: PendingEvent = {
     eventId: allocId(state, 'evt'),
@@ -2356,9 +2670,9 @@ function initiateNegativeModifier(
     modSourceCardId: sourceCardId,
     modValue: value,
     modDuration: duration,
+    modScope: opts?.modScope ?? 'normal',
+    modCurrentCombatOnly: opts?.currentCombatOnly,
     modLabel: label,
-    modKind: opts?.modKind ?? 'persistent',
-    modUntilNextCombatOrEndTurn: opts?.untilNextCombatOrEndTurn,
     remainingModTargets: remainingTargets,
   };
   openResponseWindowOrResolve(state, event, sourceCardId);
@@ -2516,9 +2830,8 @@ export function getLegalResponses(
           const found = findMonsterById(state, event.modTargetInstanceId);
           if (found) {
             const def = getCard(found.monster.cardId);
-            const canApply = event.modKind === 'combat' || found.monster.persistentModifier === null;
             const minAtk = getExperimentParam(state, 'c59_orun_min_base_atk', 6);
-            if (def.archetype === 'orun' && getEffectiveBaseAtk(state, found.monster.cardId) >= minAtk && canApply) {
+            if (def.archetype === 'orun' && getEffectiveBaseAtk(state, found.monster.cardId) >= minAtk) {
               results.push({ instance: inst, card });
             }
           }
@@ -2697,8 +3010,7 @@ export function getLegalResponses(
           const found = findMonsterById(state, event.modTargetInstanceId);
           if (found && found.player === responderId) {
             const def = getCard(found.monster.cardId);
-            const canApply = event.modKind === 'combat' || found.monster.persistentModifier === null;
-            if (def.archetype === 'ferruneos' && found.monster.attachedEquipment.length > 0 && canApply) {
+            if (def.archetype === 'ferruneos' && found.monster.attachedEquipment.length > 0) {
               results.push({ instance: inst, card });
             }
           }
@@ -2712,7 +3024,7 @@ export function getLegalResponses(
           const def = state.players[responderId].monsters[col];
           const sp = state.players[responderId].spells[col];
           const minC = getExperimentParam(state, 'c146_pira_min_counters', 1);
-          if (def && getCard(def.cardId).archetype === 'vigilia' && sp && sp.cardId === 22 && sp.counters >= minC) {
+          if (def && getCard(def.cardId).archetype === 'vigilia' && sp && sp.cardId === 22 && getCounterCount(sp, 'ash') >= minC) {
             results.push({ instance: inst, card });
           }
         }
@@ -2759,12 +3071,10 @@ export function getLegalResponses(
           const found = findMonsterById(state, event.modTargetInstanceId);
           if (found && found.player === responderId) {
             const def = getCard(found.monster.cardId);
-            const canApply = event.modKind === 'combat' || found.monster.persistentModifier === null;
             const minC = getExperimentParam(state, 'c149_tree_min_counters', 2);
             if (
               def.archetype === 'seiva' &&
-              hasAlliedTreeNearColumn(state, responderId, found.col, minC) &&
-              canApply
+              hasAlliedTreeNearColumn(state, responderId, found.col, minC)
             ) {
               results.push({ instance: inst, card });
             }
@@ -2843,13 +3153,21 @@ function resolveResponseStack(state: GameState, rw: ResponseWindowState): void {
             const bonus = getExperimentParam(state, 'c55_combat_bonus', 2);
             event.moveCancelled = true;
             if (bonus > 0) {
-              found.monster.combatModifiers.push({
-                id: allocId(state, 'cmod'),
-                sourceCardId: 55,
-                value: bonus,
-                label: `Rebitagem (+${bonus})`,
-                untilNextCombatOrEndTurn: true,
-              });
+              applyAtkModifier(
+                state,
+                p,
+                found.monster,
+                {
+                  sourceInstanceId: entry.instance.instanceId,
+                  sourceCardId: 55,
+                  sourceOwnerId: p,
+                  value: bonus,
+                  scope: 'combat',
+                  duration: 'next_combat',
+                  label: `Rebitagem (+${bonus})`,
+                },
+                p
+              );
             }
             resolvedText = `Mover cancelado; ${getCard(found.monster.cardId).name} recebeu +${bonus} ATK no próximo combate`;
             targetPlayer = p;
@@ -2865,12 +3183,22 @@ function resolveResponseStack(state: GameState, rw: ResponseWindowState): void {
           if (def && def.attachedEquipment.length > 0) {
             const bonus = getExperimentParam(state, 'c56_combat_bonus', 2);
             if (bonus > 0) {
-              def.combatModifiers.push({
-                id: allocId(state, 'cmod'),
-                sourceCardId: 56,
-                value: bonus,
-                label: `Contrapeso (+${bonus})`,
-              });
+              applyAtkModifier(
+                state,
+                p,
+                def,
+                {
+                  sourceInstanceId: entry.instance.instanceId,
+                  sourceCardId: 56,
+                  sourceOwnerId: p,
+                  value: bonus,
+                  scope: 'combat',
+                  duration: 'end_of_turn',
+                  currentCombatOnly: true,
+                  label: `Contrapeso (+${bonus})`,
+                },
+                p
+              );
             }
             resolvedText = `${getCard(def.cardId).name} recebeu +${bonus} ATK de combate`;
             targetPlayer = p;
@@ -2919,12 +3247,23 @@ function resolveResponseStack(state: GameState, rw: ResponseWindowState): void {
               );
             }
             if (finalVal < 0) {
-              atkFound.monster.combatModifiers.push({
-                id: allocId(state, 'cmod'),
-                sourceCardId: 58,
-                value: finalVal,
-                label: `Véu de Cinzas (${finalVal})`,
-              });
+              applyAtkModifier(
+                state,
+                atkFound.player,
+                atkFound.monster,
+                {
+                  sourceInstanceId: entry.instance.instanceId,
+                  sourceCardId: 58,
+                  sourceOwnerId: p,
+                  value: finalVal,
+                  scope: 'combat',
+                  duration: 'end_of_turn',
+                  currentCombatOnly: true,
+                  label: `Véu de Cinzas (${finalVal})`,
+                },
+                p,
+                { adjustPenalty: false }
+              );
             }
             resolvedText = `${getCard(atkFound.monster.cardId).name} recebeu ${finalVal} ATK de combate`;
             targetPlayer = atkFound.player;
@@ -2937,8 +3276,7 @@ function resolveResponseStack(state: GameState, rw: ResponseWindowState): void {
         // Lastro de Basalto
         if (event.type === 'apply_negative_mod' && !event.modCancelled && event.modTargetInstanceId) {
           const found = findMonsterById(state, event.modTargetInstanceId);
-          const canApply = found && (event.modKind === 'combat' || found.monster.persistentModifier === null);
-          if (found && found.player === p && canApply) {
+          if (found && found.player === p) {
             const def = getCard(found.monster.cardId);
             const minAtk = getExperimentParam(state, 'c59_orun_min_base_atk', 6);
             const oppGain = getExperimentParam(state, 'c59_opp_pv_gain', 2);
@@ -2947,7 +3285,7 @@ function resolveResponseStack(state: GameState, rw: ResponseWindowState): void {
               if (oppGain > 0) {
                 changePv(state, opp, oppGain, 59, 'Lastro de Basalto (contrapartida)');
               }
-              resolvedText = `Modificador negativo anulado; ${state.players[opp].name} ganhou ${oppGain} PV`;
+              resolvedText = `Penalidade de ATK anulada; ${state.players[opp].name} ganhou ${oppGain} PV`;
               targetPlayer = p;
               targetCol = found.col;
             }
@@ -3132,12 +3470,22 @@ function resolveResponseStack(state: GameState, rw: ResponseWindowState): void {
             getCard(def.cardId).archetype === 'seiva' &&
             hasAlliedTreeNearColumn(state, p, event.attackColumn, 0)
           ) {
-            def.combatModifiers.push({
-              id: allocId(state, 'cmod'),
-              sourceCardId: 104,
-              value: 2,
-              label: 'Pétalas de Proteção (+2)',
-            });
+            applyAtkModifier(
+              state,
+              p,
+              def,
+              {
+                sourceInstanceId: entry.instance.instanceId,
+                sourceCardId: 104,
+                sourceOwnerId: p,
+                value: 2,
+                scope: 'combat',
+                duration: 'end_of_turn',
+                currentCombatOnly: true,
+                label: 'Pétalas de Proteção (+2)',
+              },
+              p
+            );
             resolvedText = `${getCard(def.cardId).name} recebeu +2 ATK neste combate`;
             targetPlayer = p;
             targetCol = event.attackColumn;
@@ -3172,11 +3520,9 @@ function resolveResponseStack(state: GameState, rw: ResponseWindowState): void {
         // Trava de Rebites: cancel enemy negative ATK penalty only on this target
         if (event.type === 'apply_negative_mod' && !event.modCancelled && event.modTargetInstanceId) {
           const found = findMonsterById(state, event.modTargetInstanceId);
-          const canApply = found && (event.modKind === 'combat' || found.monster.persistentModifier === null);
           if (
             found &&
             found.player === p &&
-            canApply &&
             getCard(found.monster.cardId).archetype === 'ferruneos' &&
             found.monster.attachedEquipment.length > 0
           ) {
@@ -3196,22 +3542,33 @@ function resolveResponseStack(state: GameState, rw: ResponseWindowState): void {
           const sp = state.players[p].spells[col];
           const minC = getExperimentParam(state, 'c146_pira_min_counters', 1);
           const bonus = getExperimentParam(state, 'c146_combat_bonus', 2);
-          if (def && getCard(def.cardId).archetype === 'vigilia' && sp && sp.cardId === 22 && sp.counters >= minC) {
-            sp.counters -= 1;
+          if (def && getCard(def.cardId).archetype === 'vigilia' && sp && sp.cardId === 22 && getCounterCount(sp, 'ash') >= minC) {
+            const rem = removeCounter(sp, 'ash', 1);
+            const ashLimit = getCounterLimit(sp.cardId, 'ash') ?? 2;
             emitVisual(state, {
               eventType: 'counter-added',
               cardId: 22,
               target: { player: p, zone: 'spell', col, instanceId: sp.instanceId },
-              value: sp.counters,
-              result: `Cinzas: ${sp.counters}/3`,
+              value: rem.next,
+              result: `Cinzas: ${rem.next}/${ashLimit}`,
             });
             if (bonus > 0) {
-              def.combatModifiers.push({
-                id: allocId(state, 'cmod'),
-                sourceCardId: 146,
-                value: bonus,
-                label: `Cinza que Amortece (+${bonus})`,
-              });
+              applyAtkModifier(
+                state,
+                p,
+                def,
+                {
+                  sourceInstanceId: entry.instance.instanceId,
+                  sourceCardId: 146,
+                  sourceOwnerId: p,
+                  value: bonus,
+                  scope: 'combat',
+                  duration: 'end_of_turn',
+                  currentCombatOnly: true,
+                  label: `Cinza que Amortece (+${bonus})`,
+                },
+                p
+              );
             }
             resolvedText = `-1 Cinza da Pira; ${getCard(def.cardId).name} recebeu +${bonus} ATK neste combate`;
             targetPlayer = p;
@@ -3227,12 +3584,22 @@ function resolveResponseStack(state: GameState, rw: ResponseWindowState): void {
           if (def && getCard(def.cardId).archetype === 'miriades' && Boolean(def.enteredByTransform)) {
             const bonus = getExperimentParam(state, 'c147_combat_bonus', 2);
             if (bonus > 0) {
-              def.combatModifiers.push({
-                id: allocId(state, 'cmod'),
-                sourceCardId: 147,
-                value: bonus,
-                label: `Reflexo da Forma Plena (+${bonus})`,
-              });
+              applyAtkModifier(
+                state,
+                p,
+                def,
+                {
+                  sourceInstanceId: entry.instance.instanceId,
+                  sourceCardId: 147,
+                  sourceOwnerId: p,
+                  value: bonus,
+                  scope: 'combat',
+                  duration: 'end_of_turn',
+                  currentCombatOnly: true,
+                  label: `Reflexo da Forma Plena (+${bonus})`,
+                },
+                p
+              );
             }
             resolvedText = `${getCard(def.cardId).name} recebeu +${bonus} ATK neste combate`;
             targetPlayer = p;
@@ -3254,12 +3621,22 @@ function resolveResponseStack(state: GameState, rw: ResponseWindowState): void {
           if (def && getCard(def.cardId).archetype === 'companhia' && !hasAdjComp) {
             const bonus = getExperimentParam(state, 'c148_combat_bonus', 2);
             if (bonus > 0) {
-              def.combatModifiers.push({
-                id: allocId(state, 'cmod'),
-                sourceCardId: 148,
-                value: bonus,
-                label: `Guarda da Retaguarda (+${bonus})`,
-              });
+              applyAtkModifier(
+                state,
+                p,
+                def,
+                {
+                  sourceInstanceId: entry.instance.instanceId,
+                  sourceCardId: 148,
+                  sourceOwnerId: p,
+                  value: bonus,
+                  scope: 'combat',
+                  duration: 'end_of_turn',
+                  currentCombatOnly: true,
+                  label: `Guarda da Retaguarda (+${bonus})`,
+                },
+                p
+              );
             }
             resolvedText = `${getCard(def.cardId).name} recebeu +${bonus} ATK neste combate`;
             targetPlayer = p;
@@ -3272,12 +3649,10 @@ function resolveResponseStack(state: GameState, rw: ResponseWindowState): void {
         // Casca Ancestral: cancel enemy negative ATK penalty on Seiva near Tree 2+
         if (event.type === 'apply_negative_mod' && !event.modCancelled && event.modTargetInstanceId) {
           const found = findMonsterById(state, event.modTargetInstanceId);
-          const canApply = found && (event.modKind === 'combat' || found.monster.persistentModifier === null);
           const minC = getExperimentParam(state, 'c149_tree_min_counters', 2);
           if (
             found &&
             found.player === p &&
-            canApply &&
             getCard(found.monster.cardId).archetype === 'seiva' &&
             hasAlliedTreeNearColumn(state, p, found.col, minC)
           ) {
@@ -3299,12 +3674,22 @@ function resolveResponseStack(state: GameState, rw: ResponseWindowState): void {
             const bonus = getExperimentParam(state, 'c150_combat_bonus', 1);
             if (dd.archetype === 'orun' && getEffectiveBaseAtk(state, def.cardId) <= maxAtk) {
               if (bonus > 0) {
-                def.combatModifiers.push({
-                  id: allocId(state, 'cmod'),
-                  sourceCardId: 150,
-                  value: bonus,
-                  label: `Guarda de Basalto (+${bonus})`,
-                });
+                applyAtkModifier(
+                  state,
+                  p,
+                  def,
+                  {
+                    sourceInstanceId: entry.instance.instanceId,
+                    sourceCardId: 150,
+                    sourceOwnerId: p,
+                    value: bonus,
+                    scope: 'combat',
+                    duration: 'end_of_turn',
+                    currentCombatOnly: true,
+                    label: `Guarda de Basalto (+${bonus})`,
+                  },
+                  p
+                );
               }
               resolvedText = `${dd.name} recebeu +${bonus} ATK neste combate`;
               targetPlayer = p;
@@ -3366,44 +3751,26 @@ function resolvePendingEvent(state: GameState, event: PendingEvent): void {
       if (!event.modCancelled && event.modTargetInstanceId && event.modTargetPlayer) {
         const found = findMonsterById(state, event.modTargetInstanceId);
         if (found) {
-          if (event.modKind === 'combat') {
-            const rawVal = event.modValue!;
-            const finalVal = adjustEnemyAtkPenalty(
-              state,
-              found.player,
-              found.monster,
-              event.initiatorId,
-              rawVal
-            );
-            if (finalVal === 0 && rawVal < 0) {
-              addLog(
-                state,
-                `Baluarte de Basalto reduziu a penalidade em ${getCard(found.monster.cardId).name} de ${rawVal} para 0 ATK (anulada).`,
-                'neutral',
-                30
-              );
-            } else if (finalVal < 0) {
-              if (finalVal !== rawVal) {
-                addLog(
-                  state,
-                  `Baluarte de Basalto reduziu a penalidade em ${getCard(found.monster.cardId).name} (${rawVal} → ${finalVal} ATK).`,
-                  'neutral',
-                  30
-                );
-              }
-              const baseLabel =
-                event.modLabel ?? `${getCard(event.modSourceCardId!).name} (${finalVal})`;
-              const finalLabel =
-                finalVal !== rawVal && baseLabel.includes(`(${rawVal})`)
-                  ? baseLabel.replace(`(${rawVal})`, `(${finalVal})`)
-                  : baseLabel;
-              found.monster.combatModifiers.push({
-                id: allocId(state, 'cmod'),
-                sourceCardId: event.modSourceCardId!,
-                value: finalVal,
-                label: finalLabel,
-                untilNextCombatOrEndTurn: event.modUntilNextCombatOrEndTurn,
-              });
+          const scope: AtkModifierScope = event.modScope ?? 'normal';
+          const created = applyAtkModifier(
+            state,
+            found.player,
+            found.monster,
+            {
+              sourceInstanceId: event.modSourceInstanceId!,
+              sourceCardId: event.modSourceCardId!,
+              sourceOwnerId: event.initiatorId,
+              value: event.modValue!,
+              scope,
+              duration: event.modDuration ?? 'end_of_turn',
+              currentCombatOnly: event.modCurrentCombatOnly,
+              label: event.modLabel ?? `${getCard(event.modSourceCardId!).name} (${event.modValue})`,
+            },
+            event.initiatorId,
+            { emitVisual: scope === 'normal' }
+          );
+          if (created) {
+            if (scope === 'combat') {
               emitVisual(state, {
                 eventType: 'atk-changed',
                 cardId: event.modSourceCardId!,
@@ -3413,39 +3780,23 @@ function resolvePendingEvent(state: GameState, event: PendingEvent): void {
                   col: found.col,
                   instanceId: found.monster.instanceId,
                 },
-                value: finalVal,
-                result: finalLabel,
+                value: created.value,
+                result: created.label,
               });
               addLog(
                 state,
-                `${getCard(event.modSourceCardId!).name} aplicou ${finalVal} ATK no próximo combate a ${getCard(found.monster.cardId).name} (${colLabel(found.col)}).`,
+                `${getCard(event.modSourceCardId!).name} aplicou ${created.value} ATK de combate a ${getCard(found.monster.cardId).name} (${colLabel(found.col)}).`,
+                'spell',
+                event.modSourceCardId
+              );
+            } else {
+              addLog(
+                state,
+                `${getCard(found.monster.cardId).name} (${colLabel(found.col)}) recebeu ${created.value} ATK.`,
                 'spell',
                 event.modSourceCardId
               );
             }
-          } else if (
-            tryApplyPersistentModifier(
-              state,
-              found.player,
-              found.monster,
-              {
-                sourceInstanceId: event.modSourceInstanceId!,
-                sourceCardId: event.modSourceCardId!,
-                sourceOwnerId: event.initiatorId,
-                value: event.modValue!,
-                duration: event.modDuration ?? 'end_of_turn',
-                label: event.modLabel ?? `${getCard(event.modSourceCardId!).name} (${event.modValue})`,
-              },
-              event.initiatorId
-            )
-          ) {
-            const appliedVal = found.monster.persistentModifier?.value ?? event.modValue;
-            addLog(
-              state,
-              `${getCard(found.monster.cardId).name} (${colLabel(found.col)}) recebeu ${appliedVal} ATK.`,
-              'spell',
-              event.modSourceCardId
-            );
           }
         }
       }
@@ -3468,8 +3819,8 @@ function resolvePendingEvent(state: GameState, event: PendingEvent): void {
               event.modLabel ?? '',
               queue,
               {
-                modKind: event.modKind,
-                untilNextCombatOrEndTurn: event.modUntilNextCombatOrEndTurn,
+                modScope: event.modScope,
+                currentCombatOnly: event.modCurrentCombatOnly,
               }
             );
             return;
@@ -3535,10 +3886,9 @@ function placeMonsterOnField(
     isReady: false, // Always requires full opponent turn (GDD §5.1)
     hasAttackedThisTurn: false,
     usedOncePerTurn: false,
-    persistentModifier: null,
+    atkModifiers: [],
     suspendedSourceIds: [],
     suppressedThisResolution: [],
-    combatModifiers: [],
     suspendPositiveNextCombat: false,
     attachedEquipment: [],
   };
@@ -3662,7 +4012,7 @@ function resolveMonsterEntrance(
   const ownSpell = ps.spells[col];
   if (ownSpell && ownSpell.cardId === 9) {
     if (
-      tryApplyPersistentModifier(
+      applyAtkModifier(
         state,
         controller,
         monster,
@@ -3671,13 +4021,14 @@ function resolveMonsterEntrance(
           sourceCardId: 9,
           sourceOwnerId: controller,
           value: 1,
-          duration: 'end_of_turn',
+          scope: 'normal',
+          duration: 'next_combat',
           label: 'Fornalha da Linha (+1)',
         },
         controller
       )
     ) {
-      addLog(state, `Fornalha da Linha concedeu +1 ATK a ${getCard(monster.cardId).name}.`, 'spell', 9);
+      addLog(state, `Fornalha da Linha concedeu +1 ATK até o próximo combate a ${getCard(monster.cardId).name}.`, 'spell', 9);
     }
   }
 
@@ -3689,7 +4040,7 @@ function resolveMonsterEntrance(
       // Colosso da Bigorna: optional search deck for common Ferrúneos equipment (07 Lâmina Rubra or 08 Placa de Têmpera) & attach
       const validEquips = summoner.deck.filter((c) => {
         if (c.cardId === 8) return true;
-        if (c.cardId === 7 && monster.persistentModifier === null) return true;
+        if (c.cardId === 7) return true;
         return false;
       });
       if (validEquips.length > 0) {
@@ -3769,7 +4120,7 @@ function resolveMonsterEntrance(
           player: controller,
           sourceCardId: 2,
           title: 'Mestre da Forja — Buscar Permanente',
-          subtitle: 'Escolha uma Magia Permanente de Ferrúneos do seu deck para adicionar à mão.',
+          subtitle: 'Escolha 1 Permanente de Ferrúneos (Magia Permanente ou Equipamento) do seu deck para adicionar à mão.',
           optional: false,
           effectKey: 'mestre_search',
           options: opts,
@@ -3787,7 +4138,7 @@ function resolveMonsterEntrance(
       });
       if (hasOther) {
         if (
-          tryApplyPersistentModifier(
+          applyAtkModifier(
             state,
             controller,
             monster,
@@ -3796,6 +4147,7 @@ function resolveMonsterEntrance(
               sourceCardId: 6,
               sourceOwnerId: controller,
               value: 2,
+              scope: 'normal',
               duration: 'permanent',
               label: 'Operário Fundidor (+2)',
             },
@@ -3951,7 +4303,7 @@ function resolveMonsterEntrance(
       // Lobo das Colunas: if summoned on Col 1 (0) or Col 4 (3), +1 ATK until end of turn
       if (col === 0 || col === 3) {
         if (
-          tryApplyPersistentModifier(
+          applyAtkModifier(
             state,
             controller,
             monster,
@@ -3960,22 +4312,23 @@ function resolveMonsterEntrance(
               sourceCardId: 38,
               sourceOwnerId: controller,
               value: 1,
-              duration: 'end_of_turn',
+              scope: 'normal',
+              duration: 'next_combat',
               label: 'Lobo das Colunas (+1)',
             },
             controller
           )
         ) {
-          addLog(state, `Lobo das Colunas recebeu +1 ATK na ${colLabel(col)}.`, 'neutral', 38);
+          addLog(state, `Lobo das Colunas recebeu +1 ATK até o próximo combate na ${colLabel(col)}.`, 'neutral', 38);
         }
       }
       break;
     }
 
     case 40: {
-      // Víbora da Fenda: optional -1 ATK until end of turn on enemy monster in same column without persistent mod
+      // Víbora da Fenda: optional -1 ATK until end of turn on enemy monster in same column
       const enemy = opp.monsters[col];
-      if (enemy && enemy.persistentModifier === null) {
+      if (enemy) {
         enqueueChoice(state, {
           kind: 'choice',
           promptId: allocId(state, 'ch'),
@@ -4067,13 +4420,22 @@ function resolveMonsterEntrance(
     case 68: {
       // Brumálio Tempestuoso: +1 ATK next combat if entered by transformation
       if (monster.enteredByTransform) {
-        monster.combatModifiers.push({
-          id: allocId(state, 'cmod'),
-          sourceCardId: 68,
-          value: 1,
-          label: 'Brumálio Tempestuoso (+1)',
-          untilNextCombatOrEndTurn: true,
-        });
+        applyAtkModifier(
+          state,
+          controller,
+          monster,
+          {
+            sourceInstanceId: monster.instanceId,
+            sourceCardId: 68,
+            sourceOwnerId: controller,
+            value: 1,
+            scope: 'combat',
+            duration: 'next_combat',
+            label: 'Brumálio Tempestuoso (+1)',
+          },
+          controller,
+          { emitVisual: false }
+        );
         addLog(
           state,
           `Brumálio Tempestuoso (${colLabel(col)}) recebeu +1 ATK em seu próximo combate (entrada por transformação).`,
@@ -4100,7 +4462,7 @@ function resolveMonsterEntrance(
             player: controller,
             sourceCardId: 69,
             title: 'Vidrálida Prismática',
-            subtitle: 'Remova um modificador negativo de ATK de um aliado adjacente.',
+            subtitle: 'Remova 1 penalidade de ATK de uma Invocação aliada adjacente.',
             optional: false,
             effectKey: 'remove_neg_mod',
             options: adjNeg.map(({ col: ac, m: am }) => ({
@@ -4173,13 +4535,23 @@ function resolveMonsterEntrance(
         for (const target of sorted.slice(0, 2)) {
           const finalVal = adjustEnemyAtkPenalty(state, oppId, target.m, controller, -1);
           if (finalVal < 0) {
-            target.m.combatModifiers.push({
-              id: allocId(state, 'cmod'),
-              sourceCardId: 71,
-              value: finalVal,
-              label: `Quimera das Muitas Formas (${finalVal})`,
-              untilNextCombatOrEndTurn: true,
-            });
+            applyAtkModifier(
+              state,
+              oppId,
+              target.m,
+              {
+                sourceInstanceId: monster.instanceId,
+                sourceCardId: 71,
+                sourceOwnerId: controller,
+                value: finalVal,
+                scope: 'combat',
+                duration: 'end_of_turn',
+                currentCombatOnly: true,
+                label: `Quimera das Muitas Formas (${finalVal})`,
+              },
+              controller,
+              { emitVisual: false, adjustPenalty: false }
+            );
             addLog(
               state,
               `Quimera das Muitas Formas aplicou ${finalVal} ATK no próximo combate a ${getCard(target.m.cardId).name} (${colLabel(target.col)}).`,
@@ -4384,13 +4756,22 @@ function resolveMonsterEntrance(
       });
       if (hasAdjComp) {
         changePv(state, controller, 1, 87, 'Urso de Carga');
-        monster.combatModifiers.push({
-          id: allocId(state, 'cmod'),
-          sourceCardId: 87,
-          value: 1,
-          label: 'Urso de Carga (+1)',
-          untilNextCombatOrEndTurn: true,
-        });
+        applyAtkModifier(
+          state,
+          controller,
+          monster,
+          {
+            sourceInstanceId: monster.instanceId,
+            sourceCardId: 87,
+            sourceOwnerId: controller,
+            value: 1,
+            scope: 'combat',
+            duration: 'next_combat',
+            label: 'Urso de Carga (+1)',
+          },
+          controller,
+          { emitVisual: false }
+        );
         addLog(state, `Urso de Carga (${colLabel(col)}) recebeu +1 ATK em seu próximo combate.`, 'summon', 87);
       }
       break;
@@ -4413,7 +4794,7 @@ function resolveMonsterEntrance(
       // Fada do Orvalho Desabrochado: heal up to 2 (1 per Tree w/ 2+ counters) if transformed, else 1 if any Tree
       if (monster.enteredByTransform) {
         const matureTrees = ps.spells.filter(
-          (sp) => sp !== null && isTreeSpell(sp.cardId) && sp.counters >= 2
+          (sp) => sp !== null && isTreeSpell(sp.cardId) && getCounterCount(sp, 'growth') >= 2
         ).length;
         const heal = Math.min(2, matureTrees);
         if (heal > 0) {
@@ -4434,13 +4815,23 @@ function resolveMonsterEntrance(
         if (opts?.inCombatResponse && enemies.length > 0) {
           const finalVal = adjustEnemyAtkPenalty(state, oppId, enemies[0].m, controller, -1);
           if (finalVal < 0) {
-            enemies[0].m.combatModifiers.push({
-              id: allocId(state, 'cmod'),
-              sourceCardId: 99,
-              value: finalVal,
-              label: `Dama da Lua em Flor (${finalVal})`,
-              untilNextCombatOrEndTurn: true,
-            });
+            applyAtkModifier(
+              state,
+              oppId,
+              enemies[0].m,
+              {
+                sourceInstanceId: monster.instanceId,
+                sourceCardId: 99,
+                sourceOwnerId: controller,
+                value: finalVal,
+                scope: 'combat',
+                duration: 'end_of_turn',
+                currentCombatOnly: true,
+                label: `Dama da Lua em Flor (${finalVal})`,
+              },
+              controller,
+              { emitVisual: false, adjustPenalty: false }
+            );
             addLog(
               state,
               `Dama da Lua em Flor aplicou ${finalVal} ATK no próximo combate a ${getCard(enemies[0].m.cardId).name}.`,
@@ -4467,7 +4858,7 @@ function resolveMonsterEntrance(
             'end_of_turn',
             'Dama da Lua em Flor (-1)',
             undefined,
-            { modKind: 'combat', untilNextCombatOrEndTurn: true }
+            { modScope: 'combat', currentCombatOnly: true }
           );
         } else if (enemies.length > 1) {
           enqueueChoice(state, {
@@ -4476,7 +4867,7 @@ function resolveMonsterEntrance(
             player: controller,
             sourceCardId: 99,
             title: 'Dama da Lua em Flor',
-            subtitle: 'Escolha um monstro adversário para receber -1 ATK no próximo combate deste turno.',
+            subtitle: 'Transformação: escolha 1 Invocação inimiga em qualquer coluna para receber -1 ATK no próximo combate deste turno.',
             optional: false,
             effectKey: 'dama_lua_debuff',
             options: enemies.map(({ col: oc, m: om }) => ({
@@ -4495,13 +4886,23 @@ function resolveMonsterEntrance(
           if (opts?.inCombatResponse) {
             const finalVal = adjustEnemyAtkPenalty(state, oppId, oppSame, controller, -1);
             if (finalVal < 0) {
-              oppSame.combatModifiers.push({
-                id: allocId(state, 'cmod'),
-                sourceCardId: 99,
-                value: finalVal,
-                label: `Dama da Lua em Flor (${finalVal})`,
-                untilNextCombatOrEndTurn: true,
-              });
+              applyAtkModifier(
+                state,
+                oppId,
+                oppSame,
+                {
+                  sourceInstanceId: monster.instanceId,
+                  sourceCardId: 99,
+                  sourceOwnerId: controller,
+                  value: finalVal,
+                  scope: 'combat',
+                  duration: 'end_of_turn',
+                  currentCombatOnly: true,
+                  label: `Dama da Lua em Flor (${finalVal})`,
+                },
+                controller,
+                { emitVisual: false, adjustPenalty: false }
+              );
               addLog(
                 state,
                 `Dama da Lua em Flor aplicou ${finalVal} ATK no próximo combate a ${getCard(oppSame.cardId).name}.`,
@@ -4528,7 +4929,7 @@ function resolveMonsterEntrance(
               'end_of_turn',
               'Dama da Lua em Flor (-1)',
               undefined,
-              { modKind: 'combat', untilNextCombatOrEndTurn: true }
+              { modScope: 'combat', currentCombatOnly: true }
             );
           }
         }
@@ -4633,16 +5034,16 @@ function resolveMonsterEntrance(
         116,
         3,
         (c) => c.category === 'spell' || c.category === 'response',
-        'Magia'
+        'Magia ou Carta Resposta'
       );
       break;
     }
 
     case 121: {
-      // Vagalume de Raiz: +1 growth counter ONLY on Permanent with growthCounterMax (never #22 Pira!)
+      // Vagalume de Raiz: +1 growth counter ONLY on Permanent with growth counter rule (never #22 Pira!)
       const trees = COLUMNS.map((c) => ({ col: c, sp: ps.spells[c] })).filter(
         (x): x is { col: ColumnIndex; sp: FieldSpell } =>
-          Boolean(x.sp && isTreeSpell(x.sp.cardId) && x.sp.counters < (getCard(x.sp.cardId).growthCounterMax ?? 0))
+          Boolean(x.sp && isTreeSpell(x.sp.cardId) && canAddCounter(x.sp, 'growth', 1, { requireRule: true }))
       );
       if (trees.length === 1) {
         addGrowthCounter(state, controller, trees[0].col, 1, 121, 'Vagalume de Raiz');
@@ -4658,7 +5059,7 @@ function resolveMonsterEntrance(
           effectKey: 'tree_growth_pick',
           options: trees.map(({ col: tc, sp }) => ({
             id: `${tc}:${sp.instanceId}`,
-            label: `${getCard(sp.cardId).name} (${colLabel(tc)}, ${sp.counters}/${getCard(sp.cardId).growthCounterMax})`,
+            label: `${getCard(sp.cardId).name} (${colLabel(tc)}, ${getCounterCount(sp, 'growth')}/${getCounterLimit(sp.cardId, 'growth') ?? 3})`,
             cardId: sp.cardId,
             col: tc,
           })),
@@ -4737,13 +5138,23 @@ function resolveMonsterEntrance(
           const tgt = sorted[0];
           const finalVal = adjustEnemyAtkPenalty(state, oppId, tgt.m, controller, -1);
           if (finalVal < 0) {
-            tgt.m.combatModifiers.push({
-              id: allocId(state, 'cmod'),
-              sourceCardId: 134,
-              value: finalVal,
-              label: `Arqueiro da Forma Desperta (${finalVal})`,
-              untilNextCombatOrEndTurn: true,
-            });
+            applyAtkModifier(
+              state,
+              oppId,
+              tgt.m,
+              {
+                sourceInstanceId: monster.instanceId,
+                sourceCardId: 134,
+                sourceOwnerId: controller,
+                value: finalVal,
+                scope: 'combat',
+                duration: 'end_of_turn',
+                currentCombatOnly: true,
+                label: `Arqueiro da Forma Desperta (${finalVal})`,
+              },
+              controller,
+              { emitVisual: false, adjustPenalty: false }
+            );
             emitVisual(state, {
               eventType: 'atk-changed',
               cardId: 134,
@@ -4777,7 +5188,7 @@ function resolveMonsterEntrance(
             'end_of_turn',
             'Arqueiro da Forma Desperta (-1)',
             undefined,
-            { modKind: 'combat', untilNextCombatOrEndTurn: true }
+            { modScope: 'combat', currentCombatOnly: true }
           );
         } else if (adjEnemies.length > 1) {
           enqueueChoice(state, {
@@ -4837,7 +5248,7 @@ function resolveMonsterEntrance(
       // Arqueiro do Primeiro Broto: +1 growth counter on 1 allied Tree below max
       const trees = COLUMNS.map((c) => ({ col: c, sp: ps.spells[c] })).filter(
         (x): x is { col: ColumnIndex; sp: FieldSpell } =>
-          Boolean(x.sp && isTreeSpell(x.sp.cardId) && x.sp.counters < (getCard(x.sp.cardId).growthCounterMax ?? 0))
+          Boolean(x.sp && isTreeSpell(x.sp.cardId) && canAddCounter(x.sp, 'growth', 1, { requireRule: true }))
       );
       if (trees.length === 1) {
         addGrowthCounter(state, controller, trees[0].col, 1, 137, 'Arqueiro do Primeiro Broto');
@@ -4853,7 +5264,7 @@ function resolveMonsterEntrance(
           effectKey: 'tree_growth_pick',
           options: trees.map(({ col: tc, sp }) => ({
             id: `${tc}:${sp.instanceId}`,
-            label: `${getCard(sp.cardId).name} (${colLabel(tc)}, ${sp.counters}/${getCard(sp.cardId).growthCounterMax})`,
+            label: `${getCard(sp.cardId).name} (${colLabel(tc)}, ${getCounterCount(sp, 'growth')}/${getCounterLimit(sp.cardId, 'growth') ?? 3})`,
             cardId: sp.cardId,
             col: tc,
           })),
@@ -4967,6 +5378,14 @@ function resolveDeclaredAttack(state: GameState, event: PendingEvent): void {
   // Revalidate attacker (GDD §5.4 / §12.4)
   const atkFound = event.attackerInstanceId ? findMonsterById(state, event.attackerInstanceId) : null;
   if (!atkFound || atkFound.player !== attackerPlayer || atkFound.col !== col) {
+    // Cancelled attack: preserve duration === 'next_combat' bonuses, only discard single-attack currentCombatOnly mods
+    if (atkFound) {
+      atkFound.monster.atkModifiers = atkFound.monster.atkModifiers.filter((mod) => !mod.currentCombatOnly);
+    }
+    const defStill = state.players[defenderPlayer].monsters[col];
+    if (defStill) {
+      defStill.atkModifiers = defStill.atkModifiers.filter((mod) => !mod.currentCombatOnly);
+    }
     addLog(state, `Ataque na ${colLabel(col)} foi cancelado (atacante deixou a coluna).`, 'combat');
     state.combatResumeAfterPending = true;
     pumpPromptQueue(state);
@@ -4983,15 +5402,14 @@ function resolveDeclaredAttack(state: GameState, event: PendingEvent): void {
   }
 
   if (!defender) {
-    // Empty column attack (GDD §5.3): floor(combatAtk / 3) ALWAYS regardless of other columns!
+    // Empty column attack: full combat ATK direct damage (after reductions)
     const atkVal = getCombatAtk(state, attackerPlayer, attacker, {
       isAttacker: true,
       defender: null,
       activeCombat: true,
     });
-    const rawDamage = Math.floor(atkVal / 3);
     const reduction = event.emptyColumnDamageReduction ?? 0;
-    const finalDamage = Math.max(0, rawDamage - reduction);
+    const finalDamage = computeEmptyColumnDamage(atkVal, reduction);
 
     emitVisual(state, {
       eventType: 'impact',
@@ -4999,7 +5417,7 @@ function resolveDeclaredAttack(state: GameState, event: PendingEvent): void {
       source: { player: attackerPlayer, zone: 'monster', col, instanceId: attacker.instanceId },
       target: { player: defenderPlayer, zone: 'monster', col },
       value: finalDamage,
-      result: `Coluna vazia: floor(${atkVal}/3) = ${rawDamage}${reduction > 0 ? ` (-${reduction})` : ''}`,
+      result: `Coluna vazia: ATK ${atkVal} → ${finalDamage} PV${reduction > 0 ? ` (-${reduction})` : ''}`,
     });
 
     if (finalDamage > 0) {
@@ -5305,7 +5723,7 @@ function computeCombatLossReduction(loser: FieldMonster, wasDestroyed = true): n
 function cleanupAfterCombat(attacker: FieldMonster | null, defender: FieldMonster | null): void {
   for (const m of [attacker, defender]) {
     if (!m) continue;
-    m.combatModifiers = [];
+    m.atkModifiers = m.atkModifiers.filter((mod) => mod.duration !== 'next_combat' && !mod.currentCombatOnly);
     m.suspendPositiveNextCombat = false;
   }
 }
@@ -5442,11 +5860,9 @@ export function canSpellBeActivated(
   switch (cardId) {
     case 7:
     case 117: {
-      // Lâmina Rubra (#07) / Sela de Couro Lunar (#117): allied monster without persistent mod
-      const ok = ps.monsters.some((m) => m && m.persistentModifier === null);
-      return ok
-        ? { valid: true }
-        : { valid: false, reason: 'Exige um monstro aliado sem modificador persistente de ATK.' };
+      // Lâmina Rubra (#07) / Sela de Couro Lunar (#117): any allied monster
+      const ok = ps.monsters.some(Boolean);
+      return ok ? { valid: true } : { valid: false, reason: 'Exige uma Invocação aliada em campo.' };
     }
     case 8:
     case 34: {
@@ -5487,11 +5903,11 @@ export function canSpellBeActivated(
         : { valid: false, reason: 'Exige pelo menos um monstro aliado equipado.' };
     }
     case 12: {
-      // Falha de Têmpera: enemy monster with active persistent ATK modifier
-      const ok = opp.monsters.some((m) => m && m.persistentModifier !== null);
+      // Falha de Têmpera: enemy monster with active normal ATK modifier
+      const ok = opp.monsters.some((m) => m && hasNormalAtkModifier(m));
       return ok
         ? { valid: true }
-        : { valid: false, reason: 'Nenhum monstro adversário tem modificador persistente de ATK.' };
+        : { valid: false, reason: 'Nenhuma Invocação adversária possui bônus ou penalidade de ATK ativo.' };
     }
     case 19: {
       // Rajada Repulsora: enemy movable monster + empty enemy column
@@ -5515,11 +5931,9 @@ export function canSpellBeActivated(
         : { valid: false, reason: 'Exige controlar um monstro Mago ou Ladino.' };
     }
     case 21: {
-      // Fumaça Cegante: enemy monster without persistent modifier
-      const ok = opp.monsters.some((m) => m && m.persistentModifier === null);
-      return ok
-        ? { valid: true }
-        : { valid: false, reason: 'Todos os monstros inimigos já têm modificador persistente.' };
+      // Fumaça Cegante: any enemy monster
+      const ok = opp.monsters.some(Boolean);
+      return ok ? { valid: true } : { valid: false, reason: 'Exige uma Invocação inimiga em campo.' };
     }
     case 23: {
       // Vento de Brasa: 2 occupied allied monster zones
@@ -5536,11 +5950,11 @@ export function canSpellBeActivated(
         : { valid: false, reason: 'Não há Magias Permanentes nem equipamentos em campo.' };
     }
     case 33: {
-      // Tremor de Terra (nerf): escolhe 1 coluna com ao menos 1 Invocação (qualquer lado) de ATK atual <= 3 sem mod persistente (reciclável se não houver alvo)
+      // Tremor de Terra: escolhe 1 coluna com ao menos 1 Invocação (qualquer lado) de ATK atual <= 3
       const ok = COLUMNS.some((c) => columnHasTremorTarget(state, c));
       return ok
         ? { valid: true }
-        : { valid: false, reason: 'Nenhuma coluna possui Invocação com ATK atual ≤ 3 sem modificador persistente.' };
+        : { valid: false, reason: 'Nenhuma coluna possui Invocação com ATK atual ≤ 3.' };
     }
     case 35: {
       // Oferenda de Rocha: requires Titã de Obsidiana (#25) in hand + legal empty monster zone
@@ -5553,27 +5967,21 @@ export function canSpellBeActivated(
       return { valid: true };
     }
     case 36: {
-      // Fratura Tectônica (nerf): enemy monster with baseAtk <= 4 AND positive ATK modifier active
+      // Fratura Tectônica: enemy monster with baseAtk <= 4 AND positive ATK modifier active
       const maxBase = getExperimentParam(state, 'c36_max_base_atk', 4);
       const ok = opp.monsters.some(
-        (m) =>
-          m &&
-          getEffectiveBaseAtk(state, m.cardId) <= maxBase &&
-          ((m.persistentModifier && m.persistentModifier.value > 0) ||
-            m.combatModifiers.some((cm) => cm.value > 0))
+        (m) => m && getEffectiveBaseAtk(state, m.cardId) <= maxBase && hasPositiveAtkModifier(m)
       );
       return ok
         ? { valid: true }
-        : { valid: false, reason: `Nenhuma Invocação inimiga com ATK base ≤ ${maxBase} possui modificador positivo de ATK.` };
+        : { valid: false, reason: `Nenhuma Invocação inimiga com ATK base ≤ ${maxBase} possui bônus de ATK ativo.` };
     }
     case 51: {
-      // Instinto de Matilha: allied Monstro class without persistent mod
-      const ok = ps.monsters.some(
-        (m) => m && getMonsterClass(getCard(m.cardId)) === 'Monstro' && m.persistentModifier === null
-      );
+      // Instinto de Matilha: allied Monstro class
+      const ok = ps.monsters.some((m) => m && getMonsterClass(getCard(m.cardId)) === 'Monstro');
       return ok
         ? { valid: true }
-        : { valid: false, reason: 'Exige aliado da classe Monstro sem modificador persistente.' };
+        : { valid: false, reason: 'Exige aliado da classe Monstro em campo.' };
     }
     case 52: {
       // Troca de Trilha: Move allied monster to empty allied slot
@@ -5588,13 +5996,13 @@ export function canSpellBeActivated(
       return { valid: true };
     }
     case 53: {
-      // Dissipar Encanto: any monster on either side with persistent mod
+      // Dissipar Encanto: any monster on either side with active normal ATK modifier
       const ok = (['player', 'ai'] as PlayerId[]).some((p) =>
-        state.players[p].monsters.some((m) => m && m.persistentModifier !== null)
+        state.players[p].monsters.some((m) => m && hasNormalAtkModifier(m))
       );
       return ok
         ? { valid: true }
-        : { valid: false, reason: 'Nenhum monstro em campo tem modificador persistente.' };
+        : { valid: false, reason: 'Nenhuma Invocação em campo possui bônus ou penalidade de ATK ativo.' };
     }
     case 54: {
       // Fôlego do Caçador: no allied Hero in play
@@ -5660,7 +6068,7 @@ export function canSpellBeActivated(
       const ok = ps.monsters.some((m) => m && hasNegativeAtkModifier(m));
       return ok
         ? { valid: true }
-        : { valid: false, reason: 'Nenhum monstro aliado possui modificador negativo de ATK.' };
+        : { valid: false, reason: 'Nenhuma Invocação aliada possui penalidade de ATK.' };
     }
     case 118: {
       // Sino de Retorno: any allied monster
@@ -5668,11 +6076,9 @@ export function canSpellBeActivated(
       return ok ? { valid: true } : { valid: false, reason: 'Exige um monstro aliado em campo.' };
     }
     case 126: {
-      // Pólen Revigorante: allied monster without persistent modifier
-      const ok = ps.monsters.some((m) => m && m.persistentModifier === null);
-      return ok
-        ? { valid: true }
-        : { valid: false, reason: 'Exige um monstro aliado sem modificador persistente de ATK.' };
+      // Pólen Revigorante: any allied monster
+      const ok = ps.monsters.some(Boolean);
+      return ok ? { valid: true } : { valid: false, reason: 'Exige uma Invocação aliada em campo.' };
     }
     // --- Expansão 150: 6 novas Magias Instantâneas (#139–#144) ---
     case 139: {
@@ -5735,7 +6141,7 @@ export function canSpellBeActivated(
       const minC = getExperimentParam(state, 'c144_tree_min_counters', 2);
       const hasPair = COLUMNS.some((tc) => {
         const sp = ps.spells[tc];
-        if (!sp || !isTreeSpell(sp.cardId) || sp.counters < minC) return false;
+        if (!sp || !isTreeSpell(sp.cardId) || getCounterCount(sp, 'growth') < minC) return false;
         return COLUMNS.some((mc) => {
           if (mc !== tc && !isAdjacent(mc, tc)) return false;
           const m = ps.monsters[mc];
@@ -5954,14 +6360,11 @@ function validateExplicitSpellTarget(
     case 7:
     case 117:
     case 126:
-      if (target.col !== undefined) {
-        const m = ps.monsters[target.col];
-        if (!m || m.persistentModifier !== null) {
-          return {
-            valid: false,
-            reason: `${getCard(cardId).name} exige aliado sem modificador persistente nessa coluna.`,
-          };
-        }
+      if (target.col !== undefined && !ps.monsters[target.col]) {
+        return {
+          valid: false,
+          reason: `${getCard(cardId).name} exige uma Invocação aliada nessa coluna.`,
+        };
       }
       break;
     case 8:
@@ -6006,8 +6409,11 @@ function validateExplicitSpellTarget(
       break;
     }
     case 12:
-      if (target.col !== undefined && !opp.monsters[target.col]?.persistentModifier) {
-        return { valid: false, reason: 'Alvo não possui modificador persistente de ATK.' };
+      if (target.col !== undefined) {
+        const em = opp.monsters[target.col];
+        if (!em || !hasNormalAtkModifier(em)) {
+          return { valid: false, reason: 'Alvo não possui bônus ou penalidade de ATK ativo.' };
+        }
       }
       break;
     case 19:
@@ -6022,11 +6428,8 @@ function validateExplicitSpellTarget(
       }
       break;
     case 21:
-      if (target.col !== undefined) {
-        const em = opp.monsters[target.col];
-        if (!em || em.persistentModifier !== null) {
-          return { valid: false, reason: 'Fumaça Cegante exige inimigo sem modificador persistente.' };
-        }
+      if (target.col !== undefined && !opp.monsters[target.col]) {
+        return { valid: false, reason: 'Fumaça Cegante exige uma Invocação inimiga nessa coluna.' };
       }
       break;
     case 23:
@@ -6049,7 +6452,7 @@ function validateExplicitSpellTarget(
       if (target.col !== undefined && !columnHasTremorTarget(state, target.col)) {
         return {
           valid: false,
-          reason: 'A coluna escolhida não possui Invocação com ATK atual ≤ 3 sem modificador persistente.',
+          reason: 'A coluna escolhida não possui Invocação com ATK atual ≤ 3.',
         };
       }
       break;
@@ -6057,13 +6460,10 @@ function validateExplicitSpellTarget(
       if (target.col !== undefined) {
         const em = opp.monsters[target.col];
         const maxBase = getExperimentParam(state, 'c36_max_base_atk', 4);
-        const hasPos =
-          Boolean(em?.persistentModifier && em.persistentModifier.value > 0) ||
-          Boolean(em?.combatModifiers.some((cm) => cm.value > 0));
-        if (!em || getEffectiveBaseAtk(state, em.cardId) > maxBase || !hasPos) {
+        if (!em || getEffectiveBaseAtk(state, em.cardId) > maxBase || !hasPositiveAtkModifier(em)) {
           return {
             valid: false,
-            reason: `Fratura Tectônica exige Invocação inimiga com ATK base ≤ ${maxBase} e modificador positivo de ATK.`,
+            reason: `Fratura Tectônica exige Invocação inimiga com ATK base ≤ ${maxBase} e bônus de ATK ativo.`,
           };
         }
       }
@@ -6071,10 +6471,10 @@ function validateExplicitSpellTarget(
     case 51:
       if (target.col !== undefined) {
         const m = ps.monsters[target.col];
-        if (!m || getMonsterClass(getCard(m.cardId)) !== 'Monstro' || m.persistentModifier !== null) {
+        if (!m || getMonsterClass(getCard(m.cardId)) !== 'Monstro') {
           return {
             valid: false,
-            reason: 'Instinto de Matilha exige aliado da classe Monstro sem modificador persistente.',
+            reason: 'Instinto de Matilha exige aliado da classe Monstro.',
           };
         }
       }
@@ -6090,8 +6490,9 @@ function validateExplicitSpellTarget(
     case 53:
       if (target.col !== undefined) {
         const side: PlayerId = target.targetPlayer ?? oppId;
-        if (!state.players[side].monsters[target.col]?.persistentModifier) {
-          return { valid: false, reason: 'O monstro selecionado não possui modificador persistente.' };
+        const tm = state.players[side].monsters[target.col];
+        if (!tm || !hasNormalAtkModifier(tm)) {
+          return { valid: false, reason: 'A Invocação selecionada não possui bônus ou penalidade de ATK ativo.' };
         }
       }
       break;
@@ -6135,7 +6536,7 @@ function validateExplicitSpellTarget(
       if (target.col !== undefined) {
         const m = ps.monsters[target.col];
         if (!m || !hasNegativeAtkModifier(m)) {
-          return { valid: false, reason: 'Pó das Escamas exige aliado com modificador negativo de ATK.' };
+          return { valid: false, reason: 'Pó das Escamas exige aliado com penalidade de ATK.' };
         }
       }
       break;
@@ -6162,7 +6563,7 @@ function validateExplicitSpellTarget(
       if (target.col !== undefined) {
         const sp = ps.spells[target.col];
         const minC = getExperimentParam(state, 'c144_tree_min_counters', 2);
-        if (!sp || !isTreeSpell(sp.cardId) || sp.counters < minC) {
+        if (!sp || !isTreeSpell(sp.cardId) || getCounterCount(sp, 'growth') < minC) {
           return { valid: false, reason: `Escolha uma Árvore Permanente aliada com ${minC}+ marcadores de Crescimento.` };
         }
         const hasNear = COLUMNS.some((mc) => {
@@ -6294,15 +6695,27 @@ export function dispatchAction(
       if (
         getCard(attacker.cardId).archetype === 'seiva' &&
         !ps.seivaFirstAttackBuffUsedThisTurn &&
-        ps.spells.some((sp) => sp && sp.cardId === 103 && sp.counters >= 3)
+        ps.spells.some((sp) => sp && sp.cardId === 103 && getCounterCount(sp, 'growth') >= 3)
       ) {
         ps.seivaFirstAttackBuffUsedThisTurn = true;
-        attacker.combatModifiers.push({
-          id: allocId(state, 'cmod'),
-          sourceCardId: 103,
-          value: 1,
-          label: 'Bosque de Raízes Cruzadas (+1)',
-        });
+        const tree103 = ps.spells.find((sp) => sp && sp.cardId === 103 && getCounterCount(sp, 'growth') >= 3)!;
+        applyAtkModifier(
+          state,
+          action.player,
+          attacker,
+          {
+            sourceInstanceId: tree103.instanceId,
+            sourceCardId: 103,
+            sourceOwnerId: action.player,
+            value: 1,
+            scope: 'combat',
+            duration: 'end_of_turn',
+            currentCombatOnly: true,
+            label: 'Bosque de Raízes Cruzadas (+1)',
+          },
+          action.player,
+          { emitVisual: false }
+        );
         addLog(
           state,
           `Bosque de Raízes Cruzadas (estágio 3) concedeu +1 ATK a ${getCard(attacker.cardId).name} neste combate.`,
@@ -6452,15 +6865,9 @@ function resolveSpellActivation(
 
   // Equipment attachment (#07, #08, #34, #117)
   if (card.isEquipment) {
-    const needsEmptyMod = card.id === 7 || card.id === 117;
-    const col = target.col ?? COLUMNS.find((c) => {
-      const m = ps.monsters[c];
-      if (!m) return false;
-      if (needsEmptyMod) return m.persistentModifier === null;
-      return true;
-    })!;
+    const col = target.col ?? COLUMNS.find((c) => ps.monsters[c] !== null)!;
     const host = ps.monsters[col];
-    if (!host || (needsEmptyMod && host.persistentModifier !== null)) {
+    if (!host) {
       sendToOwnerDiscard(state, inst);
       return;
     }
@@ -6472,8 +6879,11 @@ function resolveSpellActivation(
     };
     host.attachedEquipment.push(eq);
     if (card.id === 7 || card.id === 117) {
-      const bonus = card.id === 7 ? 2 : 1;
-      tryApplyPersistentModifier(
+      const bonus =
+        card.id === 7
+          ? getExperimentParam(state, 'c07_atk_bonus', 2)
+          : getExperimentParam(state, 'c117_atk_bonus', 1);
+      applyAtkModifier(
         state,
         player,
         host,
@@ -6482,7 +6892,9 @@ function resolveSpellActivation(
           sourceCardId: card.id,
           sourceOwnerId: player,
           value: bonus,
+          scope: 'normal',
           duration: 'equipment',
+          continuousEffectKey: `eq:${eq.instanceId}:atk`,
           label: `${card.name} (+${bonus})`,
         },
         player
@@ -6510,7 +6922,6 @@ function resolveSpellActivation(
       ...inst,
       controllerId: player,
       column: col,
-      counters: 0,
     };
     ps.spells[col] = sp;
     emitVisual(state, {
@@ -6577,8 +6988,11 @@ function resolveSpellActivation(
     }
 
     case 12: {
-      // Falha de Têmpera: remove persistent mod + suspend source until end of turn
-      const col = target.col ?? COLUMNS.find((c) => opp.monsters[c]?.persistentModifier !== null)!;
+      // Falha de Têmpera: remove 1 active normal ATK modifier + suspend its source until end of turn
+      const col = target.col ?? COLUMNS.find((c) => {
+        const m = opp.monsters[c];
+        return Boolean(m && hasNormalAtkModifier(m));
+      })!;
       const em = opp.monsters[col];
       emitVisual(state, {
         eventType: 'spell-activated',
@@ -6587,16 +7001,17 @@ function resolveSpellActivation(
         target: { player: oppId, zone: 'monster', col },
         result: 'Modificador removido e fonte silenciada',
       });
-      if (em && em.persistentModifier) {
-        // #30 Baluarte de Basalto (nerf) NÃO bloqueia remoção/suspensão de bônus positivos
-        const srcId = em.persistentModifier.sourceInstanceId;
-        em.persistentModifier = null;
+      const chosenMod = em ? pickNormalModifierToRemove(em, 'positive') : null;
+      if (em && chosenMod) {
+        // #30 Baluarte de Basalto NÃO bloqueia remoção/suspensão de bônus positivos
+        removeAtkModifierById(em, chosenMod.id);
+        const srcId = chosenMod.sourceInstanceId;
         if (!em.suspendedSourceIds.includes(srcId)) {
           em.suspendedSourceIds.push(srcId);
         }
         addLog(
           state,
-          `Falha de Têmpera removeu o modificador de ${getCard(em.cardId).name} e suspendeu a fonte até o fim do turno.`,
+          `Falha de Têmpera removeu ${chosenMod.label} de ${getCard(em.cardId).name} e suspendeu a fonte até o fim do turno.`,
           'spell',
           12
         );
@@ -6645,8 +7060,8 @@ function resolveSpellActivation(
     }
 
     case 21: {
-      // Fumaça Cegante: -2 ATK until end of turn on enemy monster without persistent mod
-      const col = target.col ?? COLUMNS.find((c) => opp.monsters[c] && opp.monsters[c]!.persistentModifier === null)!;
+      // Fumaça Cegante: -2 ATK until end of turn on enemy monster
+      const col = target.col ?? COLUMNS.find((c) => opp.monsters[c] !== null)!;
       const em = opp.monsters[col];
       const pen = -Math.abs(getExperimentParam(state, 'c21_atk_penalty', 2));
       emitVisual(state, {
@@ -6659,7 +7074,7 @@ function resolveSpellActivation(
       });
       addLog(state, `${ps.name} ativou Fumaça Cegante na ${colLabel(col)}.`, 'spell', 21);
       sendToOwnerDiscard(state, inst);
-      if (em && em.persistentModifier === null && pen < 0) {
+      if (em && pen < 0) {
         initiateNegativeModifier(
           state,
           player,
@@ -6737,7 +7152,7 @@ function resolveSpellActivation(
       const targets: Array<{ player: PlayerId; instanceId: string }> = [];
       for (const side of [state.activePlayer, getOpponent(state.activePlayer)]) {
         const m = state.players[side].monsters[col];
-        if (m && getCurrentAtk(m, state) <= maxAtk && m.persistentModifier === null) {
+        if (m && getCurrentAtk(m, state) <= maxAtk) {
           targets.push({ player: side, instanceId: m.instanceId });
         }
       }
@@ -6785,11 +7200,7 @@ function resolveSpellActivation(
         target.col ??
         COLUMNS.find((c) => {
           const m = opp.monsters[c];
-          return (
-            m &&
-            getEffectiveBaseAtk(state, m.cardId) <= maxBase &&
-            ((m.persistentModifier && m.persistentModifier.value > 0) || m.combatModifiers.some((cm) => cm.value > 0))
-          );
+          return Boolean(m && getEffectiveBaseAtk(state, m.cardId) <= maxBase && hasPositiveAtkModifier(m));
         })!;
       const em = opp.monsters[col];
       emitVisual(state, {
@@ -6819,7 +7230,7 @@ function resolveSpellActivation(
         target.col ??
         COLUMNS.find((c) => {
           const m = ps.monsters[c];
-          return m && getMonsterClass(getCard(m.cardId)) === 'Monstro' && m.persistentModifier === null;
+          return Boolean(m && getMonsterClass(getCard(m.cardId)) === 'Monstro');
         })!;
       const am = ps.monsters[col];
       emitVisual(state, {
@@ -6831,7 +7242,7 @@ function resolveSpellActivation(
         result: `+${bonus} ATK até o fim do turno`,
       });
       if (am && bonus > 0) {
-        tryApplyPersistentModifier(
+        applyAtkModifier(
           state,
           player,
           am,
@@ -6840,6 +7251,7 @@ function resolveSpellActivation(
             sourceCardId: 51,
             sourceOwnerId: player,
             value: bonus,
+            scope: 'normal',
             duration: 'end_of_turn',
             label: `Instinto de Matilha (+${bonus})`,
           },
@@ -6869,10 +7281,16 @@ function resolveSpellActivation(
     }
 
     case 53: {
-      // Dissipar Encanto: remove persistent mod (continuous source NOT silenced beyond same resolution, GDD §9.2 & §11.4 #53)
-      const tp = target.targetPlayer ?? (opp.monsters.some((m) => m?.persistentModifier) ? oppId : player);
+      // Dissipar Encanto: remove 1 active normal ATK modifier (continuous source NOT silenced beyond same resolution)
+      const tp =
+        target.targetPlayer ??
+        (opp.monsters.some((m) => m && hasNormalAtkModifier(m)) ? oppId : player);
       const col =
-        target.col ?? COLUMNS.find((c) => state.players[tp].monsters[c]?.persistentModifier !== null)!;
+        target.col ??
+        COLUMNS.find((c) => {
+          const m = state.players[tp].monsters[c];
+          return Boolean(m && hasNormalAtkModifier(m));
+        })!;
       const tm = state.players[tp].monsters[col];
       emitVisual(state, {
         eventType: 'spell-activated',
@@ -6881,12 +7299,12 @@ function resolveSpellActivation(
         target: { player: tp, zone: 'monster', col },
         result: 'Modificador dissipado',
       });
-      if (tm && tm.persistentModifier) {
-        // #30 Baluarte de Basalto (nerf) NÃO bloqueia remoção de bônus positivos
-        const srcId = tm.persistentModifier.sourceInstanceId;
-        tm.persistentModifier = null;
-        tm.suppressedThisResolution.push(srcId);
-        addLog(state, `Dissipar Encanto removeu o modificador de ${getCard(tm.cardId).name}.`, 'spell', 53);
+      const chosenMod = tm ? pickNormalModifierToRemove(tm, tp === oppId ? 'positive' : 'negative') : null;
+      if (tm && chosenMod) {
+        // #30 Baluarte de Basalto NÃO bloqueia remoção de bônus positivos
+        removeAtkModifierById(tm, chosenMod.id);
+        tm.suppressedThisResolution.push(chosenMod.sourceInstanceId);
+        addLog(state, `Dissipar Encanto removeu ${chosenMod.label} de ${getCard(tm.cardId).name}.`, 'spell', 53);
       }
       sendToOwnerDiscard(state, inst);
       // Do NOT clear suppressedThisResolution yet so continuous doesn't reapply inside same resolution!
@@ -7068,9 +7486,8 @@ function resolveSpellActivation(
     }
 
     case 126: {
-      // Pólen Revigorante: +1 ATK unique persistent modifier on allied monster without persistent mod
-      const col =
-        target.col ?? COLUMNS.find((c) => ps.monsters[c] && ps.monsters[c]!.persistentModifier === null)!;
+      // Pólen Revigorante: +1 ATK permanent modifier on allied monster
+      const col = target.col ?? COLUMNS.find((c) => ps.monsters[c] !== null)!;
       const am = ps.monsters[col];
       emitVisual(state, {
         eventType: 'spell-activated',
@@ -7078,10 +7495,10 @@ function resolveSpellActivation(
         source: { player, zone: 'hand', instanceId: inst.instanceId },
         target: { player, zone: 'monster', col },
         value: 1,
-        result: '+1 ATK persistente',
+        result: '+1 ATK permanente',
       });
       if (am) {
-        tryApplyPersistentModifier(
+        applyAtkModifier(
           state,
           player,
           am,
@@ -7090,12 +7507,13 @@ function resolveSpellActivation(
             sourceCardId: 126,
             sourceOwnerId: player,
             value: 1,
+            scope: 'normal',
             duration: 'permanent',
             label: 'Pólen Revigorante (+1)',
           },
           player
         );
-        addLog(state, `Pólen Revigorante concedeu +1 ATK persistente a ${getCard(am.cardId).name}.`, 'spell', 126);
+        addLog(state, `Pólen Revigorante concedeu +1 ATK permanente a ${getCard(am.cardId).name}.`, 'spell', 126);
       }
       sendToOwnerDiscard(state, inst);
       break;
@@ -7167,7 +7585,7 @@ function resolveSpellActivation(
       const minPira = getExperimentParam(state, 'c140_pira_min_counters', 2);
       const baseHeal = getExperimentParam(state, 'c140_pv_heal_base', 2);
       const piraHeal = getExperimentParam(state, 'c140_pv_heal_pira', 3);
-      const hasMaturePira = ps.spells.some((sp) => sp !== null && sp.cardId === 22 && sp.counters >= minPira);
+      const hasMaturePira = ps.spells.some((sp) => sp !== null && sp.cardId === 22 && getCounterCount(sp, 'ash') >= minPira);
       const heal = hasMaturePira ? piraHeal : baseHeal;
       emitVisual(state, {
         eventType: 'spell-activated',
@@ -7246,13 +7664,22 @@ function resolveSpellActivation(
         result: `+${bonus} ATK no próximo combate`,
       });
       if (am && bonus > 0) {
-        am.combatModifiers.push({
-          id: allocId(state, 'cmod'),
-          sourceCardId: 142,
-          value: bonus,
-          label: `Instinto de Adaptação (+${bonus})`,
-          untilNextCombatOrEndTurn: true,
-        });
+        applyAtkModifier(
+          state,
+          player,
+          am,
+          {
+            sourceInstanceId: inst.instanceId,
+            sourceCardId: 142,
+            sourceOwnerId: player,
+            value: bonus,
+            scope: 'combat',
+            duration: 'next_combat',
+            label: `Instinto de Adaptação (+${bonus})`,
+          },
+          player,
+          { emitVisual: false }
+        );
         emitVisual(state, {
           eventType: 'atk-changed',
           cardId: 142,
@@ -7301,7 +7728,7 @@ function resolveSpellActivation(
       if (treeCol === undefined) {
         treeCol = COLUMNS.find((tc) => {
           const sp = ps.spells[tc];
-          if (!sp || !isTreeSpell(sp.cardId) || sp.counters < minC) return false;
+          if (!sp || !isTreeSpell(sp.cardId) || getCounterCount(sp, 'growth') < minC) return false;
           return COLUMNS.some((mc) => {
             if (mc !== tc && !isAdjacent(mc, tc)) return false;
             const m = ps.monsters[mc];
@@ -7328,24 +7755,33 @@ function resolveSpellActivation(
         value: bonus,
         result: `-1 Cresc. → +${bonus} ATK combate`,
       });
-      if (sp && isTreeSpell(sp.cardId) && sp.counters >= minC && am) {
-        sp.counters -= 1;
-        const maxC = getCard(sp.cardId).growthCounterMax ?? 3;
+      if (sp && isTreeSpell(sp.cardId) && getCounterCount(sp, 'growth') >= minC && am) {
+        const { next: afterGrowth } = removeCounter(sp, 'growth', 1);
+        const maxC = getCounterLimit(sp.cardId, 'growth') ?? 3;
         emitVisual(state, {
           eventType: 'counter-added',
           cardId: sp.cardId,
           target: { player, zone: 'spell', col: treeCol, instanceId: sp.instanceId },
-          value: sp.counters,
-          result: `Cresc.: ${sp.counters}/${maxC}`,
+          value: afterGrowth,
+          result: `Cresc.: ${afterGrowth}/${maxC}`,
         });
         if (bonus > 0) {
-          am.combatModifiers.push({
-            id: allocId(state, 'cmod'),
-            sourceCardId: 144,
-            value: bonus,
-            label: `Pulso do Dossel (+${bonus})`,
-            untilNextCombatOrEndTurn: true,
-          });
+          applyAtkModifier(
+            state,
+            player,
+            am,
+            {
+              sourceInstanceId: inst.instanceId,
+              sourceCardId: 144,
+              sourceOwnerId: player,
+              value: bonus,
+              scope: 'combat',
+              duration: 'next_combat',
+              label: `Pulso do Dossel (+${bonus})`,
+            },
+            player,
+            { emitVisual: false }
+          );
           emitVisual(state, {
             eventType: 'atk-changed',
             cardId: 144,
@@ -7401,8 +7837,9 @@ function resolveChoiceOption(
           occupiesSpellZone: false,
         };
         found.monster.attachedEquipment.push(eq);
-        if (eq.cardId === 7 && found.monster.persistentModifier === null) {
-          tryApplyPersistentModifier(
+        if (eq.cardId === 7) {
+          const bonus7 = getExperimentParam(state, 'c07_atk_bonus', 2);
+          applyAtkModifier(
             state,
             found.player,
             found.monster,
@@ -7410,9 +7847,11 @@ function resolveChoiceOption(
               sourceInstanceId: eq.instanceId,
               sourceCardId: 7,
               sourceOwnerId: found.player,
-              value: 2,
+              value: bonus7,
+              scope: 'normal',
               duration: 'equipment',
-              label: 'Lâmina Rubra (+2)',
+              continuousEffectKey: `eq:${eq.instanceId}:atk`,
+              label: `Lâmina Rubra (+${bonus7})`,
             },
             ch.player
           );
@@ -7551,7 +7990,7 @@ function resolveChoiceOption(
     case 'vibora_debuff': {
       const found = findMonsterById(state, opt.instanceId!);
       const sourceInstanceId = ch.context?.sourceInstanceId as string;
-      if (found && found.monster.persistentModifier === null) {
+      if (found) {
         initiateNegativeModifier(
           state,
           ch.player,
@@ -7665,7 +8104,7 @@ function resolveChoiceOption(
           'end_of_turn',
           'Quimera das Muitas Formas (-1)',
           undefined,
-          { modKind: 'combat', untilNextCombatOrEndTurn: true }
+          { modScope: 'combat', currentCombatOnly: true }
         );
       }
       break;
@@ -7686,7 +8125,7 @@ function resolveChoiceOption(
           'end_of_turn',
           'Quimera das Muitas Formas (-1)',
           undefined,
-          { modKind: 'combat', untilNextCombatOrEndTurn: true }
+          { modScope: 'combat', currentCombatOnly: true }
         );
       }
       break;
@@ -7753,13 +8192,22 @@ function resolveChoiceOption(
       } else if (opt.instanceId) {
         const found = findMonsterById(state, opt.instanceId);
         if (found && found.player === ch.player) {
-          found.monster.combatModifiers.push({
-            id: allocId(state, 'cmod'),
-            sourceCardId: 78,
-            value: 1,
-            label: 'Mestre dos Laços (+1)',
-            untilNextCombatOrEndTurn: true,
-          });
+          applyAtkModifier(
+            state,
+            ch.player,
+            found.monster,
+            {
+              sourceInstanceId: (ch.context?.sourceInstanceId as string) ?? `mestre-lacos-${ch.promptId}`,
+              sourceCardId: 78,
+              sourceOwnerId: ch.player,
+              value: 1,
+              scope: 'combat',
+              duration: 'next_combat',
+              label: 'Mestre dos Laços (+1)',
+            },
+            ch.player,
+            { emitVisual: false }
+          );
           addLog(
             state,
             `Mestre dos Laços concedeu +1 ATK no próximo combate a ${getCard(found.monster.cardId).name}.`,
@@ -7774,13 +8222,22 @@ function resolveChoiceOption(
     case 'domadora_buff': {
       const found = findMonsterById(state, opt.instanceId!);
       if (found && found.player === ch.player) {
-        found.monster.combatModifiers.push({
-          id: allocId(state, 'cmod'),
-          sourceCardId: 79,
-          value: 1,
-          label: 'Domadora das Trilhas (+1)',
-          untilNextCombatOrEndTurn: true,
-        });
+        applyAtkModifier(
+          state,
+          ch.player,
+          found.monster,
+          {
+            sourceInstanceId: (ch.context?.sourceInstanceId as string) ?? `domadora-${ch.promptId}`,
+            sourceCardId: 79,
+            sourceOwnerId: ch.player,
+            value: 1,
+            scope: 'combat',
+            duration: 'next_combat',
+            label: 'Domadora das Trilhas (+1)',
+          },
+          ch.player,
+          { emitVisual: false }
+        );
         addLog(
           state,
           `Domadora das Trilhas concedeu +1 ATK no próximo combate a ${getCard(found.monster.cardId).name}.`,
@@ -7845,9 +8302,7 @@ function resolveChoiceOption(
           if (eq.occupiesSpellZone && ps.spells[opt.col!]?.instanceId === eq.instanceId) {
             ps.spells[opt.col!] = null;
           }
-          if (host.persistentModifier?.sourceInstanceId === eq.instanceId) {
-            host.persistentModifier = null;
-          }
+          removeModifiersBySource(host, eq.instanceId);
           state.players[eq.ownerId].hand.push({
             instanceId: eq.instanceId,
             cardId: eq.cardId,
@@ -7863,13 +8318,22 @@ function resolveChoiceOption(
           });
           const sFound = findMonsterById(state, salId);
           if (sFound && sFound.player === ch.player) {
-            sFound.monster.combatModifiers.push({
-              id: allocId(state, 'cmod'),
-              sourceCardId: 85,
-              value: 1,
-              label: 'Salamandra de Braseiro (+1)',
-              untilNextCombatOrEndTurn: true,
-            });
+            applyAtkModifier(
+              state,
+              ch.player,
+              sFound.monster,
+              {
+                sourceInstanceId: salId,
+                sourceCardId: 85,
+                sourceOwnerId: ch.player,
+                value: 1,
+                scope: 'combat',
+                duration: 'next_combat',
+                label: 'Salamandra de Braseiro (+1)',
+              },
+              ch.player,
+              { emitVisual: false }
+            );
           }
           addLog(
             state,
@@ -7899,13 +8363,22 @@ function resolveChoiceOption(
     case 'patio_buff': {
       const found = opt.instanceId ? findMonsterById(state, opt.instanceId) : null;
       if (found && found.player === ch.player) {
-        found.monster.combatModifiers.push({
-          id: allocId(state, 'cmod'),
-          sourceCardId: 88,
-          value: 1,
-          label: 'Pátio dos Companheiros (+1)',
-          untilNextCombatOrEndTurn: true,
-        });
+        applyAtkModifier(
+          state,
+          ch.player,
+          found.monster,
+          {
+            sourceInstanceId: (ch.context?.sourceInstanceId as string) ?? `patio-${ch.promptId}`,
+            sourceCardId: 88,
+            sourceOwnerId: ch.player,
+            value: 1,
+            scope: 'combat',
+            duration: 'next_combat',
+            label: 'Pátio dos Companheiros (+1)',
+          },
+          ch.player,
+          { emitVisual: false }
+        );
         addLog(
           state,
           `Pátio dos Companheiros concedeu +1 ATK no próximo combate a ${getCard(found.monster.cardId).name}.`,
@@ -7978,13 +8451,22 @@ function resolveChoiceOption(
       const val = typeof ch.context?.value === 'number' ? ch.context.value : 1;
       const label = (ch.context?.label as string) ?? `${getCard(srcId).name} (+${val})`;
       if (found && found.player === ch.player && val > 0) {
-        found.monster.combatModifiers.push({
-          id: allocId(state, 'cmod'),
-          sourceCardId: srcId,
-          value: val,
-          label,
-          untilNextCombatOrEndTurn: true,
-        });
+        applyAtkModifier(
+          state,
+          ch.player,
+          found.monster,
+          {
+            sourceInstanceId: (ch.context?.sourceInstanceId as string) ?? `death-${srcId}-${ch.promptId}`,
+            sourceCardId: srcId,
+            sourceOwnerId: ch.player,
+            value: val,
+            scope: 'combat',
+            duration: 'next_combat',
+            label,
+          },
+          ch.player,
+          { emitVisual: false }
+        );
         addLog(
           state,
           `${getCard(srcId).name} concedeu +${val} ATK no próximo combate a ${getCard(found.monster.cardId).name}.`,
@@ -8019,7 +8501,7 @@ function resolveChoiceOption(
           'end_of_turn',
           'Dama da Lua em Flor (-1)',
           undefined,
-          { modKind: 'combat', untilNextCombatOrEndTurn: true }
+          { modScope: 'combat', currentCombatOnly: true }
         );
       }
       break;
@@ -8040,7 +8522,7 @@ function resolveChoiceOption(
           'end_of_turn',
           'Arqueiro da Forma Desperta (-1)',
           undefined,
-          { modKind: 'combat', untilNextCombatOrEndTurn: true }
+          { modScope: 'combat', currentCombatOnly: true }
         );
       }
       break;

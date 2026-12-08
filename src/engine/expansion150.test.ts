@@ -84,6 +84,7 @@ function mkMonster(cardId: number, owner: PlayerId, column: ColumnIndex, isReady
     hasAttackedThisTurn: false,
     cannotVoluntaryMoveThisTurn: false,
     usedOncePerTurn: false,
+    atkModifiers: [],
     persistentModifier: null,
     suspendedSourceIds: [],
     suppressedThisResolution: [],
@@ -465,7 +466,7 @@ test('Arqueiros #127-#138 core abilities and #133 -> #134 transformation pair', 
   if (s133.pending?.kind === 'choice' && s133.pending.effectKey === 'arqueiro_desperta_debuff') {
     s133 = act(s133, { type: 'RESOLVE_CHOICE', player: 'player', optionId: s133.pending.options[0].id });
   }
-  assert.equal(s133.players.ai.monsters[2]!.combatModifiers.some((cm) => cm.value === -1), true);
+  assert.equal((s133.players.ai.monsters[2]!.atkModifiers ?? []).some((cm: any) => cm.value === -1), true);
 
   // #135 Batedor da Caravana: optional swap with adjacent Companhia
   let s135 = makeMatch(4026);
@@ -483,9 +484,9 @@ test('Arqueiros #127-#138 core abilities and #133 -> #134 transformation pair', 
   s136.players.player.monsters[0] = mkMonster(79, 'player', 0, true);
   s136.players.player.monsters[1] = mkMonster(136, 'player', 1, true);
   const s136Move = act(structuredClone(s136), { type: 'VOLUNTARY_MOVE', player: 'player', fromCol: 1, toCol: 2 });
-  assert.equal(s136Move.players.player.monsters[0]!.combatModifiers.length, 0);
+  assert.equal((s136Move.players.player.monsters[0]!.atkModifiers ?? []).length, 0);
   s136 = act(s136, { type: 'VOLUNTARY_SACRIFICE', player: 'player', col: 1 });
-  assert.equal(s136.players.player.monsters[0]!.combatModifiers.some((cm) => cm.value === 1), true);
+  assert.equal((s136.players.player.monsters[0]!.atkModifiers ?? []).some((cm: any) => cm.value === 1), true);
 
   // #137 Arqueiro do Primeiro Broto: +1 Crescimento on allied Tree
   let s137 = makeMatch(4028);
@@ -554,7 +555,7 @@ test('Instant Spells #139-#144 require matching-archetype Arqueiro, stay blocked
   assert.equal(canSpellBeActivated(s142, 'player', 142).valid, false);
   s142.players.player.monsters[1] = mkMonster(133, 'player', 1); // baseAtk 2 <= 3
   s142 = act(s142, { type: 'ACTIVATE_SPELL', player: 'player', handInstanceId: handId(s142, 'player', 142), target: { col: 1 } });
-  assert.equal(s142.players.player.monsters[1]!.combatModifiers.some((cm) => cm.value === 2), true);
+  assert.equal((s142.players.player.monsters[1]!.atkModifiers ?? []).some((cm: any) => cm.value === 2), true);
 
   // #143 Chamado da Caravana: Vasculhe 3 for Companhia monster
   let s143 = makeMatch(4034);
@@ -580,7 +581,7 @@ test('Instant Spells #139-#144 require matching-archetype Arqueiro, stay blocked
     target: { col: 1, secondCol: 0 },
   });
   assert.equal(s144.players.player.spells[1]!.counters, 1);
-  assert.equal(s144.players.player.monsters[0]!.combatModifiers.some((cm) => cm.value === 2), true);
+  assert.equal((s144.players.player.monsters[0]!.atkModifiers ?? []).some((cm: any) => cm.value === 2), true);
 });
 
 // ============================================================================
@@ -607,7 +608,7 @@ test('Response cards #145-#150 including #145 vs combat debuff (#134) and single
   assert.equal(s145.pending?.kind, 'response_window');
   assert.ok(getLegalResponses(s145, 'player', s145.pending.event, []).some((r) => r.card.id === 145));
   s145 = act(s145, { type: 'ACTIVATE_RESPONSE', player: 'player', handInstanceId: handId(s145, 'player', 145) });
-  assert.equal(s145.players.player.monsters[2]!.combatModifiers.length, 0);
+  assert.equal((s145.players.player.monsters[2]!.atkModifiers ?? []).length, 0);
 
   // #149 Casca Ancestral cancels ONLY the allied Seiva target in #33 column batch; caster's own monster still gets -1
   let s149 = makeMatch(4041, 'ai');

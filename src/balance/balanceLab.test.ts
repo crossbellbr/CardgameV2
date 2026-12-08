@@ -270,8 +270,8 @@ test('6. Experimental overrides genuinely alter engine calculations (baseAtk, #0
     handInstanceId: sBalExp.players.ai.hand[0].instanceId,
     target: { col: 0 },
   }).state;
-  assert.equal(bNorm.players.player.monsters[0]!.persistentModifier?.value, -1);
-  assert.equal(bExp.players.player.monsters[0]!.persistentModifier, null);
+  assert.equal(bNorm.players.player.monsters[0]!.atkModifiers[0]?.value, -1);
+  assert.equal(bExp.players.player.monsters[0]!.atkModifiers.length, 0);
 
   // E) Official match & catalog remain 100% untouched
   const normalMatch = createMatch({
@@ -1011,16 +1011,17 @@ test('16. Experimental baseAtk override alters AI decisions (#112 cleanse target
     sourceCardId: 21,
     sourceOwnerId: 'player' as const,
     value: -2,
+    scope: 'normal' as const,
     duration: 'permanent' as const,
     label: 'Teste -2',
   });
   const s112Base = buildScenarioState(sc112, 701);
-  s112Base.players.ai.monsters[0]!.persistentModifier = testDebuff('b0');
-  s112Base.players.ai.monsters[1]!.persistentModifier = testDebuff('b1');
+  s112Base.players.ai.monsters[0]!.atkModifiers = [testDebuff('b0')];
+  s112Base.players.ai.monsters[1]!.atkModifiers = [testDebuff('b1')];
 
   const s112Ov = buildScenarioState(sc112, 701, { baseAtk: { [weaker.id]: 10 } });
-  s112Ov.players.ai.monsters[0]!.persistentModifier = testDebuff('o0');
-  s112Ov.players.ai.monsters[1]!.persistentModifier = testDebuff('o1');
+  s112Ov.players.ai.monsters[0]!.atkModifiers = [testDebuff('o0')];
+  s112Ov.players.ai.monsters[1]!.atkModifiers = [testDebuff('o1')];
 
   const actBase = decideAiAction(s112Base, 'ai');
   const actOv = decideAiAction(s112Ov, 'ai');
@@ -1066,7 +1067,7 @@ test('16. Experimental baseAtk override alters AI decisions (#112 cleanse target
       !c.isHero &&
       (c.baseAtk ?? 99) <= 2 &&
       c.transformTargetCardId === undefined &&
-      c.growthCounterMax === undefined
+      c.archetype !== 'seiva'
   )!;
   assert.ok(spellCard && atk2Monster);
   const sPeek = buildScenarioState(scScry, 703);

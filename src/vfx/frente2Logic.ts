@@ -201,7 +201,7 @@ export function getEquipmentAbilityMeta(cardId: number): EquipmentAbilityMeta {
       return {
         kind: 'passive',
         badge: 'Passivo Contínuo',
-        summary: 'Concede +2 ATK como modificador persistente ao portador.',
+        summary: 'Concede +2 ATK de Equipamento ao portador.',
         condition: 'Permanece ativo enquanto estiver anexado e o portador não sofrer Mover.',
         manualActivatable: false,
       };
@@ -225,7 +225,7 @@ export function getEquipmentAbilityMeta(cardId: number): EquipmentAbilityMeta {
       return {
         kind: 'passive',
         badge: 'Passivo Contínuo',
-        summary: 'Concede +1 ATK como modificador persistente ao portador.',
+        summary: 'Concede +1 ATK de Equipamento ao portador.',
         condition: 'Permanece ativo enquanto estiver anexado e o portador não sofrer Mover.',
         manualActivatable: false,
       };
@@ -416,7 +416,11 @@ export function classifyActivationEvent(
         cardName: card.name,
         archetype: card.archetype,
         rarity: card.rarity,
-        tag: card.growthCounterMax !== undefined ? 'Crescimento' : 'Marcador',
+        tag: card.counterRules?.some((r) => r.typeId === 'growth')
+          ? 'Crescimento'
+          : card.counterRules?.some((r) => r.typeId === 'ash')
+            ? 'Cinza'
+            : 'Marcador',
         detail: cleanDetail || 'Marcador adicionado',
         actorLabel,
         baseDurationMs: 780,

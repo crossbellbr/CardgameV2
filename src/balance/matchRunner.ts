@@ -5,6 +5,7 @@ import { validateDeck } from '../engine/economy';
 import {
   canSpellBeActivated,
   COLUMNS,
+  computeEmptyColumnDamage,
   createMatch,
   dispatchAction,
   getCombatAtk,
@@ -339,7 +340,7 @@ function computeCombatSnapshot(
       defender: null,
       activeCombat: true,
     });
-    return { sign: 1, directDmg: Math.floor(aVal / 3), defenderId: null };
+    return { sign: 1, directDmg: computeEmptyColumnDamage(aVal), defenderId: null };
   }
   const aVal = getCombatAtk(state, attackerPlayer, atk, {
     isAttacker: true,

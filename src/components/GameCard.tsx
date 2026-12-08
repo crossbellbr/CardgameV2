@@ -329,12 +329,23 @@ export const GameCard: React.FC<GameCardProps> = ({
             data-ur-overlay={effectiveFinish}
             aria-hidden="true"
           />
-          {effectiveFinish === 'gravura_astral' && (
+          {(effectiveFinish === 'gravura_astral' || effectiveFinish === 'veu_cromatico') && (
             <svg
               aria-hidden="true"
-              className="card-ur-engraving-svg absolute inset-0 w-full h-full pointer-events-none z-[15]"
+              data-ur-engraving={effectiveFinish}
+              className={`card-ur-engraving-svg ${
+                effectiveFinish === 'veu_cromatico' ? 'card-ur-engraving-veu' : ''
+              } absolute inset-0 w-full h-full pointer-events-none z-[15]`}
             >
-              <rect width="100%" height="100%" fill="url(#eo-ur-astral-pattern)" />
+              <rect
+                width="100%"
+                height="100%"
+                fill={
+                  effectiveFinish === 'veu_cromatico'
+                    ? 'url(#eo-ur-veu-pattern)'
+                    : 'url(#eo-ur-astral-pattern)'
+                }
+              />
             </svg>
           )}
           <div
@@ -516,13 +527,13 @@ export const GameCard: React.FC<GameCardProps> = ({
         {counters !== undefined && maxCounters !== undefined && (
           <div
             className={`absolute bottom-0.5 left-0.5 z-10 flex items-center gap-1 px-1 py-0.5 border text-[8px] font-semibold tabular-nums ${
-              card.growthCounterMax !== undefined
+              card.archetype === 'seiva'
                 ? 'bg-[#121D16]/94 border-[#C78BA7]/75 text-[#E8C5D5]'
                 : 'bg-[#161012]/92 border-[#E58A43]/70 text-[#E58A43]'
             }`}
           >
             <span>
-              {card.growthCounterMax !== undefined ? 'Cresc.' : 'Cinzas'}{' '}
+              {card.archetype === 'seiva' ? 'Cresc.' : 'Cinzas'}{' '}
               {Math.min(maxCounters, counters)}/{maxCounters}
             </span>
           </div>

@@ -5,7 +5,10 @@ import { MatchHistoryRecord, SaveData, UserSettings } from '../utils/storage';
 import { PointsCoinIcon, ResponseReturnArrowIcon } from './GameIcons';
 import { GlossaryDirectory, KeywordText } from './KeywordText';
 
-export const TutorialView: React.FC<{ onBack: () => void }> = ({ onBack }) => {
+export const TutorialView: React.FC<{ onBack: () => void; onStartGuidedTutorial?: () => void }> = ({
+  onBack,
+  onStartGuidedTutorial,
+}) => {
   const [activeTab, setActiveTab] = useState<'manual' | 'glossary'>('manual');
   const [highlightKw, setHighlightKw] = useState<KeywordId | null>(null);
 
@@ -37,15 +40,15 @@ export const TutorialView: React.FC<{ onBack: () => void }> = ({ onBack }) => {
     },
     {
       title: '6. Mover vs. Reposicionar',
-      body: 'Mover (voluntário ou por efeito) desloca uma Invocação para uma coluna vazia, destruindo todos os Equipamentos vinculados e removendo todos os modificadores persistentes de ATK. Reposicionar troca duas Invocações aliadas ocupadas sem gastar ação bônus, preservando Equipamentos e modificadores.',
+      body: 'Mover (voluntário ou por efeito) desloca uma Invocação para uma coluna vazia, destruindo todos os Equipamentos vinculados e removendo todos os bônus e penalidades de ATK. Reposicionar troca duas Invocações aliadas ocupadas sem gastar ação bônus, preservando Equipamentos e modificadores.',
     },
     {
       title: '7. Combate sem HP de Unidade',
-      body: 'Na Fase de Combate, cada coluna com Invocação Apta é decidida da Coluna 1 à 4. Contra Invocação inimiga, compara-se ATK: maior vence e causa a diferença aos PV inimigos; empate destrói ambas com 0 de dano. Contra coluna vazia, o ataque causa floor(ATK / 3) de dano direto aos PV adversários.',
+      body: 'Na Fase de Combate, cada coluna com Invocação Apta é decidida da Coluna 1 à 4. Contra Invocação inimiga, compara-se ATK: maior vence e causa a diferença aos PV inimigos; empate destrói ambas com 0 de dano. Contra coluna vazia, o ataque causa dano direto igual ao ATK total de combate aos PV adversários.',
     },
     {
-      title: '8. Modificador Persistente vs. ATK de Combate',
-      body: 'Cada Invocação suporta no máximo 1 modificador persistente de ATK por vez (Equipamento, aura contínua ou magia até o fim do turno). Bônus ou penalidades exclusivos de combate somam normalmente e não ocupam o espaço de modificador persistente.',
+      title: '8. Bônus, Penalidades e Acúmulo de ATK (0 a 10)',
+      body: 'Bônus e penalidades de ATK de fontes diferentes se acumulam livremente (Equipamentos, bônus contínuos, efeitos até o fim do turno e bônus no próximo combate). Bônus "no próximo combate" não expiram ao passar o turno — são consumidos apenas quando a Invocação conclui um combate real (atacando ou defendendo). O ATK final fica sempre entre 0 e 10.',
     },
     {
       title: '9. Cartas Resposta (Pilha LIFO)',
@@ -69,11 +72,11 @@ export const TutorialView: React.FC<{ onBack: () => void }> = ({ onBack }) => {
     },
     {
       title: '15. Transformar (Miríades e Seiva)',
-      body: 'Transformar substitui uma Invocação por sua forma evoluída da mão ou do deck (revelada e com o deck embaralhado), na mesma coluna. A forma anterior vai ao descarte sem contar como destruição, sacrifício ou saída de campo. A nova forma herda aptidão, histórico de ataque no turno, Equipamentos e modificador persistente.',
+      body: 'Transformar substitui uma Invocação por sua forma evoluída da mão ou do deck (revelada e com o deck embaralhado), na mesma coluna. A forma anterior vai ao descarte sem contar como destruição, sacrifício ou saída de campo. A nova forma herda aptidão, histórico de ataque no turno, Equipamentos, bônus/penalidades de ATK e marcadores.',
     },
     {
       title: '16. Crescimento (Árvores) vs. Cinza',
-      body: 'Árvores Permanentes do Círculo da Seiva acumulam marcadores de Crescimento até o limite de cada carta (ex.: máx. 3), distintos dos marcadores de Cinza da Pira de Cinzas (#22). Efeitos de Crescimento nunca alteram marcadores de Cinza.',
+      body: 'Cartas podem acumular marcadores universais exibidos como pontos discretos ao lado da carta (1 ponto = 1 marcador). Árvores Permanentes do Círculo da Seiva acumulam Crescimento (máx. 3), distintos dos marcadores de Cinza da Pira de Cinzas (#22, máx. 2). Efeitos de Crescimento nunca alteram marcadores de Cinza.',
     },
     {
       title: '17. Saída de Campo e Retornar vs. Recuperar',
@@ -101,7 +104,16 @@ export const TutorialView: React.FC<{ onBack: () => void }> = ({ onBack }) => {
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {onStartGuidedTutorial && (
+            <button
+              type="button"
+              onClick={onStartGuidedTutorial}
+              className="px-3 py-1.5 text-xs font-display font-bold border border-[#D49D4A]/80 bg-[#2C2012] hover:bg-[#3A2A17] text-[#F8E2B6] cursor-pointer transition-colors"
+            >
+              Jogar Tutorial Guiado
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setActiveTab('manual')}

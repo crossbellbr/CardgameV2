@@ -135,7 +135,7 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Se entrou por Transformar: +1 ATK no próximo combate deste turno.',
+      'Se entrou por Transformar: +1 ATK no próximo combate da Invocação.',
     flavorText: 'A criatura que brincava com nuvens agora as conduz como uma matilha.',
     roleSummary: 'Forma plena; +1 ATK de combate se entrou por Transformar',
     visualProfile: 'storm-beast-mane',
@@ -160,7 +160,7 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Se entrou por Transformar: remova 1 modificador negativo de ATK de uma Invocação aliada adjacente.',
+      'Se entrou por Transformar: remova 1 penalidade de ATK de uma Invocação aliada adjacente.',
     flavorText:
       'A dor não quebrou suas placas. Ensinou cada uma delas a devolver a luz de um ângulo diferente.',
     roleSummary: 'Forma plena; limpa penalidade adjacente se transformada',
@@ -368,9 +368,9 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     triggerText:
-      'Quando o oponente atacar uma Invocação Miríades aliada com forma evoluída.',
+      'Quando o oponente atacar uma Invocação Miríades aliada que tenha forma evoluída compatível disponível na mão ou no deck.',
     effectText:
-      'Transforme a atacada imediatamente (mão ou deck), ignorando sua condição. Ela recebe -1 ATK neste combate. (Máx. 1 por ataque.)',
+      'Transforme a atacada imediatamente usando uma forma evoluída compatível na mão ou no deck, ignorando sua condição. Ela recebe -1 ATK neste combate. (Máx. 1 por ataque.)',
     flavorText:
       'O medo não criou a fera. Apenas deixou de esconder aquilo que ela sempre foi.',
     roleSummary: 'Resposta: Transformação imediata (-1 ATK no combate)',
@@ -401,7 +401,7 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      '1× por turno, quando outra Invocação Companhia do Elo aliada entrar em campo, escolha:\n• Ela recebe +1 ATK no próximo combate deste turno; ou\n• Restaure 1 PV (máx. 20).',
+      '1× por turno, quando outra Invocação Companhia do Elo aliada entrar em campo, escolha:\n• Ela recebe +1 ATK no próximo combate da Invocação; ou\n• Restaure 1 PV (máx. 20).',
     downsideText:
       'Início da sua Fase Final: se não controlar outra Invocação aliada, perca 2 PV.',
     flavorText:
@@ -429,7 +429,7 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Ao entrar em campo: se controlar outra Invocação Companhia adjacente, escolha uma das duas para receber +1 ATK no próximo combate deste turno.',
+      'Ao entrar em campo: se controlar outra Invocação Companhia adjacente, escolha uma das duas para receber +1 ATK no próximo combate da Invocação.',
     flavorText:
       'Conhece cada curva da estrada porque aprendeu a percorrê-la no ritmo de quem a acompanha.',
     roleSummary: '+1 ATK de combate a si ou a parceira adjacente',
@@ -533,7 +533,7 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Ao ser destruída em combate: reduza em 1 a perda total de PV desse combate (mín. 0).\nEm seguida, 1 Invocação Companhia aliada adjacente recebe +1 ATK no próximo combate deste turno.',
+      'Ao ser destruída em combate: reduza em 1 a perda total de PV desse combate (mín. 0).\nEm seguida, 1 Invocação Companhia aliada adjacente recebe +1 ATK no próximo combate da Invocação.',
     flavorText:
       'A primeira investida encontra a couraça. A segunda encontra os companheiros já fora do caminho.',
     roleSummary: '-1 dano de PV ao cair em combate e fortalece parceira',
@@ -585,7 +585,7 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Ao entrar em campo: pode Retornar 1 Equipamento aliado à mão do dono. Se fizer, recebe +1 ATK no próximo combate deste turno.',
+      'Ao entrar em campo: pode Retornar 1 Equipamento aliado à mão do dono. Se fizer, recebe +1 ATK no próximo combate da Invocação.',
     flavorText:
       'Dorme junto às fivelas aquecidas. Acorda quando alguém precisa consertar o que mantém a viagem de pé.',
     roleSummary: 'Retorna Equipamento aliado para ganhar +1 ATK de combate',
@@ -637,7 +637,7 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Ao entrar em campo adjacente a outra Invocação Companhia: restaure 1 PV (máx. 20) e esta carta recebe +1 ATK no próximo combate deste turno.',
+      'Ao entrar em campo adjacente a outra Invocação Companhia: restaure 1 PV (máx. 20) e esta carta recebe +1 ATK no próximo combate da Invocação.',
     flavorText:
       'Carrega mais do que a carroça poderia. Recusa-se a partir enquanto alguém ainda estiver cansado.',
     roleSummary: '6 ATK; cura 1 PV e +1 ATK de combate se acompanhada',
@@ -662,7 +662,7 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     countsAsPermanent: true,
     hasPermanentSeal: false,
     effectText:
-      '1× por turno, início da sua Fase de Ação: se controlar 2+ Invocações Companhia, 1 delas recebe +1 ATK no próximo combate deste turno.',
+      '1× por turno, início da sua Fase de Ação: se controlar 2+ Invocações Companhia, 1 delas recebe +1 ATK no próximo combate da Invocação.',
     flavorText: 'Há sempre um lugar junto ao fogo para quem retorna da estrada.',
     roleSummary: 'Permanente: +1 ATK de combate com 2+ Companhia (1×/turno)',
     visualProfile: 'courtyard-hearth-leather',
@@ -824,7 +824,7 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      '1× por turno, quando uma Árvore Permanente aliada ganhar 1 marcador de Crescimento: +1 ATK no próximo combate deste turno.',
+      '1× por turno, quando uma Árvore Permanente aliada ganhar 1 marcador de Crescimento: +1 ATK no próximo combate da Invocação.',
     flavorText:
       'Recolhe o pólen que cai das árvores antigas e o espalha onde a vida ainda hesita.',
     roleSummary: '+1 ATK de combate ao crescer uma Árvore (1×/turno)',
@@ -954,10 +954,10 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Ao entrar por Transformar: 1 Invocação inimiga recebe -1 ATK no próximo combate deste turno.\nInvocação Normal: apenas na mesma coluna.',
+      'Ao entrar por Transformar: escolha 1 Invocação inimiga em qualquer coluna para receber -1 ATK no próximo combate dela neste turno.\nSe entrar por Invocação Normal: afeta apenas a Invocação inimiga na mesma coluna.',
     flavorText:
       'Quando a flor se abre sob a lua, até as criaturas mais ferozes lembram que também podem dormir.',
-    roleSummary: '-1 ATK de combate global se transformada (mesma col. normal)',
+    roleSummary: '-1 ATK em qualquer coluna se transformada (mesma col. se normal)',
     visualProfile: 'moon-lady-petals',
     materialProfile: 'bloom',
     particleProfile: 'pollen',
@@ -1031,7 +1031,7 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     isEquipment: false,
     countsAsPermanent: true,
     hasPermanentSeal: false,
-    growthCounterMax: 3,
+    counterRules: [{ typeId: 'growth', max: 3, overflowBehavior: 'clamp' }],
     effectText:
       'Crescimento (máx. 3). Início da sua Fase de Ação: +1 marcador.\n• 1+ marcador: aliadas aqui têm +1 ATK em combate.\n• 3 marcadores: estende às colunas adjacentes e restaure 1 PV no início da sua Fase de Ação (máx. 20).\nATK não acumula com outra cópia.',
     flavorText: 'A primeira raiz não procura o céu. Procura um lugar onde possa permanecer.',
@@ -1056,7 +1056,7 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     isEquipment: false,
     countsAsPermanent: true,
     hasPermanentSeal: false,
-    growthCounterMax: 3,
+    counterRules: [{ typeId: 'growth', max: 3, overflowBehavior: 'clamp' }],
     effectText:
       'Crescimento (máx. 3). Início da sua Fase de Ação: se controlar Invocação da Seiva aqui ou adjacente, +1 marcador.\n• 2+ marcadores: Invocações da Seiva aqui ou adjacentes não podem ser movidas por efeitos inimigos.\n• 3 marcadores: sua 1.ª Invocação da Seiva a atacar no turno recebe +1 ATK nesse combate.',
     flavorText:
@@ -1291,10 +1291,10 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Remova 1 modificador negativo de ATK de uma Invocação aliada. Sem alvo válido, não pode ser ativada.',
+      'Remova 1 penalidade de ATK de uma Invocação aliada. Sem alvo válido, não pode ser ativada.',
     flavorText:
       'O que cai da pele não é sempre perda. Às vezes, é só a parte antiga ficando para trás.',
-    roleSummary: 'Remove 1 modificador negativo de ATK aliado',
+    roleSummary: 'Remove 1 penalidade de ATK aliada',
     visualProfile: 'scale-dust-shimmer',
     materialProfile: 'scale',
     particleProfile: 'dust',
@@ -1397,9 +1397,9 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Ao entrar em campo: Vasculhe 3 para uma Magia.',
+      'Ao entrar em campo: vasculhe as 3 cartas do topo do deck e adicione à mão 1 Magia ou Carta Resposta, se houver.',
     flavorText: 'Não sabe ler as cartas que transporta. Sabe reconhecer quem espera por elas.',
-    roleSummary: 'Vasculha 3 buscando uma Magia',
+    roleSummary: 'Vasculha 3 buscando 1 Magia ou Carta Resposta',
     visualProfile: 'post-falcon-feather',
     materialProfile: 'feather',
     particleProfile: 'down',
@@ -1421,10 +1421,10 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     countsAsPermanent: true,
     hasPermanentSeal: false,
     effectText:
-      'Equipe em uma Invocação aliada sem modificador persistente de ATK: ela recebe +1 ATK.',
+      'Equipe em uma Invocação aliada: ela recebe +1 ATK enquanto este Equipamento permanecer acoplado.',
     flavorText:
       'Couro, linha e paciência. O melhor ajuste é aquele que o companheiro quase não percebe.',
-    roleSummary: 'Equipamento: +1 ATK persistente',
+    roleSummary: 'Equipamento: +1 ATK',
     visualProfile: 'lunar-saddle-leather',
     materialProfile: 'leather',
     particleProfile: 'trail-dust',
@@ -1551,7 +1551,7 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Ao ser destruída em combate: 1 Invocação aliada nesta coluna ou adjacente recebe +1 ATK no próximo combate deste turno.',
+      'Ao ser destruída em combate: 1 Invocação aliada nesta coluna ou adjacente recebe +1 ATK no próximo combate da Invocação.',
     flavorText: 'A flor fecha as pétalas quando o perigo chega. O espinho fica do lado de fora.',
     roleSummary: 'Ao cair em combate: +1 ATK de combate a aliada próxima',
     visualProfile: 'lily-warden-petals',
@@ -1649,9 +1649,9 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Escolha 1 Invocação aliada sem modificador persistente de ATK: ela recebe +1 ATK persistente. Sem alvo válido, não pode ser ativada.',
+      'Escolha 1 Invocação aliada: ela recebe +1 ATK permanente enquanto permanecer em campo. Sem alvo válido, não pode ser ativada.',
     flavorText: 'Não cura todas as feridas. Apenas devolve força suficiente para continuar.',
-    roleSummary: '+1 ATK persistente único em aliada sem modificador',
+    roleSummary: '+1 ATK permanente em 1 aliada',
     visualProfile: 'vital-pollen-cloud',
     materialProfile: 'bloom',
     particleProfile: 'pollen',
@@ -1904,7 +1904,7 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Ao sair do campo por destruição ou sacrifício: 1 Invocação Companhia aliada em coluna adjacente recebe +1 ATK no próximo combate deste turno.',
+      'Ao sair do campo por destruição ou sacrifício: 1 Invocação Companhia aliada em coluna adjacente recebe +1 ATK no próximo combate da Invocação.',
     flavorText: 'Se um marco cai na estrada, o próximo companheiro herda a vigília.',
     roleSummary: 'Saída de campo: +1 ATK no próximo combate a Companhia adjacente',
     visualProfile: 'companhia-old-road-guard',
@@ -2052,7 +2052,7 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Requer controlar um Arqueiro de Miríades. Escolha 1 Invocação Miríades aliada com ATK base ≤ 3: +2 ATK somente no próximo combate deste turno.',
+      'Requer controlar um Arqueiro de Miríades. Escolha 1 Invocação Miríades aliada com ATK base ≤ 3: +2 ATK no próximo combate da Invocação.',
     flavorText: 'Antes da grande muda, o corpo já ensaia a força que virá.',
     roleSummary: 'Requer Arqueiro Miríades: +2 ATK de combate em aliada ATK ≤ 3',
     visualProfile: 'miriades-adaptation-instinct',
@@ -2100,7 +2100,7 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Requer controlar um Arqueiro da Seiva. Escolha uma Árvore Permanente aliada com 2+ marcadores de Crescimento e uma Invocação da Seiva na mesma coluna ou adjacente. Remova 1 marcador dessa Árvore: a Invocação recebe +2 ATK somente no próximo combate deste turno.',
+      'Requer controlar um Arqueiro da Seiva. Escolha uma Árvore Permanente aliada com 2+ marcadores de Crescimento e uma Invocação da Seiva na mesma coluna ou adjacente. Remova 1 marcador dessa Árvore: a Invocação recebe +2 ATK no próximo combate da Invocação.',
     flavorText: 'A floresta cede um anel de sua paciência para vencer o instante decisivo.',
     roleSummary: 'Requer Arqueiro Seiva: -1 Crescimento → +2 ATK de combate',
     visualProfile: 'seiva-canopy-pulse',
@@ -2126,7 +2126,7 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     triggerText:
-      'Quando um efeito inimigo for aplicar um modificador negativo de ATK a uma Invocação Ferrúneos aliada equipada.',
+      'Quando um efeito inimigo for aplicar uma penalidade de ATK a uma Invocação Ferrúneos aliada equipada.',
     effectText:
       'Cancele somente essa penalidade no alvo. Os demais alvos e efeitos continuam normalmente. (Máx. 1 por evento.)',
     flavorText: 'Duas travas bem batidas mantêm a placa firme mesmo sob ferrugem arcana.',
@@ -2234,7 +2234,7 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     triggerText:
-      'Quando um efeito inimigo for aplicar um modificador negativo de ATK a uma Invocação da Seiva aliada na mesma coluna ou adjacente a uma Árvore Permanente aliada com 2+ marcadores de Crescimento.',
+      'Quando um efeito inimigo for aplicar uma penalidade de ATK a uma Invocação da Seiva aliada na mesma coluna ou adjacente a uma Árvore Permanente aliada com 2+ marcadores de Crescimento.',
     effectText:
       'Cancele somente essa penalidade no alvo. Os demais alvos e efeitos continuam normalmente. (Máx. 1 por evento.)',
     flavorText: 'Onde a seiva corre funda, a praga esbarra em séculos de madeira viva.',

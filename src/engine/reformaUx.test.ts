@@ -76,6 +76,7 @@ function mkMonster(cardId: number, owner: PlayerId, column: ColumnIndex, isReady
     hasAttackedThisTurn: false,
     cannotVoluntaryMoveThisTurn: false,
     usedOncePerTurn: false,
+    atkModifiers: [],
     persistentModifier: null,
     suspendedSourceIds: [],
     suppressedThisResolution: [],

@@ -1,4 +1,6 @@
 import { Archetype, CardCategory, HeroAnimationId, Rarity, ResponseOutcomeVisual } from '../data/cards';
+import type { CardCounterGroup } from './counters';
+export type { CardCounterGroup };
 
 export type PlayerId = 'player' | 'ai';
 export type ColumnIndex = 0 | 1 | 2 | 3; // Corresponds to Coluna 1..4
@@ -18,25 +20,32 @@ export interface CardInstance {
   cardId: number;
   ownerId: PlayerId;
   controllerId: PlayerId;
+  /** Universal public counters attached to this card instance in play (empty/omitted when 0). */
+  counters?: CardCounterGroup[] | any;
 }
 
-export interface PersistentModifier {
+export type AtkModifierScope = 'normal' | 'combat';
+
+export type AtkModifierDuration =
+  | 'permanent'
+  | 'end_of_turn'
+  | 'next_combat'
+  | 'while_source_exists'
+  | 'equipment';
+
+export interface AtkModifier {
   id: string;
   sourceInstanceId: string;
   sourceCardId: number;
   sourceOwnerId: PlayerId;
   value: number;
-  duration: 'permanent' | 'end_of_turn' | 'continuous' | 'equipment';
+  scope: AtkModifierScope;
+  duration: AtkModifierDuration;
   label: string;
-}
-
-export interface CombatModifier {
-  id: string;
-  sourceCardId: number;
-  value: number;
-  label: string;
-  /** If true, persists until next combat ends or end of turn (e.g. Rebitagem de Emergência #55). */
-  untilNextCombatOrEndTurn?: boolean;
+  /** Stable identifier used to reconcile continuous/equipment modifiers without duplicating entries. */
+  continuousEffectKey?: string;
+  /** When true on an end_of_turn combat modifier, it also clears at the end of the active attack resolution. */
+  currentCombatOnly?: boolean;
 }
 
 export interface AttachedEquipment extends CardInstance {
@@ -54,12 +63,16 @@ export interface FieldMonster extends CardInstance {
   isReady: boolean;
   hasAttackedThisTurn: boolean;
   usedOncePerTurn: boolean;
-  persistentModifier: PersistentModifier | null;
+  /** Unified list of active ATK modifiers (normal and combat-only) stacked freely across sources. */
+  atkModifiers: AtkModifier[];
+  /** Backward-compatible legacy accessor for persistent modifier. */
+  persistentModifier?: any;
+  /** Backward-compatible legacy accessor for combat modifiers. */
+  combatModifiers?: any;
   /** Source instanceIds suspended for this monster until end of turn (Falha de Têmpera #12). */
   suspendedSourceIds: string[];
   /** Source instanceIds temporarily suppressed during current single resolution (Dissipar Encanto #53). */
   suppressedThisResolution: string[];
-  combatModifiers: CombatModifier[];
   /** Fratura Tectônica #36: suspend positive ATK modifiers during next combat this turn. */
   suspendPositiveNextCombat: boolean;
   attachedEquipment: AttachedEquipment[];
@@ -79,8 +92,6 @@ export interface FieldMonster extends CardInstance {
 
 export interface FieldSpell extends CardInstance {
   column: ColumnIndex;
-  /** Public counters: #22 Pira de Cinzas (ash 0..3) OR Permanent Trees with growthCounterMax (0..3). */
-  counters: number;
   /** Once-per-turn tracking for permanent spells such as #111 Poço de Ecos. */
   usedOncePerTurn?: boolean;
 }
@@ -162,12 +173,11 @@ export interface PendingEvent {
   modSourceInstanceId?: string;
   modSourceCardId?: number;
   modValue?: number;
-  modDuration?: PersistentModifier['duration'];
+  modDuration?: AtkModifierDuration;
+  modScope?: AtkModifierScope;
+  modCurrentCombatOnly?: boolean;
   modLabel?: string;
   modCancelled?: boolean;
-  /** Reuses apply_negative_mod for both persistent and next-combat negative ATK modifiers. */
-  modKind?: 'persistent' | 'combat';
-  modUntilNextCombatOrEndTurn?: boolean;
   /** Extra damage reduction applied during this attack (e.g. Instinto de Sobrevivência #61). */
   emptyColumnDamageReduction?: number;
   /** Continuation payload for multi-target spells like Tremor de Terra #33 */

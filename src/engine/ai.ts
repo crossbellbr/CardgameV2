@@ -3,16 +3,23 @@ import { getCard, getMonsterClass } from '../data/cards';
 import {
   canControllerMoveAllies,
   canSpellBeActivated,
+  clampAtk,
   columnHasAnyPermanent,
   COLUMNS,
+  computeEmptyColumnDamage,
   countAlliedMonsters,
   findTransformCandidates,
   getAllPermanentTargets,
   getCombatAtk,
+  getCounterCount,
+  getCounterLimit,
   getCurrentAtk,
   getLegalResponses,
+  getNormalAtkModifiers,
   getOpponent,
   hasNegativeAtkModifier,
+  hasNormalAtkModifier,
+  hasPositiveAtkModifier,
   isAdjacent,
   isColumnLockedForSummon,
   isProtectedFromEnemyMove,
@@ -24,11 +31,16 @@ import {
 import {
   ChoicePromptState,
   ColumnIndex,
+  FieldMonster,
   GameAction,
   GameState,
   PlayerId,
   ResponseWindowState,
 } from './types';
+
+function sumNormalModValue(monster: FieldMonster): number {
+  return getNormalAtkModifiers(monster).reduce((sum, m) => sum + m.value, 0);
+}
 
 /**
  * Deterministic local heuristic AI (Manual §6).
@@ -112,11 +124,16 @@ function decideAiResponse(
     // #61 Instinto de Sobrevivência: save PV on empty column attack when damage >= 1
     if (id === 61 && rw.event.attackColumn !== undefined) {
       const atk = opp.monsters[rw.event.attackColumn];
-      if (atk && Math.floor(getCurrentAtk(atk, state) / 3) >= 2) {
-        return { type: 'ACTIVATE_RESPONSE', player: aiId, handInstanceId: item.instance.instanceId };
-      }
-      if (atk && Math.floor(getCurrentAtk(atk, state) / 3) >= 1 && ps.pv <= 6) {
-        return { type: 'ACTIVATE_RESPONSE', player: aiId, handInstanceId: item.instance.instanceId };
+      if (atk) {
+        const directDmg = computeEmptyColumnDamage(
+          getCombatAtk(state, oppId, atk, { isAttacker: true, defender: null, activeCombat: true })
+        );
+        if (directDmg >= 2) {
+          return { type: 'ACTIVATE_RESPONSE', player: aiId, handInstanceId: item.instance.instanceId };
+        }
+        if (directDmg >= 1 && ps.pv <= 6) {
+          return { type: 'ACTIVATE_RESPONSE', player: aiId, handInstanceId: item.instance.instanceId };
+        }
       }
     }
     // #62 Esquiva Instintiva: use combat ATK; swap if adjacent ally wins/ties or saves high-value Hero/equipped defender
@@ -154,7 +171,7 @@ function decideAiResponse(
     // #55 Rebitagem de Emergência: block enemy move if monster has equipment or ATK >= 4
     if (id === 55 && rw.event.moveFromCol !== undefined) {
       const m = ps.monsters[rw.event.moveFromCol];
-      if (m && (m.attachedEquipment.length > 0 || m.persistentModifier !== null || getCurrentAtk(m, state) >= 4)) {
+      if (m && (m.attachedEquipment.length > 0 || hasNormalAtkModifier(m) || getCurrentAtk(m, state) >= 4)) {
         return { type: 'ACTIVATE_RESPONSE', player: aiId, handInstanceId: item.instance.instanceId };
       }
     }
@@ -278,7 +295,7 @@ function decideAiResponse(
           const bigBase = getEffectiveBaseAtk(state, targetId);
           const aAtk = getCombatAtk(state, oppId, atk, { isAttacker: true, defender: def, activeCombat: true });
           const dAtk = getCombatAtk(state, aiId, def, { isAttacker: false, activeCombat: true });
-          const approxBigAtk = Math.max(0, bigBase + (def.persistentModifier?.value ?? 0) - 1);
+          const approxBigAtk = clampAtk(bigBase + sumNormalModValue(def) - 1);
           if (aAtk >= dAtk && approxBigAtk >= aAtk) {
             return { type: 'ACTIVATE_RESPONSE', player: aiId, handInstanceId: item.instance.instanceId };
           }
@@ -422,8 +439,8 @@ function decideAiChoice(
       const ranked = ch.options.slice().sort((a, b) => {
         const ma = opp.monsters[a.col!]!;
         const mb = opp.monsters[b.col!]!;
-        const sa = ma.attachedEquipment.length * 4 + (ma.persistentModifier?.value ?? 0) * 2;
-        const sb = mb.attachedEquipment.length * 4 + (mb.persistentModifier?.value ?? 0) * 2;
+        const sa = ma.attachedEquipment.length * 4 + sumNormalModValue(ma) * 2;
+        const sb = mb.attachedEquipment.length * 4 + sumNormalModValue(mb) * 2;
         return sb - sa;
       });
       return { type: 'RESOLVE_CHOICE', player: aiId, optionId: ranked[0].id };
@@ -492,7 +509,7 @@ function decideAiChoice(
           (c.isHero ? 12 : 0) +
           (c.category === 'monster' ? getEffectiveBaseAtk(state, id) : 3) +
           (c.transformTargetCardId ? 4 : 0) +
-          (c.growthCounterMax ? 6 : 0)
+          (getCounterLimit(c.id, 'growth') !== undefined ? 6 : 0)
         );
       };
       const best = ch.options.slice().sort((a, b) => score(b.cardId) - score(a.cardId))[0];
@@ -506,7 +523,7 @@ function decideAiChoice(
         !topCard ||
         topCard.isHero ||
         (topCard.category === 'monster' && getEffectiveBaseAtk(state, topCard.id) >= 4) ||
-        topCard.growthCounterMax !== undefined ||
+        getCounterLimit(topCard.id, 'growth') !== undefined ||
         topCard.category === 'response';
       const preferred = ch.options.find((o) =>
         keep ? (o.id === 'keep' || o.id.includes('top')) : o.id.includes('bottom')
@@ -606,8 +623,8 @@ function decideAiChoice(
     case 'tree_growth_pick': {
       // Pick tree closest to stage 2 or 3 (below max 3)
       const ranked = ch.options.slice().sort((a, b) => {
-        const sa = a.col !== undefined ? ps.spells[a.col]?.counters ?? 0 : 0;
-        const sb = b.col !== undefined ? ps.spells[b.col]?.counters ?? 0 : 0;
+        const sa = a.col !== undefined && ps.spells[a.col] ? getCounterCount(ps.spells[a.col]!, 'growth') : 0;
+        const sb = b.col !== undefined && ps.spells[b.col] ? getCounterCount(ps.spells[b.col]!, 'growth') : 0;
         return sb - sa;
       });
       return { type: 'RESOLVE_CHOICE', player: aiId, optionId: ranked[0].id };
@@ -624,11 +641,10 @@ function decideAiChoice(
       return { type: 'RESOLVE_CHOICE', player: aiId, optionId: ranked[0].id };
     }
     case 'recover_ferruneos_equip': {
-      // Prefer #07 Lâmina Rubra if an allied monster has an open persistent modifier slot, else #08 Placa de Têmpera
-      const hasOpenMod = ps.monsters.some((m) => m && m.persistentModifier === null);
+      // Prefer #07 Lâmina Rubra for +2 ATK when allied monsters exist, else #08 Placa de Têmpera
       const lamina = ch.options.find((o) => o.cardId === 7);
       const placa = ch.options.find((o) => o.cardId === 8);
-      const picked = hasOpenMod ? (lamina ?? placa ?? ch.options[0]) : (placa ?? lamina ?? ch.options[0]);
+      const picked = lamina ?? placa ?? ch.options[0];
       return { type: 'RESOLVE_CHOICE', player: aiId, optionId: picked.id };
     }
     default:
@@ -637,15 +653,21 @@ function decideAiChoice(
 }
 
 function matchupScore(
-  ally: { cardId: number; persistentModifier: { value: number } | null } | null,
-  enemy: { cardId: number; persistentModifier: { value: number } | null } | null,
+  ally: FieldMonster | null,
+  enemy: FieldMonster | null,
   state?: GameState
 ): number {
   if (!ally && !enemy) return 0;
-  if (ally && !enemy) return 1.5;
-  if (!ally && enemy) return -1;
-  const a = Math.max(0, getEffectiveBaseAtk(state, ally!.cardId) + (ally!.persistentModifier?.value ?? 0));
-  const e = Math.max(0, getEffectiveBaseAtk(state, enemy!.cardId) + (enemy!.persistentModifier?.value ?? 0));
+  if (ally && !enemy) {
+    const direct = computeEmptyColumnDamage(getCurrentAtk(ally, state));
+    return 1.2 + direct * 0.55;
+  }
+  if (!ally && enemy) {
+    const risk = computeEmptyColumnDamage(getCurrentAtk(enemy, state));
+    return -1.0 - risk * 0.5;
+  }
+  const a = getCurrentAtk(ally!, state);
+  const e = getCurrentAtk(enemy!, state);
   if (a > e) return 4 + (a - e) * 0.5;
   if (a === e) return 0.5;
   return -3 - (e - a) * 0.6;
@@ -747,8 +769,8 @@ function decideAiActionPhase(state: GameState, aiId: PlayerId): GameAction {
           if (def.id === 137) {
             const hasGrowingTree = ps.spells.some((s) => {
               if (!s || !isTreeSpell(s.cardId)) return false;
-              const max = getCard(s.cardId).growthCounterMax ?? 3;
-              return s.counters < max;
+              const max = getCounterLimit(s.cardId, 'growth') ?? 3;
+              return getCounterCount(s, 'growth') < max;
             });
             if (hasGrowingTree) score += 3.0;
           }
@@ -838,8 +860,8 @@ function decideAiActionPhase(state: GameState, aiId: PlayerId): GameAction {
         break;
       }
       case 7: {
-        // Lâmina Rubra: attach to strongest ready/unmodified ally (skip if Vigia das Cinzas is alone? still +2 > +1)
-        const targets = COLUMNS.filter((c) => ps.monsters[c] && ps.monsters[c]!.persistentModifier === null)
+        // Lâmina Rubra: attach to strongest ally
+        const targets = COLUMNS.filter((c) => ps.monsters[c] !== null)
           .sort((a, b) => getCurrentAtk(ps.monsters[b]!, state) - getCurrentAtk(ps.monsters[a]!, state));
         if (targets.length > 0) {
           return { type: 'ACTIVATE_SPELL', player: aiId, handInstanceId: inst.instanceId, target: { col: targets[0] } };
@@ -886,10 +908,11 @@ function decideAiActionPhase(state: GameState, aiId: PlayerId): GameAction {
         break;
       }
       case 12: {
-        // Falha de Têmpera: target enemy with positive persistent mod
-        const pos = COLUMNS.find(
-          (c) => opp.monsters[c]?.persistentModifier && opp.monsters[c]!.persistentModifier!.value > 0
-        );
+        // Falha de Têmpera: target enemy with positive normal ATK modifier
+        const pos = COLUMNS.find((c) => {
+          const m = opp.monsters[c];
+          return Boolean(m && getNormalAtkModifiers(m).some((mod) => mod.value > 0));
+        });
         if (pos !== undefined) {
           return { type: 'ACTIVATE_SPELL', player: aiId, handInstanceId: inst.instanceId, target: { col: pos } };
         }
@@ -898,10 +921,7 @@ function decideAiActionPhase(state: GameState, aiId: PlayerId): GameAction {
       case 21: {
         // Fumaça Cegante: weaken enemy facing a ready AI monster
         const col = COLUMNS.find(
-          (c) =>
-            opp.monsters[c] &&
-            opp.monsters[c]!.persistentModifier === null &&
-            ps.monsters[c]?.isReady
+          (c) => opp.monsters[c] !== null && ps.monsters[c]?.isReady
         );
         if (col !== undefined) {
           return { type: 'ACTIVATE_SPELL', player: aiId, handInstanceId: inst.instanceId, target: { col } };
@@ -915,10 +935,7 @@ function decideAiActionPhase(state: GameState, aiId: PlayerId): GameAction {
           const m = opp.monsters[c];
           if (!m || !ps.monsters[c]?.isReady) return false;
           if (getEffectiveBaseAtk(state, m.cardId) > maxBase36) return false;
-          return Boolean(
-            (m.persistentModifier && m.persistentModifier.value > 0) ||
-              m.combatModifiers.some((cm) => cm.value > 0)
-          );
+          return hasPositiveAtkModifier(m);
         });
         if (col !== undefined) {
           return { type: 'ACTIVATE_SPELL', player: aiId, handInstanceId: inst.instanceId, target: { col } };
@@ -931,8 +948,7 @@ function decideAiActionPhase(state: GameState, aiId: PlayerId): GameAction {
           (c) =>
             ps.monsters[c] &&
             ps.monsters[c]!.isReady &&
-            getMonsterClass(getCard(ps.monsters[c]!.cardId)) === 'Monstro' &&
-            ps.monsters[c]!.persistentModifier === null
+            getMonsterClass(getCard(ps.monsters[c]!.cardId)) === 'Monstro'
         );
         if (col !== undefined) {
           return { type: 'ACTIVATE_SPELL', player: aiId, handInstanceId: inst.instanceId, target: { col } };
@@ -946,7 +962,7 @@ function decideAiActionPhase(state: GameState, aiId: PlayerId): GameAction {
           return (
             m &&
             !isProtectedFromEnemyMove(state, oppId, m) &&
-            (m.attachedEquipment.length > 0 || (m.persistentModifier?.value ?? 0) > 0)
+            (m.attachedEquipment.length > 0 || sumNormalModValue(m) > 0)
           );
         });
         const destCol = COLUMNS.find((c) => opp.monsters[c] === null);
@@ -984,7 +1000,8 @@ function decideAiActionPhase(state: GameState, aiId: PlayerId): GameAction {
           // Column aura synergies (#09 Fornalha, #102 Muda da Árvore-Mãe, #110 Ninho, #109 Serpe)
           let synergy = 0;
           if (ps.spells[laneCol]?.cardId === 9 && ally.attachedEquipment.length > 0) synergy += 0.9;
-          const mudaHere = ps.spells[laneCol]?.cardId === 102 && (ps.spells[laneCol]?.counters ?? 0) >= 1;
+          const mudaHere =
+            ps.spells[laneCol]?.cardId === 102 && getCounterCount(ps.spells[laneCol]!, 'growth') >= 1;
           if (mudaHere) synergy += 0.7;
           if (ally.cardId === 109) {
             const adjEmptyEnemy = COLUMNS.every((c) => !isAdjacent(c, laneCol) || opp.monsters[c] === null);
@@ -996,11 +1013,11 @@ function decideAiActionPhase(state: GameState, aiId: PlayerId): GameAction {
           }
           const spikesLimit = 5;
           if (!enemy) {
-            const direct = ally.isReady ? Math.floor(atk / 3) : 0;
+            const direct = ally.isReady ? computeEmptyColumnDamage(atk) : 0;
             const lethal = direct > 0 && direct >= opp.pv ? 24 : 0;
             const spikesPen =
               ally.isReady && opp.spells[laneCol]?.cardId === 50 && getCurrentAtk(ally, state) <= spikesLimit ? -1.4 : 0;
-            return 1.1 + direct * 1.45 + lethal + spikesPen + synergy;
+            return 1.1 + direct * 1.15 + lethal + spikesPen + synergy;
           }
           const eAtk = getCurrentAtk(enemy, state);
           const readyWeight = ally.isReady ? 1.25 : 0.75;
@@ -1051,9 +1068,9 @@ function decideAiActionPhase(state: GameState, aiId: PlayerId): GameAction {
           const enemyFrom = opp.monsters[fromCol];
           const curAtk = getCurrentAtk(ally, state);
           const baseAfterMove = getEffectiveBaseAtk(state, ally.cardId);
-          // Moving strips attached equipment and positive persistent modifiers, but cleanses negative persistent modifiers
+          // Moving strips attached equipment and normal ATK modifiers, cleansing penalties
           const equipLoss = ally.attachedEquipment.length * 3.8;
-          const modVal = ally.persistentModifier?.value ?? 0;
+          const modVal = sumNormalModValue(ally);
           const modDelta = modVal < 0 ? Math.abs(modVal) * 1.4 : -modVal * 1.9;
           const curCombatAtk = ally.isReady
             ? getCombatAtk(state, aiId, ally, { isAttacker: true, defender: enemyFrom, activeCombat: false })
@@ -1064,7 +1081,7 @@ function decideAiActionPhase(state: GameState, aiId: PlayerId): GameAction {
               : curCombatAtk === getCurrentAtk(enemyFrom, state)
                 ? 0.4 + (getCard(enemyFrom.cardId).isHero ? 2.2 : 0)
                 : -3.5 - (getCurrentAtk(enemyFrom, state) - curCombatAtk) * 0.85 - (getCard(ally.cardId).isHero ? 1.8 : 0)
-            : 1.0 + (ally.isReady ? Math.floor(curCombatAtk / 3) * 1.45 : 0);
+            : 1.0 + (ally.isReady ? computeEmptyColumnDamage(curCombatAtk) * 1.15 : 0);
 
           const piscoUnlock =
             ally.cardId === 66 && findTransformCandidates(state, aiId, 70).length > 0 ? 5.0 : 0;
@@ -1075,21 +1092,23 @@ function decideAiActionPhase(state: GameState, aiId: PlayerId): GameAction {
             const loboEdge = ally.cardId === 38 && (destCol === 0 || destCol === 3) ? 1 : 0;
             const mudaBonus = COLUMNS.some((c) => {
               const sp = ps.spells[c];
-              return sp && sp.cardId === 102 && ((c === destCol && sp.counters >= 1) || (isAdjacent(c, destCol) && sp.counters >= 3));
+              if (!sp || sp.cardId !== 102) return false;
+              const gc = getCounterCount(sp, 'growth');
+              return (c === destCol && gc >= 1) || (isAdjacent(c, destCol) && gc >= 3);
             })
               ? 1
               : 0;
-            const projAtk = Math.max(0, baseAfterMove + loboEdge - enemyTerrainPen);
-            const projCombatAtk = projAtk + mudaBonus;
+            const projAtk = clampAtk(baseAfterMove + loboEdge - enemyTerrainPen);
+            const projCombatAtk = clampAtk(projAtk + mudaBonus);
             let destScore = 0;
             if (!enemyDest) {
-              const direct = ally.isReady ? Math.floor(projCombatAtk / 3) : 0;
+              const direct = ally.isReady ? computeEmptyColumnDamage(projCombatAtk) : 0;
               const lethal = direct > 0 && direct >= opp.pv ? 26 : 0;
               const spikesPen =
                 ally.isReady && opp.spells[destCol]?.cardId === 50 && projAtk <= spikesLimit ? -1.4 : 0;
               // Leaving an enemy monster unblocked carries direct-damage risk
-              const exposedRisk = enemyFrom ? -Math.floor(getCurrentAtk(enemyFrom, state) / 3) * 1.1 : 0;
-              destScore = 1.0 + direct * 1.45 + lethal + spikesPen + exposedRisk;
+              const exposedRisk = enemyFrom ? -computeEmptyColumnDamage(getCurrentAtk(enemyFrom, state)) * 0.95 : 0;
+              destScore = 1.0 + direct * 1.15 + lethal + spikesPen + exposedRisk;
             } else {
               const eDestAtk = getCurrentAtk(enemyDest, state);
               const readyW = ally.isReady ? 1.25 : 0.75;
@@ -1139,8 +1158,8 @@ function decideAiActionPhase(state: GameState, aiId: PlayerId): GameAction {
         let bestCol: ColumnIndex | undefined;
         let bestScore = 0;
         for (const c of COLUMNS) {
-          const oppElig = opp.monsters[c] && getCurrentAtk(opp.monsters[c]!, state) <= maxAtk33 && !opp.monsters[c]!.persistentModifier ? 1 : 0;
-          const aiElig = ps.monsters[c] && getCurrentAtk(ps.monsters[c]!, state) <= maxAtk33 && !ps.monsters[c]!.persistentModifier ? 1 : 0;
+          const oppElig = opp.monsters[c] && getCurrentAtk(opp.monsters[c]!, state) <= maxAtk33 ? 1 : 0;
+          const aiElig = ps.monsters[c] && getCurrentAtk(ps.monsters[c]!, state) <= maxAtk33 ? 1 : 0;
           const diff = oppElig - aiElig;
           if (diff > 0) {
             const bonus = ps.monsters[c]?.isReady ? 0.5 : 0;
@@ -1156,10 +1175,11 @@ function decideAiActionPhase(state: GameState, aiId: PlayerId): GameAction {
         break;
       }
       case 53: {
-        // Dissipar Encanto: strip positive enemy mod
-        const pos = COLUMNS.find(
-          (c) => opp.monsters[c]?.persistentModifier && opp.monsters[c]!.persistentModifier!.value > 0
-        );
+        // Dissipar Encanto: strip positive enemy normal ATK mod
+        const pos = COLUMNS.find((c) => {
+          const m = opp.monsters[c];
+          return Boolean(m && getNormalAtkModifiers(m).some((mod) => mod.value > 0));
+        });
         if (pos !== undefined) {
           return {
             type: 'ACTIVATE_SPELL',
@@ -1190,8 +1210,8 @@ function decideAiActionPhase(state: GameState, aiId: PlayerId): GameAction {
       }
       case 117:
       case 126: {
-        // Sela de Couro Lunar (#117) & Seiva Restauradora (#126): target strongest unmodified ally
-        const targets = COLUMNS.filter((c) => ps.monsters[c] && ps.monsters[c]!.persistentModifier === null)
+        // Sela de Couro Lunar (#117) & Pólen Revigorante (#126): target strongest ally
+        const targets = COLUMNS.filter((c) => ps.monsters[c] !== null)
           .sort((a, b) => getCurrentAtk(ps.monsters[b]!, state) - getCurrentAtk(ps.monsters[a]!, state));
         if (targets.length > 0) {
           return { type: 'ACTIVATE_SPELL', player: aiId, handInstanceId: inst.instanceId, target: { col: targets[0] } };
@@ -1262,7 +1282,7 @@ function decideAiActionPhase(state: GameState, aiId: PlayerId): GameAction {
         const piraMin140 = getExperimentParam(state, 'c140_pira_min_counters', 2);
         const healBase140 = getExperimentParam(state, 'c140_pv_heal_base', 2);
         const healPira140 = getExperimentParam(state, 'c140_pv_heal_pira', 3);
-        const hasPira2 = ps.spells.some((s) => s?.cardId === 22 && s.counters >= piraMin140);
+        const hasPira2 = ps.spells.some((s) => s?.cardId === 22 && getCounterCount(s, 'ash') >= piraMin140);
         if (ps.pv <= 20 - (hasPira2 ? healPira140 : healBase140)) {
           return { type: 'ACTIVATE_SPELL', player: aiId, handInstanceId: inst.instanceId };
         }
@@ -1288,8 +1308,8 @@ function decideAiActionPhase(state: GameState, aiId: PlayerId): GameAction {
             else if (curAtk < eAtk && curAtk + bonus142 === eAtk) gain = 5;
             else if (curAtk > eAtk) gain = 2;
           } else {
-            const dmgBefore = Math.floor(curAtk / 3);
-            const dmgAfter = Math.floor((curAtk + bonus142) / 3);
+            const dmgBefore = computeEmptyColumnDamage(curAtk);
+            const dmgAfter = computeEmptyColumnDamage(clampAtk(curAtk + bonus142));
             if (dmgAfter >= opp.pv) gain = 20;
             else if (dmgAfter > dmgBefore) gain = 4;
           }
@@ -1310,7 +1330,9 @@ function decideAiActionPhase(state: GameState, aiId: PlayerId): GameAction {
         let bestPair: { treeCol: ColumnIndex; allyCol: ColumnIndex; gain: number } | null = null;
         for (const tc of COLUMNS) {
           const tree = ps.spells[tc];
-          if (!tree || !isTreeSpell(tree.cardId) || tree.counters < minTree144) continue;
+          if (!tree || !isTreeSpell(tree.cardId)) continue;
+          const treeCount = getCounterCount(tree, 'growth');
+          if (treeCount < minTree144) continue;
           for (const ac of COLUMNS) {
             if (ac !== tc && !isAdjacent(tc, ac)) continue;
             const ally = ps.monsters[ac];
@@ -1322,14 +1344,14 @@ function decideAiActionPhase(state: GameState, aiId: PlayerId): GameAction {
               const eAtk = getCurrentAtk(enemy, state);
               const flips = curAtk <= eAtk && curAtk + bonus144 > eAtk;
               const tiesHero = curAtk < eAtk && curAtk + bonus144 === eAtk && getCard(enemy.cardId).isHero;
-              if (flips) gain = 12 + (tree.counters > minTree144 ? 2 : 0);
+              if (flips) gain = 12 + (treeCount > minTree144 ? 2 : 0);
               else if (tiesHero) gain = 7;
-              else if (curAtk > eAtk && tree.counters >= 3) gain = 2;
+              else if (curAtk > eAtk && treeCount >= 3) gain = 2;
             } else {
-              const dmgAfter = Math.floor((curAtk + bonus144) / 3);
-              const dmgBefore = Math.floor(curAtk / 3);
+              const dmgAfter = computeEmptyColumnDamage(clampAtk(curAtk + bonus144));
+              const dmgBefore = computeEmptyColumnDamage(curAtk);
               if (dmgAfter >= opp.pv && dmgAfter > dmgBefore) gain = 25;
-              else if (dmgAfter > dmgBefore && tree.counters >= 3) gain = 3;
+              else if (dmgAfter > dmgBefore && treeCount >= 3) gain = 3;
             }
             if (gain > 0 && (!bestPair || gain > bestPair.gain)) {
               bestPair = { treeCol: tc, allyCol: ac, gain };
@@ -1364,7 +1386,7 @@ function decideAiActionPhase(state: GameState, aiId: PlayerId): GameAction {
           ? getCombatAtk(state, aiId, ally, { isAttacker: true, defender: enemy, activeCombat: false })
           : getCurrentAtk(ally, state);
         if (!enemy) {
-          const direct = ally.isReady ? Math.floor(atk / 3) : 0;
+          const direct = ally.isReady ? computeEmptyColumnDamage(atk) : 0;
           const lethal = direct > 0 && direct >= opp.pv ? 25 : 0;
           const spikesPenalty =
             ally.isReady && opp.spells[laneCol]?.cardId === 50 && getCurrentAtk(ally, state) <= 5 ? -1.5 : 0;
@@ -1423,9 +1445,9 @@ function decideAiActionPhase(state: GameState, aiId: PlayerId): GameAction {
     }
     for (const c of COLUMNS) {
       const m = ps.monsters[c];
-      if (!m || !m.isReady || m.cannotVoluntaryMoveThisTurn || m.attachedEquipment.length > 0 || (m.persistentModifier?.value ?? 0) > 0) continue;
+      if (!m || !m.isReady || m.cannotVoluntaryMoveThisTurn || m.attachedEquipment.length > 0 || sumNormalModValue(m) > 0) continue;
       if (!opp.monsters[c]) continue;
-      const baseDirect = Math.floor(getEffectiveBaseAtk(state, m.cardId) / 3);
+      const baseDirect = computeEmptyColumnDamage(getEffectiveBaseAtk(state, m.cardId));
       if (baseDirect >= opp.pv && baseDirect >= 1) {
         const openLane = COLUMNS.find((d) => isAdjacent(c, d) && ps.monsters[d] === null && !opp.monsters[d]);
         if (openLane !== undefined) {
@@ -1436,7 +1458,7 @@ function decideAiActionPhase(state: GameState, aiId: PlayerId): GameAction {
     for (const c of COLUMNS) {
       const m = ps.monsters[c];
       const e = opp.monsters[c];
-      if (!m || !e || m.cannotVoluntaryMoveThisTurn || m.attachedEquipment.length > 0 || (m.persistentModifier?.value ?? 0) > 0) continue;
+      if (!m || !e || m.cannotVoluntaryMoveThisTurn || m.attachedEquipment.length > 0 || sumNormalModValue(m) > 0) continue;
       if (getCurrentAtk(e, state) > getCurrentAtk(m, state) + 1) {
         const safer = COLUMNS.find((d) => isAdjacent(c, d) && ps.monsters[d] === null && !opp.monsters[d]);
         if (safer !== undefined) {
@@ -1467,7 +1489,7 @@ function decideAiCombatDecision(state: GameState, aiId: PlayerId): GameAction {
       defender: null,
       activeCombat: true,
     });
-    const dmg = Math.floor(atkVal / 3);
+    const dmg = computeEmptyColumnDamage(atkVal);
     // Avoid taking 1 PV from Fosso de Espinhos (#50) for 0 damage
     const hasSpikes = state.players[oppId].spells[col]?.cardId === 50 && getCurrentAtk(attacker, state) <= 5;
     if (dmg >= 1 && (!hasSpikes || dmg >= 2 || state.players[oppId].pv <= dmg)) {

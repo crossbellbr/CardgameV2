@@ -62,6 +62,7 @@ function mkMonster(
     isReady: true,
     hasAttackedThisTurn: false,
     usedOncePerTurn: false,
+    atkModifiers: [],
     persistentModifier: null,
     suspendedSourceIds: [],
     suppressedThisResolution: [],

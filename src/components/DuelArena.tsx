@@ -61,6 +61,8 @@ import {
   getCurrentAtk,
   getLegalResponses,
   hasNegativeAtkModifier,
+  hasNormalAtkModifier,
+  hasPositiveAtkModifier,
   isAdjacent,
   isColumnLockedForSummon,
   isProtectedFromEnemyMove,
@@ -68,6 +70,7 @@ import {
   isTransformConditionMet,
   isTreeSpell,
 } from '../engine/engine';
+import { getCounterCount, getCounterLimit } from '../engine/counters';
 import { decideAiAction } from '../engine/ai';
 import { getMatchReward } from '../engine/economy';
 import { CardBack, GameCard } from './GameCard';
@@ -534,7 +537,18 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
       const sp = game.players[hoveredPreview.side].spells[hoveredPreview.col];
       if (!sp || sp.instanceId !== hoveredPreview.instanceId) return null;
       const c = getCard(sp.cardId);
-      const hasCounters = c.id === 22 || c.growthCounterMax !== undefined;
+      const isAsh = c.id === 22;
+      const isGrowth = isTreeSpell(c.id);
+      const counterVal = isAsh
+        ? getCounterCount(sp, 'ash')
+        : isGrowth
+        ? getCounterCount(sp, 'growth')
+        : undefined;
+      const maxC = isAsh
+        ? (getCounterLimit(c.id, 'ash') ?? 2)
+        : isGrowth
+        ? (getCounterLimit(c.id, 'growth') ?? 3)
+        : undefined;
       return {
         key: `fs:${hoveredPreview.side}:${hoveredPreview.col}:${sp.instanceId}`,
         source: 'field-spell' as const,
@@ -546,8 +560,8 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
         currentAtk: null as number | null,
         combatAtk: null as number | null,
         protectedMove: false,
-        counters: hasCounters ? sp.counters : undefined,
-        maxCounters: c.growthCounterMax ?? (c.id === 22 ? 2 : undefined),
+        counters: counterVal,
+        maxCounters: maxC,
         hostCardName: null as string | null,
       };
     }
@@ -1944,12 +1958,12 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
         if (side !== 'player' || zone !== 'monster') return false;
         const m = p.monsters[col];
         if (!m) return false;
-        return cardId === 7 || cardId === 117 ? m.persistentModifier === null : true;
+        return cardId === 7 || cardId === 117 ? !hasNormalAtkModifier(m) : true;
       }
       if (cardId === 126) {
         if (side !== 'player' || zone !== 'monster') return false;
         const m = p.monsters[col];
-        return Boolean(m && m.persistentModifier === null);
+        return Boolean(m && !hasNormalAtkModifier(m));
       }
       if (cardId === 75) {
         if (side !== 'player' || zone !== 'monster') return false;
@@ -1983,12 +1997,12 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
         if (zone === 'spell') return Boolean(o.spells[col]);
         return Boolean(o.monsters[col]?.attachedEquipment.length);
       }
-      if (cardId === 12) return side === 'ai' && zone === 'monster' && Boolean(o.monsters[col]?.persistentModifier);
-      if (cardId === 21) return side === 'ai' && zone === 'monster' && Boolean(o.monsters[col] && o.monsters[col]!.persistentModifier === null);
+      if (cardId === 12) return side === 'ai' && zone === 'monster' && Boolean(o.monsters[col] && hasNormalAtkModifier(o.monsters[col]!));
+      if (cardId === 21) return side === 'ai' && zone === 'monster' && Boolean(o.monsters[col] && !hasNormalAtkModifier(o.monsters[col]!));
       if (cardId === 33) {
         return (['player', 'ai'] as PlayerId[]).some((s) => {
           const m = state.players[s].monsters[col];
-          return Boolean(m && getCurrentAtk(m) <= 3 && m.persistentModifier === null);
+          return Boolean(m && getCurrentAtk(m) <= 3 && !hasNormalAtkModifier(m));
         });
       }
       if (cardId === 36) {
@@ -1997,7 +2011,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
         return Boolean(
           m &&
             (getCard(m.cardId).baseAtk ?? 99) <= 4 &&
-            ((m.persistentModifier && m.persistentModifier.value > 0) || m.combatModifiers.some((cm) => cm.value > 0))
+            (hasPositiveAtkModifier(m) || m.atkModifiers.some((cm) => cm.scope === 'combat' && cm.value > 0))
         );
       }
       if (cardId === 142) {
@@ -2012,7 +2026,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
         if (step === 1) {
           if (zone !== 'spell') return false;
           const sp = p.spells[col];
-          if (!sp || !isTreeSpell(sp.cardId) || sp.counters < 2) return false;
+          if (!sp || !isTreeSpell(sp.cardId) || getCounterCount(sp, 'growth') < 2) return false;
           return COLUMNS.some(
             (ac) =>
               (ac === col || isAdjacent(col, ac)) &&
@@ -2028,9 +2042,9 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
       if (cardId === 51) {
         if (side !== 'player' || zone !== 'monster') return false;
         const m = p.monsters[col];
-        return Boolean(m && getMonsterClass(getCard(m.cardId)) === 'Monstro' && m.persistentModifier === null);
+        return Boolean(m && getMonsterClass(getCard(m.cardId)) === 'Monstro' && !hasNormalAtkModifier(m));
       }
-      if (cardId === 53) return zone === 'monster' && Boolean(state.players[side].monsters[col]?.persistentModifier);
+      if (cardId === 53) return zone === 'monster' && Boolean(state.players[side].monsters[col] && hasNormalAtkModifier(state.players[side].monsters[col]!));
       if (cardId === 24) return columnHasAnyPermanent(state, col);
       if (cardId === 19) {
         if (side !== 'ai' || zone !== 'monster') return false;
@@ -3108,8 +3122,20 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
                   size="board"
                   customArtUrl={customArtMap[card.id]}
                   finishId={getFinishForOwner(side, card.id)}
-                  counters={card.id === 22 || card.growthCounterMax !== undefined ? sp.counters : undefined}
-                  maxCounters={card.growthCounterMax ?? (card.id === 22 ? 2 : undefined)}
+                  counters={
+                    card.id === 22
+                      ? getCounterCount(sp, 'ash')
+                      : isTreeSpell(card.id)
+                      ? getCounterCount(sp, 'growth')
+                      : undefined
+                  }
+                  maxCounters={
+                    card.id === 22
+                      ? (getCounterLimit(card.id, 'ash') ?? 2)
+                      : isTreeSpell(card.id)
+                      ? (getCounterLimit(card.id, 'growth') ?? 3)
+                      : undefined
+                  }
                   reducedMotion={reducedMotion}
                 />
               </div>
@@ -4107,9 +4133,9 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
                       “{displayedInspected.card.flavorText}”
                     </p>
                   )}
-                  {displayedInspected.monster?.persistentModifier && (
+                  {displayedInspected.monster?.atkModifiers && displayedInspected.monster.atkModifiers.length > 0 && (
                     <p className="text-[10px] text-[#F2B45B] pt-1 border-t border-white/8">
-                      Mod. único: {displayedInspected.monster.persistentModifier.label}
+                      Modificadores: {displayedInspected.monster.atkModifiers.map((m) => m.label).filter(Boolean).join(', ')}
                     </p>
                   )}
                   {displayedInspected.monster &&
@@ -4279,8 +4305,8 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
           }
           if (resolvedHoverPreview.hostCardName) {
             fieldMetaParts.push(`Em ${resolvedHoverPreview.hostCardName}`);
-          } else if (resolvedHoverPreview.monster?.persistentModifier) {
-            fieldMetaParts.push(`Mod. ${resolvedHoverPreview.monster.persistentModifier.label}`);
+          } else if (resolvedHoverPreview.monster?.atkModifiers && resolvedHoverPreview.monster.atkModifiers.length > 0) {
+            fieldMetaParts.push(`Mod. ${resolvedHoverPreview.monster.atkModifiers.map((m) => m.label).filter(Boolean).join(', ')}`);
           } else if (
             resolvedHoverPreview.monster &&
             resolvedHoverPreview.monster.attachedEquipment.length > 0

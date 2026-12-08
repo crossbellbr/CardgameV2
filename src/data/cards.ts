@@ -1,4 +1,5 @@
 import { EXPANSION_CARDS } from './expansionCards';
+import type { CardCounterRule } from '../engine/counters';
 
 export type PlayableArchetype =
   | 'ferruneos'
@@ -87,8 +88,8 @@ export interface CardDefinition {
   hasPermanentSeal: boolean;
   /** Target large-form card ID when this small monster can transform (Expansão 126). */
   transformTargetCardId?: number;
-  /** Maximum public growth counters supported by this Permanent Tree spell (Expansão 126). */
-  growthCounterMax?: number;
+  /** Counter types supported by this card and optional limits/overflow behavior. */
+  counterRules?: CardCounterRule[];
   /** Clean, game-ready rules text faithful to GDD 1.0.3 mechanics */
   effectText: string;
   /** Unique dark-fantasy atmospheric quote (purely narrative, no rules) */
@@ -265,7 +266,7 @@ export const CARDS: CardDefinition[] = [
     cardClass: 'Guardião',
     category: 'monster',
     subType: 'monster',
-    baseAtk: 6,
+    baseAtk: 7,
     rarity: 'legendary',
     isHero: true,
     occupiesSpellZone: false,
@@ -301,10 +302,10 @@ export const CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Ao ser invocada: adicione à mão 1 Magia Permanente de Ferrúneos do seu deck, se houver, e embaralhe o deck.',
+      'Ao ser invocada: adicione à mão 1 Permanente de Ferrúneos (Magia Permanente ou Equipamento) do seu deck, se houver, e embaralhe o deck.',
     flavorText:
       'Cada cicatriz em suas mãos guarda a têmpera de uma lâmina que jamais partiu.',
-    roleSummary: 'Busca Magia Permanente de Ferrúneos do deck',
+    roleSummary: 'Busca 1 Permanente de Ferrúneos (Magia Permanente ou Equipamento)',
     visualProfile: 'forge-master',
     materialProfile: 'metal',
     particleProfile: 'sparks',
@@ -327,10 +328,10 @@ export const CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Início da sua Fase de Ação: se não tiver modificador persistente de ATK, recebe +2 ATK até o fim do turno.',
+      'Início da sua Fase de Ação: recebe +2 ATK até o fim do turno.',
     flavorText:
       'O ferro impuro se curva ao primeiro choque; a escória ardente prefere quebrar o alvo.',
-    roleSummary: '+2 ATK no início da Fase de Ação (sem modificador)',
+    roleSummary: '+2 ATK até o fim do turno no início da Fase de Ação',
     visualProfile: 'slag-hammer',
     materialProfile: 'metal',
     particleProfile: 'sparks',
@@ -430,10 +431,10 @@ export const CARDS: CardDefinition[] = [
     countsAsPermanent: true,
     hasPermanentSeal: false,
     effectText:
-      'Equipe em uma Invocação aliada sem modificador persistente de ATK: ela recebe +2 ATK.',
+      'Equipe em uma Invocação aliada: ela recebe +2 ATK enquanto este Equipamento permanecer acoplado.',
     flavorText:
       'Retirada do braseiro antes do resfriamento, ela ainda lembra a sede da fornalha.',
-    roleSummary: 'Equipamento: +2 ATK persistente',
+    roleSummary: 'Equipamento: +2 ATK',
     visualProfile: 'crimson-blade',
     materialProfile: 'metal',
     particleProfile: 'sparks',
@@ -480,10 +481,10 @@ export const CARDS: CardDefinition[] = [
     countsAsPermanent: true,
     hasPermanentSeal: false,
     effectText:
-      'Invocações aliadas que entrarem nesta coluna recebem +1 ATK até o fim do turno.',
+      'Invocações aliadas que entrarem nesta coluna recebem +1 ATK até o próximo combate da Invocação.',
     flavorText:
       'Quem marcha diante das bocas de fogo já entra em batalha com o sangue aquecido.',
-    roleSummary: 'Permanente: +1 ATK ao invocar nesta coluna',
+    roleSummary: 'Permanente: +1 ATK até o próximo combate ao entrar aqui',
     visualProfile: 'line-furnace',
     materialProfile: 'metal',
     particleProfile: 'embers',
@@ -555,10 +556,10 @@ export const CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Escolha 1 Invocação inimiga com modificador persistente de ATK. Remova-o e suspenda sua fonte para esse alvo até o fim do turno. Não destrói Equipamentos nem afeta ATK de combate.',
+      'Escolha 1 Invocação inimiga com bônus ou penalidade de ATK. Remova 1 desses efeitos e suspenda a fonte dele para esse alvo até o fim do turno. Não destrói Equipamentos nem afeta bônus exclusivos de combate.',
     flavorText:
       'Frio demais na água, frágil demais no impacto.',
-    roleSummary: 'Remove modificador inimigo e suspende a fonte no turno',
+    roleSummary: 'Remove 1 bônus/penalidade de ATK inimigo e suspende a fonte no turno',
     visualProfile: 'temper-flaw',
     materialProfile: 'metal',
     particleProfile: 'shards',
@@ -615,8 +616,8 @@ export const CARDS: CardDefinition[] = [
     flavorText:
       'Não prometeu reconstruir o passado — apenas manter a última chama acesa até o amanhecer.',
     downsideText:
-      'Início da sua Fase Final: destrua 1 Magia Permanente aliada, se houver.',
-    roleSummary: 'Herói · 7 ATK; destrói 1 Permanente aliada na Fase Final',
+      'Início da sua Fase Final: destrua 1 Magia Permanente ou Equipamento aliado, se houver.',
+    roleSummary: 'Herói · 7 ATK; destrói 1 Magia Permanente ou Equipamento aliado na Fase Final',
     visualProfile: 'hero-ash-herald',
     materialProfile: 'ash',
     particleProfile: 'embers',
@@ -792,10 +793,10 @@ export const CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Escolha 1 Invocação inimiga sem modificador persistente de ATK: ela recebe -2 ATK até o fim do turno.',
+      'Escolha 1 Invocação inimiga: ela recebe -2 ATK até o fim do turno.',
     flavorText:
       'Na neblina de fuligem, golpear com força serve apenas para ferir o vazio.',
-    roleSummary: '-2 ATK até o fim do turno (alvo sem modificador)',
+    roleSummary: '-2 ATK até o fim do turno em 1 inimiga',
     visualProfile: 'blinding-smoke',
     materialProfile: 'ash',
     particleProfile: 'ash',
@@ -816,6 +817,7 @@ export const CARDS: CardDefinition[] = [
     isEquipment: false,
     countsAsPermanent: true,
     hasPermanentSeal: false,
+    counterRules: [{ typeId: 'ash', max: 2, overflowBehavior: 'trigger_or_clamp' }],
     effectText:
       'Sempre que uma Invocação for destruída em qualquer coluna, ganhe 1 marcador de Cinza (máx. 2; empates somam).\nCom 2 marcadores: envie esta carta ao descarte e o oponente perde 2 PV.',
     flavorText:
@@ -1185,7 +1187,7 @@ export const CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Escolha 1 Invocação inimiga com ATK base ≤ 4 e modificador positivo de ATK: suspenda seus bônus positivos apenas no próximo combate dela neste turno.',
+      'Escolha 1 Invocação inimiga com ATK base ≤ 4 e bônus de ATK: suspenda seus bônus positivos apenas no próximo combate dela neste turno.',
     flavorText:
       'Quando o chão se parte sob a base, nenhuma bênção sustenta o golpe.',
     roleSummary: 'Suspende bônus de inimiga ATK base ≤ 4 no próximo combate',
@@ -1241,10 +1243,10 @@ export const CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Ao ser invocada na Coluna 1 ou 4: +1 ATK até o fim do turno.',
+      'Ao ser invocada na Coluna 1 ou 4: recebe +1 ATK até o próximo combate da Invocação.',
     flavorText:
       'Os lobos das ruínas nunca atacam o centro da fila; caçam sempre pelas bordas.',
-    roleSummary: 'Entrada na Col. 1 ou 4: +1 ATK no turno',
+    roleSummary: 'Entrada na Col. 1 ou 4: +1 ATK até o próximo combate',
     visualProfile: 'column-wolf',
     materialProfile: 'bone',
     particleProfile: 'dust',
@@ -1293,7 +1295,7 @@ export const CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Ao entrar em campo: pode dar -1 ATK até o fim do turno à Invocação inimiga nesta coluna (se não tiver modificador persistente).',
+      'Ao entrar em campo: pode dar -1 ATK até o fim do turno à Invocação inimiga nesta coluna.',
     flavorText:
       'O bote quase não dói, até o instante em que o braço deixa de erguer a espada.',
     roleSummary: 'Entrada: -1 ATK na inimiga da mesma coluna',
@@ -1576,7 +1578,7 @@ export const CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Escolha 1 Invocação aliada de classe Monstro sem modificador persistente de ATK: ela recebe +1 ATK até o fim do turno.',
+      'Escolha 1 Invocação aliada de classe Monstro: ela recebe +1 ATK até o fim do turno.',
     flavorText:
       'Um único uivo transforma presas dispersas em caçadores famintos.',
     roleSummary: '+1 ATK em aliada de classe Monstro no turno',
@@ -1626,10 +1628,10 @@ export const CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Remova o modificador persistente de ATK de 1 Invocação em campo (fontes contínuas podem reaplicá-lo).',
+      'Remova 1 bônus ou penalidade de ATK de 1 Invocação em campo (fontes contínuas podem reaplicá-lo).',
     flavorText:
       'Um gesto seco desfaz encantos tecidos com horas de murmúrio.',
-    roleSummary: 'Remove modificador persistente de qualquer Invocação',
+    roleSummary: 'Remove 1 bônus ou penalidade de ATK de qualquer Invocação',
     visualProfile: 'dispel-charm',
     materialProfile: 'arcane',
     particleProfile: 'runes',
@@ -1682,7 +1684,7 @@ export const CARDS: CardDefinition[] = [
     triggerText:
       'Quando um efeito inimigo for usar Mover em uma Invocação aliada.',
     effectText:
-      'Cancele esse Mover sobre o alvo escolhido; ela recebe +2 ATK no próximo combate deste turno. (Máx. 1 por evento.)',
+      'Cancele esse Mover sobre o alvo escolhido; ela recebe +2 ATK no próximo combate da Invocação. (Máx. 1 por evento.)',
     flavorText:
       'Dois pinos cravados às pressas prendem a armadura ao chão como uma âncora.',
     roleSummary: 'Resposta: cancela Mover inimigo e dá +2 ATK de combate',
@@ -1792,7 +1794,7 @@ export const CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     triggerText:
-      'Quando um efeito inimigo for aplicar modificador negativo de ATK a uma Invocação aliada de Orun (ATK base 6+).',
+      'Quando um efeito inimigo for aplicar uma penalidade de ATK a uma Invocação aliada de Orun (ATK base 6+).',
     effectText:
       'Cancele a penalidade no alvo escolhido. Em contrapartida, o oponente ganha 2 PV (máx. 20). (Máx. 1 por evento.)',
     flavorText:

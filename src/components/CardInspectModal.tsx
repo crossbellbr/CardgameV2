@@ -364,7 +364,7 @@ export const CardInspectModal: React.FC<CardInspectModalProps> = ({
                     />
                   </p>
                 )}
-                {(transformTarget || evolvesFrom || card.growthCounterMax !== undefined) && (
+                {(transformTarget || evolvesFrom || card.id === 102 || card.id === 103) && (
                   <div className="text-xs text-[#C8C0B0] space-y-1 pt-1 border-t border-white/8">
                     {transformTarget && (
                       <p>
@@ -378,10 +378,9 @@ export const CardInspectModal: React.FC<CardInspectModalProps> = ({
                         {evolvesFrom.name}
                       </p>
                     )}
-                    {card.growthCounterMax !== undefined && (
+                    {(card.id === 102 || card.id === 103) && (
                       <p>
-                        <strong className="text-[#C78BA7]">Crescimento:</strong> máx.{' '}
-                        {card.growthCounterMax} marcadores
+                        <strong className="text-[#C78BA7]">Crescimento:</strong> máx. 3 marcadores
                       </p>
                     )}
                   </div>
@@ -460,11 +459,11 @@ export const CardInspectModal: React.FC<CardInspectModalProps> = ({
                         : 'Em preparação (precisa sobreviver a 1 turno completo do oponente)'}
                     </strong>
                   </p>
-                  {fieldMonster.persistentModifier && (
+                  {fieldMonster.atkModifiers && fieldMonster.atkModifiers.length > 0 && (
                     <p>
-                      Modificador único:{' '}
+                      Modificadores:{' '}
                       <strong className="text-[#F2B45B]">
-                        {fieldMonster.persistentModifier.label}
+                        {fieldMonster.atkModifiers.map((m) => m.label).filter(Boolean).join(', ')}
                       </strong>
                     </p>
                   )}

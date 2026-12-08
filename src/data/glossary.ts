@@ -48,7 +48,7 @@ export const GLOSSARY_KEYWORDS: GlossaryEntry[] = [
     shortDef:
       'Desloca uma Invocação para uma coluna vazia. Destrói Equipamentos vinculados e remove todos os modificadores de ATK.',
     fullDef:
-      'Transfere uma Invocação em campo para uma Zona de Invocação vazia do mesmo lado. O Mover voluntário ocorre na Fase de Ação para uma coluna adjacente vazia e consome a ação bônus do turno. O Mover por efeito segue as condições da carta e não consome ação bônus. Sempre que uma Invocação sofre Mover, todos os Equipamentos vinculados são destruídos e todos os modificadores persistentes de ATK (positivos e negativos) são removidos.',
+      'Transfere uma Invocação em campo para uma Zona de Invocação vazia do mesmo lado. O Mover voluntário ocorre na Fase de Ação para uma coluna adjacente vazia e consome a ação bônus do turno. O Mover por efeito segue as condições da carta e não consome ação bônus. Sempre que uma Invocação sofre Mover, todos os Equipamentos vinculados são destruídos e todos os modificadores de ATK (bônus e penalidades) são removidos.',
     examples: [
       'Cão de Fuligem (#15): ao entrar, pode Mover uma Invocação inimiga para coluna adjacente vazia.',
       'Troca de Trilha (#52): Mova uma Invocação aliada para qualquer coluna aliada vazia.',
@@ -124,7 +124,7 @@ export const GLOSSARY_KEYWORDS: GlossaryEntry[] = [
     fullDef:
       'Vincula uma carta de Equipamento diretamente a uma Invocação aliada em campo. Todo Equipamento em campo conta como Magia Permanente para efeitos de contagem e destruição. Equipamentos comuns não ocupam a Zona de Magia (salvo quando possuem selo permanente).',
     examples: [
-      'Lâmina Rubra (#07): Equipe em uma Invocação aliada sem modificador de ATK ativo (+2 ATK).',
+      'Lâmina Rubra (#07): Equipe em uma Invocação aliada (+2 ATK enquanto equipada).',
       'Muralha de Pedra (#34): evita 1 destruição em combate, mantendo a perda normal de PV (sem dano em empate).',
     ],
     interactions: [
@@ -190,9 +190,9 @@ export const GLOSSARY_KEYWORDS: GlossaryEntry[] = [
     classification: 'arquetipo',
     classificationLabel: 'Arquétipo',
     shortDef:
-      'Substitui uma Invocação por sua forma evoluída na mesma coluna, herdando estado, Equipamentos e modificadores persistentes.',
+      'Substitui uma Invocação por sua forma evoluída na mesma coluna, herdando estado, Equipamentos, bônus, penalidades e marcadores.',
     fullDef:
-      'Coloca a forma correspondente (da mão ou do deck) na mesma coluna da forma anterior. Se vier do deck, revele-a e embaralhe o deck. A forma anterior vai ao descarte sem disparar efeitos de destruição, sacrifício ou saída do campo. A nova forma herda aptidão de combate, registro de ataque no turno, Equipamentos vinculados e modificadores persistentes.',
+      'Coloca a forma correspondente (da mão ou do deck) na mesma coluna da forma anterior. Se vier do deck, revele-a e embaralhe o deck. A forma anterior vai ao descarte sem disparar efeitos de destruição, sacrifício ou saída do campo. A nova forma herda aptidão de combate, registro de ataque no turno, Equipamentos vinculados, bônus e penalidades de ATK ativos e marcadores.',
     examples: [
       'Filhote de Brumálio (#64) → Brumálio Tempestuoso (#68).',
       'Botão de Orvalho (#92) → Fada do Orvalho Desabrochado (#98).',
@@ -267,7 +267,7 @@ export const GLOSSARY_KEYWORDS: GlossaryEntry[] = [
     examples: [
       'Arauto da Ninhada (#72): Vasculhe 3 para uma Invocação Miríades.',
       'Semeador de Raízes (#95): Vasculhe 4 para uma Magia Permanente da Seiva.',
-      'Falcão-Correio (#116): Vasculhe 3 para uma Magia.',
+      'Falcão-Correio (#116): Vasculhe 3 para uma Magia ou Carta Resposta.',
     ],
     interactions: [
       'Não embaralha o deck inteiro — apenas devolve as cartas restantes ao fundo em ordem aleatória.',
@@ -293,11 +293,11 @@ export const COMPLEMENTARY_CONCEPTS: ComplementaryConcept[] = [
   },
   {
     id: 'modificador-vs-combate',
-    term: 'Modificador Persistente vs. ATK de Combate',
+    term: 'Bônus, Penalidades e Acúmulo de ATK',
     shortDef:
-      'Modificadores persistentes alteram o ATK fora de combate (limite de 1 por unidade); ATK de combate vale só durante o confronto.',
+      'Bônus e penalidades de fontes diferentes se acumulam livremente, com ATK final limitado entre 0 e 10.',
     fullDef:
-      'Um modificador persistente permanece ativo até expirar, ser removido ou limpo por Mover (cada Invocação aceita apenas 1 modificador persistente fora de combate, salvo regras explícitas). Bônus ou penalidades "em combate" ou "no próximo combate" somam-se apenas na resolução do confronto e não ocupam o espaço de modificador persistente.',
+      'Invocações podem acumular múltiplos bônus e penalidades de ATK ao mesmo tempo: Bônus/Penalidade de Equipamento, Bônus Contínuo (enquanto a fonte existir), Bônus até o fim do turno e Bônus no Próximo Combate (que permanece ativo mesmo entre turnos até a unidade concluir um combate real, atacando ou defendendo). O ATK final — fora e dentro de combate — é sempre limitado entre 0 e 10.',
   },
   {
     id: 'protecao-mover',
@@ -330,9 +330,9 @@ export const COMPLEMENTARY_CONCEPTS: ComplementaryConcept[] = [
   {
     id: 'cinza',
     term: 'Marcadores de Cinza',
-    shortDef: 'Marcadores exclusivos de Pira de Cinzas (#22); não interagem com Crescimento.',
+    shortDef: 'Marcadores exclusivos de Pira de Cinzas (#22, máx. 2); não interagem com Crescimento.',
     fullDef:
-      'Pira de Cinzas (#22) acumula até 3 marcadores de Cinza sempre que qualquer Invocação é destruída (somando empates). Ao chegar a 3, vai ao descarte e o oponente perde 2 PV. Cartas de Crescimento (#100, #101, #121) nunca alteram marcadores de Cinza.',
+      'Pira de Cinzas (#22) acumula até 2 marcadores de Cinza sempre que qualquer Invocação é destruída (somando empates). Ao chegar a 2, vai ao descarte e o oponente perde 2 PV. Cartas de Crescimento (#100, #101, #121) nunca alteram marcadores de Cinza.',
   },
   {
     id: 'carta-resposta',

@@ -54,7 +54,7 @@ export function computeCatalogFingerprint(): string {
       Boolean(c.isHero),
       Boolean(c.isEquipment),
       c.transformTargetCardId ?? null,
-      c.growthCounterMax ?? null,
+      c.counterRules ?? null,
     ]),
     starters: STARTER_DECKS.map((d) => [d.id, d.cards]),
   });

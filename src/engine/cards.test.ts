@@ -31,6 +31,7 @@ function makeFieldMonster(
     isReady: true,
     hasAttackedThisTurn: false,
     usedOncePerTurn: false,
+    atkModifiers: [],
     persistentModifier: null,
     suspendedSourceIds: [],
     suppressedThisResolution: [],
@@ -115,7 +116,7 @@ test('Response #55 Rebitagem de Emergência cancels enemy Mover and grants +2 co
   assert.equal(state.players.player.monsters[1]?.cardId, 5);
   assert.equal(state.players.player.monsters[2], null);
   assert.equal(state.players.player.monsters[1]?.attachedEquipment.length, 1);
-  assert.ok(state.players.player.monsters[1]!.combatModifiers.some((m) => m.value === 2));
+  assert.ok((state.players.player.monsters[1]!.atkModifiers ?? []).some((m) => m.value === 2));
 });
 
 test('Response #57 Passo de Fuligem: rejects missing/invalid chosenDestCol and moves Hero when valid', () => {

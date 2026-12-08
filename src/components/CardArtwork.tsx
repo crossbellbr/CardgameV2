@@ -962,7 +962,7 @@ function renderCardSubject(
       );
     default: {
       // Distinct provisional dark-fantasy geometric emblem for pending expansion cards (#64–#126)
-      if (card.growthCounterMax !== undefined) {
+      if (card.counterRules?.some((r) => r.typeId === 'growth')) {
         return (
           <g>
             <path d="M120 250 V128 M120 206 L78 248 M120 206 L162 248 M120 164 L82 126 M120 164 L158 126" stroke={accent} strokeWidth="4" strokeLinecap="round" fill="none" />

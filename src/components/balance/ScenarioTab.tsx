@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { AlertTriangle, CheckCircle2, Info, Play, Plus, X } from 'lucide-react';
 import { CARDS, getCard } from '../../data/cards';
-import { isTreeSpell } from '../../engine/engine';
+import { getCounterLimit, isTreeSpell } from '../../engine/engine';
 import {
   cloneScenario,
   PRESET_SCENARIOS,
@@ -277,7 +277,9 @@ export const ScenarioTab: React.FC<ScenarioTabProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
             {([0, 1, 2, 3] as const).map((col) => {
               const sp = ps.spells[col];
-              const usesCounters = sp && (sp.cardId === 22 || isTreeSpell(sp.cardId));
+              const counterType = sp?.cardId === 22 ? 'ash' : 'growth';
+              const maxCounters = sp ? (getCounterLimit(sp.cardId, counterType) ?? 0) : 0;
+              const usesCounters = Boolean(sp && maxCounters > 0 && (sp.cardId === 22 || isTreeSpell(sp.cardId)));
               return (
                 <div
                   key={col}
@@ -298,18 +300,18 @@ export const ScenarioTab: React.FC<ScenarioTabProps> = ({
                       </option>
                     ))}
                   </select>
-                  {usesCounters && (
+                  {usesCounters && sp && (
                     <label className="flex items-center justify-between text-[10px] text-[#B8B0A0]">
-                      <span>{sp.cardId === 22 ? 'Cinzas (0–3)' : 'Cresc. (0–3)'}</span>
+                      <span>{sp.cardId === 22 ? `Cinzas (0–${maxCounters})` : `Cresc. (0–${maxCounters})`}</span>
                       <input
                         type="number"
                         min={0}
-                        max={3}
+                        max={maxCounters}
                         value={sp.counters ?? 0}
                         onChange={(e) =>
                           updateSpell(side, col, {
                             ...sp,
-                            counters: Math.max(0, Math.min(3, Number(e.target.value) || 0)),
+                            counters: Math.max(0, Math.min(maxCounters, Number(e.target.value) || 0)),
                           })
                         }
                         className="w-12 px-1 py-0.5 bg-[#0D0E11] border border-white/12 text-[#F2B45B] tabular-nums"

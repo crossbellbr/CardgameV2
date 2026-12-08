@@ -1,58 +1,103 @@
-# Decisões de Direção de Arte e Notas de Implementação
+# Decisões de Direção de Arte e Design Audiovisual
 
-**Última sincronização:** 2026-12-07 (Build 150 cartas · 6 arquétipos · Frentes 1, 2, 3 e Atualização 150)
+**Última sincronização:** 2026-12-08 (Build 150 cartas · 6 arquétipos · Save Schema `v4` · Acabamentos UR · Loja 3D · Web Audio · Laboratório de Balanceamento v1.1.0)
+
+---
 
 ## 1. Identidade Visual, Paletas e Tipografia
+
 - **Título adotado:** *Estrela Oca — Duelo de Colunas* (derivado diretamente da premissa *A Queda da Estrela Oca*, GDD 1.0.3 §1.2).
-- **Tipografia:** `Cinzel` para títulos monumentais, emblemas e nomes de cartas; `Plus Jakarta Sans` com numerais tabulares (`tabular-nums`) para leitura confortável de regras, ATK, PV, contadores e economia; serifada itálica para *flavor texts*. Palavras-chave oficiais (Frente 3) recebem destaque em negrito + sublinhado pontilhado dourado (nunca apenas cor). Todas possuem fallback nativo offline.
-- **Paletas normativas (6 arquétipos + Independentes):**
-  - **Ferrúneos:** `#A85E32`, `#F2B45B`, `#303A40`
-  - **Vigília de Véspera:** `#9E3D2E`, `#E58A43`, `#494047`
-  - **Despertos de Orun:** `#202A31`, `#81A7A0`, `#50565A`
-  - **Miríades** *(Expansão)*: `#51405F`, `#D2C4D9`, `#292630`
-  - **Companhia do Elo** *(Expansão)*: `#365B59`, `#C99B59`, `#302B2B`
-  - **Círculo da Seiva** *(Expansão)*: `#31533D`, `#C78BA7`, `#26372D` (pólen `#D9C98F`)
-  - **Independentes:** `#AEB6B7`, `#D6C9A7`, `#3D4148` (sem brasão de facção)
-- **Símbolos e proibição de emojis:** zero emojis ou ícones Unicode decorativos como arte; todos os brasões, selos de raridade, marcadores táticos e a **seta curva de retorno** das Cartas Resposta são desenhados em SVG inline próprio (`src/components/GameIcons.tsx`).
-- **Proporção canônica unificada:** `5 : 7.1` (`aspect-[5/7.1]`) em todas as telas, incluindo miniaturas de equipamentos em escadinha e cartas em voo.
-- **Placas de texto por categoria (`GameCard.tsx`):** Invocações `#12151A` (carvão original), Magias `#17232D` (azul ardósia) e Cartas Resposta `#2A191B` (vinho escuro), preservando a moldura externa `#14171C` e as bordas padronizadas estilo Rara.
+- **Tipografia e Hierarquia:**
+  - `Cinzel`: títulos monumentais, emblemas, brasões e nomes das cartas.
+  - `Plus Jakarta Sans`: textos de regras, habilidades, modais, números tabulares (`tabular-nums`) para ATK, PV, contadores de crescimento/cinzas e saldos econômicos.
+  - Serifada itálica clássica: textos de ambientação (*flavor texts*).
+  - Palavras-chave oficiais com destaque em negrito e sublinhado pontilhado dourado, acionando tooltips flutuantes de definição (estilo *Hearthstone*).
+- **Paletas Normativas (6 Arquétipos + Independentes):**
+  - **Ferrúneos:** `#A85E32`, `#F2B45B`, `#303A40` (bronze, fogo da forja e ferro fundido).
+  - **Vigília de Véspera:** `#9E3D2E`, `#E58A43`, `#494047` (carmesim, cinzas ardentes e carvão).
+  - **Despertos de Orun:** `#202A31`, `#81A7A0`, `#50565A` (obsidiana, jade mineral e basalto).
+  - **Miríades:** `#51405F`, `#D2C4D9`, `#292630` (ametista profunda, névoa lilás e ébano).
+  - **Companhia do Elo:** `#365B59`, `#C99B59`, `#302B2B` (azeviche vegetal, couro cru e linho escuro).
+  - **Círculo da Seiva:** `#31533D`, `#C78BA7`, `#26372D` com pólen dourado `#D9C98F` (musgo antigo, orquídea silvestre e terra úmida).
+  - **Independentes:** `#AEB6B7`, `#D6C9A7`, `#3D4148` (pedra neutra e ferro forjado sem insígnia).
+- **Proibição Absoluta de Emojis e Ícones Genéricos:**
+  - Zero emojis ou ícones decorativos de terceiros.
+  - Todos os brasões, insígnias de classe, selos de raridade, indicadores de coluna e a seta curva de retorno das Cartas Resposta são desenhados em SVG inline padronizado (`src/components/GameIcons.tsx`).
+- **Proporção Canônica Unificada:**
+  - `5 : 7.1` (`aspect-[5/7.1]`) rigorosamente aplicada em todas as superfícies de carta: tabuleiro, mão, miniaturas de equipamentos em escadinha, cartas em voo e modais de inspeção.
+- **Placas de Texto Diferenciadas por Categoria (`GameCard.tsx`):**
+  - **Invocações:** `#12151A` (carvão escuro profundo).
+  - **Magias:** `#17232D` (ardósia azulada fria).
+  - **Cartas Resposta:** `#2A191B` (vinho escuro envelhecido).
+  - Moldura exterior padronizada em `#14171C` com cantoneiras metálicas estilo Rara.
 
-## 2. Sistema de Artes e Progresso (`78` arquivos em `src/assets/images/`)
-- **Peças de ambiente/estrutura (3/3 integradas):**
-  - Key art da tela inicial (`title_hollow_star`) com espaço negativo escuro à esquerda para legibilidade.
-  - Superfície da arena de pedra esculpida (`arena_battle_board`).
-  - Verso oficial das cartas (`card_back_hollow_star`).
-- **Ilustrações pintadas das cartas (`75/150` integradas):**
-  - **Base (`#01–#63`):** **`63/63` concluídas** e integradas em `src/assets/images/` (preservadas intactas).
-  - **Expansão (`#64–#150`):** **`12/87` concluídas** — **Lote 1:** `#64`, `#71`, `#78`, `#80`, `#100`, `#102`; **Lote 2 (Frente 3):** `#65` (*Filhote de Vidrálida*), `#68` (*Brumálio Tempestuoso*), `#79` (*Domadora das Trilhas*), `#84` (*Grifo de Carga*), `#92` (*Botão de Orvalho*), `#103` (*Bosque de Raízes Cruzadas*). **`75` pendentes** (`51` de `#64–#126` + `24` de `#127–#150`) registradas como `pending_illustration` no `CARD_ART_MANIFEST`, exibindo fallback vetorial provisório em `src/components/CardArtwork.tsx` e prompts oficiais em `src/data/cardArtPrompts.ts`.
-- **Enquadramento e visualização ampliada:**
-  - `CARD_ART_CROP_CLASS` (`src/data/assets.ts`) define ajustes focais individuais por carta pintada, com degradê escuro sutil nas zonas de sobreposição de texto (janela da arte em `GameCard.tsx` preservada intacta na Frente 3).
-  - Na Coleção, clicar na ilustração dentro do `CardInspectModal` abre a visualização ampliada da imagem original completa (`object-contain`, sem cortes) ao lado do *flavor text* (vertical em telas menores; fecha por botão, `ESC` ou clique fora).
-- **Ateliê de Arte & Cache local:** rota interna `?art=1` (`src/components/ArtStudioView.tsx`) e `src/utils/artStorage.ts` (`IndexedDB`) para artes locais personalizadas sem estourar `localStorage`.
+---
 
-## 3. Movimento, VFX e Identidade em Duelo (Frentes 1 e 2)
-- **Regra de animação de carta:** sempre aplicada à carta inteira como objeto único (CSS + SVG inline + Canvas 2D com `rAF` desligado quando ocioso e teto de `90` partículas); nunca animar partes internas da ilustração.
-- **Velocidades:** 3 níveis configuráveis — `normal` (`1.0×`), `fast` (`1.45×`) e `cinematic` (`0.74×`).
-- **Presença em campo (Frente 1):** flutuação vertical suave exclusiva em monstros aliados aptos que ainda não atacaram (`.anim-ready-float`); cartas em preparação, esgotadas, do oponente e magias permanentes permanecem imóveis. Seleção destacada na cor do arquétipo e indicações discretas de `Mover`/`Trocar` em colunas adjacentes.
-- **Combate, destruição e invocações (Frente 2):**
-  - **Impacto:** onda de refração transparente no ponto de contato com **0 partículas** de faísca/fumaça e centro limpo. *Nota:* trata-se de aproximação óptica em SVG (gradientes radiais, anéis duplos, `feTurbulence`/`feDisplacementMap` apenas nos anéis, dispersão cromática sutil e arcos cáusticos), e não distorção real em nível de pixel do DOM abaixo dela.
-  - **Sobrevivente vs. Destruição fatal:** cartas sobreviventes sofrem recuo direcional em cor; cartas destruídas (incluindo empate via `ev.target`) executam sequência dramática de `760 ms` com pausa em preto e branco de alto contraste (`22%–54%`) e dissolução contida (`9` partículas). Sacrifício mantém saída dourada ascendente distinta (`540 ms`).
-  - **Invocações poderosas:** `summon-wave` expansiva em SVG + reação progressiva por distância real em monstros e magias permanentes (`rare` sutil, `epic` forte, `legendary`/Herói máximo). Complementa as **6 sequências exclusivas de Herói** (`hero-colosso`, `hero-arauto`, `hero-tita`, `hero-quimera`, `hero-mestre`, `hero-coracao`).
-- **Equipamentos e ativações (Frente 2):**
-  - Equipamentos anexados são renderizados como mini `GameCard`s `5:7.1` reais em escadinha à direita do portador (acompanham o monstro em trocas), com voo em arco real da mão/deck ao equipar (`360 ms`).
-  - Clicar num equipamento destaca-o e abre o `CardInspectModal` com o bloco *Comportamento do Equipamento* (*Passivo Contínuo* ou *Gatilho Automático*, sem botão manual falso, pois nenhum dos 4 equipamentos oficiais possui ativação manual nas regras), preservando a seleção da coluna.
-  - `ActivationPresenter.tsx` exibe ativações de forma não bloqueante (`pointer-events-none`) no centro (Heróis, Transformações, Respostas, Magias Épicas/Lendárias) ou canto superior esquerdo (demais eventos), em fila FIFO com indicador de cadeia.
-- **Acessibilidade:** `reducedMotion` e `prefers-reduced-motion` desativam flutuação, tremor de tela e deslocamentos amplos.
+## 2. Sistema de Acabamentos Ultra-Raros (UR) e Shaders
 
-## 4. Decks Iniciais (7 Decks — 30 cartas cada)
-1. **Forja da Primeira Linha** (Ferrúneos + Independentes · Herói: `#01 Colosso da Bigorna`).
-2. **Guarda das Cinzas** (Vigília de Véspera + Independentes · Herói: `#14 Arauto da Cinza`).
-3. **Bastião de Orun** (Despertos de Orun + Independentes · Herói: `#25 Titã de Obsidiana`).
-4. **Senda Errante** (Híbrido Ferrúneos + Vigília + Independentes · Sem Herói).
-5. **Ninhada das Muitas Formas** *(Miríades · Expansão Experimental)* — Herói: `#71 Quimera das Muitas Formas`.
-6. **Caravana do Elo** *(Companhia do Elo · Expansão Experimental)* — Herói: `#78 Mestre dos Laços`.
-7. **Raízes do Florescimento** *(Círculo da Seiva · Expansão Experimental)* — Herói: `#100 Coração da Floresta`.
+- **Conceito e Filosofia:**
+  - Os Acabamentos Ultra-Raros representam tratamentos cosméticos de prestígio supremo, celebrando a arte sombria das cartas sem criar assimetria competitiva nem pay-to-win.
+- **Os Três Tratamentos Oficiais:**
+  1. **Prisma Estelar (`prisma_estelar`):**
+     - Difração prismática fina em linhas diagonais e verticais que cruzam moldura e ilustração.
+     - Reflexos metálicos em ouro e platina (`accentColor: #E8C988`) com gradientes cromáticos dinâmicos.
+  2. **Gravura Astral (`gravura_astral`):**
+     - Microgravuras em relevo cinzelado, inspiradas em cartas de metal antigo e constelações arcanas.
+     - Borda decorada em bronze envelhecido com reflexos lentos e profundidade óptica (`accentColor: #9AC9C0`).
+  3. **Véu Cromático (`veu_cromatico`):**
+     - Interferência iridescente de película líquida, com ondulações orgânicas contínuas em tons de ametista, ciano e âmbar (`accentColor: #D4A8C4`).
+- **Implementação Técnica dos Efeitos:**
+  - Shaders compostos puramente em SVG inline com filtros `<feTurbulence>`, `<feColorMatrix>`, máscaras de recorte e animações CSS discretas.
+  - Totalmente desacoplados do motor de jogo: não afetam o cálculo de dano, custos ou regras de validação.
+  - Respeitam rigorosamente o modo `reducedMotion` (mantêm a textura estática rica sem ondulações dinâmicas).
 
-## 5. Notas sobre Pools de Raridades em Pacotes
-- **Despertos de Orun (odds padrão restauradas):** a partir da carta `#131 Batedor dos Despertos` (Comum), o pool de 18 cartas de Orun contém todas as 5 raridades e usa os pesos padrão `55% / 25% / 14% / 5% / 1%`.
-- **Círculo da Seiva (0 Épicas no 4.º slot independente `#120–#126`):** os pesos disponíveis (`55:25:14`) são redistribuídos proporcionalmente (`58,51% / 26,60% / 14,89%`) com nota explícita pré-compra.
+---
+
+## 3. Packaging Físico e Experiência de Abertura de Pacotes
+
+- **Display Box 3D Tridimensional (`BoosterDisplayBox3D.tsx`):**
+  - Caixa expositora de pacotes estilizada em metal forjado com arte de cada arquétipo.
+  - Perspectiva 3D com 5 envelopes dispostos em fileira, permitindo ao jogador clicar no envelope específico que deseja extrair.
+- **Envelope Físico com Rasgo Tátil (`PhysicalBoosterPouch.tsx`):**
+  - Textura de envelope metalizado com efeito de luz fita, lacre picotado superior e brasão em relevo.
+  - Mecânica de rasgo interativa: o jogador arrasta a lingueta superior, com deformação elástica progressiva e feedback auditivo de estalo metálico antes da abertura.
+- **Revelação e Distribuição em Leque:**
+  - Ao rasgar o envelope, 4 cartas voam para o centro da mesa em formação de leque.
+  - Cada carta exibe o verso monumental da Estrela Oca e uma suave borda luminosa indicativa da raridade contida (Comum, Incomum, Rara, Épica, Lendária).
+  - O jogador pode revelar carta por carta ou utilizar o botão de revelação instantânea. Cartas com acabamentos UR contam com efeito pirotécnico dourado e comemoração sonora dedicada.
+
+---
+
+## 4. Design Sonoro Procedimental (Web Audio)
+
+- **Princípio Arquitetural:**
+  - Áudio 100% autônomo gerado em código via Web Audio API do navegador.
+  - Zero dependência de downloads de arquivos de áudio externos (`.mp3` ou `.wav`), garantindo tempo de resposta instantâneo e ausência de problemas de latência ou CORS.
+- **Ruídos Sintetizados via PRNG Mulberry32:**
+  - Geração determinística de buffers de ruído branco, ruído rosa e crepitação de papel-alumínio (*foil crinkle*).
+- **Catálogo de 28 SoundCues:**
+  - *Interface:* cliques de metal cinzelado, seleção de caixa e manuseio de envelopes.
+  - *Abertura de Pacotes:* estalo de tensão do lacre, som de rasgo metalizado, deslize e virada de cartas, jingle de nova carta desbloqueada e fanfarra solene para cartas UR.
+  - *Duelo e Combate:* percussão sombria para invocações, fanfarra orquestral sintética para Heróis, estalos de magia, ressonância profunda de impacto e sequências de vitória e derrota.
+- **Controle Acústico:**
+  - Cooldown por cue para evitar estalos (*audio clipping*) e nós desconectados adequadamente após a emissão do som.
+  - Suporte a controle de volume deslizante contínuo e silenciamento completo.
+
+---
+
+## 5. Tela Inicial em Dois Setores e Transições Coordenadas
+
+- **Setor Esquerdo (30% da largura útil):**
+  - Identidade do jogo com o Brasão da Estrela Oca esculpido em metal escuro.
+  - Breve síntese da premissa tática (4 colunas, zero mana, decisões imediatas).
+  - Seletores estilizados de deck pessoal e oponente de IA (com modo aleatório ou deck específico).
+- **Setor Direito (70% da largura útil):**
+  - Leque monumental de quatro cartas interativas em proporção 5:7, cada uma ostentando a ilustração oficial de um dos Heróis:
+    1. *Duelo Rápido* — `#01 Colosso da Bigorna`
+    2. *Jornada Roguelike* — `#71 Quimera das Muitas Formas`
+    3. *Coleção e Decks* — `#78 Mestre dos Laços`
+    4. *Pacotes de Expansão* — `#100 Coração da Floresta` (com medalhão numérico de pacotes prontos quando Pontos >= 350).
+- **Rodapé Utilitário e Laboratório de Balanceamento:**
+  - Barra inferior em bronze oxidado com atalhos para Tutorial, Histórico, Configurações e acesso direto ao **Laboratório de Balanceamento**.
+- **Sistema de Transições de Tela (`ScreenTransitionOverlay.tsx`):**
+  - Transições cinematográficas entre telas coordenadas por um véu escuro opaco, evitando qualquer lampejo visual durante a montagem das rotas.
