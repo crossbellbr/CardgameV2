@@ -1376,7 +1376,292 @@
     0 0 18px rgba(176, 86, 62, 0.48);
 }
 
+/*
+ * =========================================================================
+ * Reforma Visual do Menu Principal — Fundo Cinematográfico e Leque de Cartas
+ * Compositor-only (transform / opacity), paleta fantasia sombria Estrela Oca.
+ * =========================================================================
+ */
+@keyframes titleBackdropBreathe {
+  0% {
+    transform: translate3d(0%, 0%, 0) scale(1.03);
+  }
+  50% {
+    transform: translate3d(-0.45%, -0.25%, 0) scale(1.066);
+  }
+  100% {
+    transform: translate3d(-0.85%, -0.45%, 0) scale(1.1);
+  }
+}
+
+@keyframes titleMistDriftA {
+  0% {
+    transform: translate3d(-2.5%, 1%, 0) scale(1.04);
+    opacity: 0.34;
+  }
+  50% {
+    transform: translate3d(1.5%, -0.8%, 0) scale(1.09);
+    opacity: 0.48;
+  }
+  100% {
+    transform: translate3d(3.2%, 0.6%, 0) scale(1.05);
+    opacity: 0.3;
+  }
+}
+
+@keyframes titleMistDriftB {
+  0% {
+    transform: translate3d(2.2%, -1.2%, 0) scale(1.06);
+    opacity: 0.22;
+  }
+  50% {
+    transform: translate3d(-1.4%, 1.1%, 0) scale(1.02);
+    opacity: 0.34;
+  }
+  100% {
+    transform: translate3d(-2.8%, -0.4%, 0) scale(1.08);
+    opacity: 0.2;
+  }
+}
+
+.title-backdrop-breathe {
+  transform: scale(1.03);
+  transform-origin: 62% 46%;
+  animation: titleBackdropBreathe 76s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+.title-mist-layer-a {
+  background:
+    radial-gradient(ellipse 56% 42% at 68% 58%, rgba(168, 94, 50, 0.14) 0%, rgba(168, 94, 50, 0.04) 48%, transparent 76%),
+    radial-gradient(ellipse 48% 36% at 44% 72%, rgba(214, 201, 167, 0.06) 0%, transparent 72%);
+  animation: titleMistDriftA 64s ease-in-out infinite alternate;
+  will-change: transform, opacity;
+}
+
+.title-mist-layer-b {
+  background:
+    radial-gradient(ellipse 52% 44% at 78% 30%, rgba(129, 167, 160, 0.11) 0%, rgba(48, 58, 64, 0.05) 50%, transparent 78%),
+    radial-gradient(ellipse 46% 34% at 52% 24%, rgba(24, 28, 34, 0.24) 0%, transparent 74%);
+  animation: titleMistDriftB 72s ease-in-out infinite alternate;
+  will-change: transform, opacity;
+}
+
+.title-scrim-main {
+  background:
+    linear-gradient(
+      94deg,
+      rgba(8, 9, 12, 0.94) 0%,
+      rgba(9, 10, 14, 0.84) 29%,
+      rgba(9, 10, 14, 0.56) 52%,
+      rgba(9, 10, 14, 0.34) 76%,
+      rgba(7, 8, 11, 0.62) 100%
+    );
+}
+
+.title-vignette {
+  background:
+    radial-gradient(ellipse 88% 82% at 58% 48%, transparent 46%, rgba(6, 7, 10, 0.68) 100%),
+    linear-gradient(180deg, rgba(7, 8, 11, 0.72) 0%, transparent 18%, transparent 76%, rgba(7, 8, 11, 0.92) 100%);
+}
+
+/* Engraved dark-metal selector appearance */
+.title-metal-panel {
+  background: linear-gradient(180deg, rgba(16, 18, 24, 0.86) 0%, rgba(10, 12, 16, 0.92) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(214, 201, 167, 0.12),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.65),
+    0 12px 32px rgba(0, 0, 0, 0.48);
+}
+
+.title-metal-select {
+  background: linear-gradient(180deg, rgba(19, 22, 29, 0.96) 0%, rgba(12, 14, 19, 0.98) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.05),
+    inset 0 2px 6px rgba(0, 0, 0, 0.45);
+}
+
+.title-metal-select:hover {
+  border-color: rgba(208, 174, 114, 0.52);
+}
+
+/* 3D Gwent-inspired vertical navigation card fan */
+.title-card-fan {
+  perspective: 1450px;
+  perspective-origin: 50% 48%;
+}
+
+.title-nav-card {
+  position: relative;
+  border-radius: 3px;
+  transform-style: preserve-3d;
+  transform: translate3d(0, var(--card-y, 0px), 0)
+    rotate(var(--card-rot, 0deg))
+    rotateY(var(--card-ry, 0deg))
+    scale(var(--card-scale, 1));
+  z-index: var(--card-z, 10);
+  transition:
+    transform 300ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 300ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 280ms ease,
+    filter 280ms ease;
+  box-shadow:
+    0 22px 46px -10px rgba(0, 0, 0, 0.84),
+    0 8px 18px rgba(0, 0, 0, 0.62),
+    inset 0 1px 0 rgba(232, 212, 172, 0.18);
+  will-change: transform;
+}
+
+.title-nav-card--primary {
+  border-color: rgba(208, 166, 94, 0.78);
+  box-shadow:
+    0 28px 58px -8px rgba(0, 0, 0, 0.9),
+    0 0 0 1px rgba(242, 180, 91, 0.22),
+    0 0 34px rgba(168, 94, 50, 0.22),
+    inset 0 1px 0 rgba(252, 224, 168, 0.38);
+}
+
+.title-nav-card--secondary {
+  border-color: rgba(132, 122, 104, 0.48);
+  filter: brightness(0.9) saturate(0.92);
+}
+
+.title-nav-card--packs-ready {
+  border-color: rgba(196, 152, 84, 0.56);
+}
+
+.title-nav-card-scrim {
+  background: linear-gradient(
+    180deg,
+    rgba(8, 9, 12, 0.42) 0%,
+    rgba(8, 9, 12, 0.04) 22%,
+    rgba(8, 9, 12, 0.06) 50%,
+    rgba(8, 9, 12, 0.64) 68%,
+    rgba(7, 8, 11, 0.93) 84%,
+    rgba(6, 7, 10, 0.98) 100%
+  );
+}
+
+.title-nav-card-vignette {
+  box-shadow:
+    inset 0 0 28px rgba(0, 0, 0, 0.65),
+    inset 0 0 0 1px rgba(255, 240, 208, 0.08);
+}
+
+.title-nav-card-sheen {
+  background: linear-gradient(
+    132deg,
+    rgba(242, 208, 146, 0.16) 0%,
+    rgba(242, 208, 146, 0.04) 28%,
+    transparent 56%
+  );
+  opacity: 0;
+  transition: opacity 280ms ease;
+}
+
+.title-nav-card--primary .title-nav-card-sheen {
+  opacity: 0.42;
+}
+
+.title-nav-card:hover,
+.title-nav-card:focus-visible {
+  transform: translate3d(0, calc(var(--card-y, 0px) - 18px), 24px)
+    rotate(0deg)
+    rotateY(0deg)
+    scale(var(--card-hover-scale, 1.075));
+  z-index: 40;
+  border-color: rgba(235, 190, 110, 0.94);
+  filter: brightness(1.06) saturate(1.04);
+  box-shadow:
+    0 34px 68px -10px rgba(0, 0, 0, 0.94),
+    0 0 0 1px rgba(242, 180, 91, 0.48),
+    0 0 36px rgba(196, 134, 62, 0.3),
+    inset 0 1px 0 rgba(255, 236, 196, 0.48);
+}
+
+.title-nav-card:hover .title-nav-card-sheen,
+.title-nav-card:focus-visible .title-nav-card-sheen {
+  opacity: 1;
+}
+
+.title-nav-card:active {
+  transform: translate3d(0, calc(var(--card-y, 0px) - 11px), 12px)
+    rotate(0deg)
+    rotateY(0deg)
+    scale(calc(var(--card-hover-scale, 1.075) - 0.02));
+  transition-duration: 120ms;
+}
+
+.title-nav-card:focus-visible {
+  outline: 2px solid #F2B45B;
+  outline-offset: 4px;
+}
+
+/* Softly recess sibling cards when hovering or focusing one card in the desktop fan */
+@media (min-width: 1024px) {
+  .title-card-fan:hover .title-nav-card:not(:hover):not(:focus-visible),
+  .title-card-fan:focus-within .title-nav-card:not(:hover):not(:focus-visible) {
+    filter: brightness(0.74) saturate(0.82);
+  }
+
+  .title-nav-card--slot-0 {
+    --card-y: -10px;
+    --card-rot: -1.6deg;
+    --card-ry: 4deg;
+    --card-scale: 1.05;
+    --card-hover-scale: 1.095;
+    --card-z: 22;
+  }
+
+  .title-nav-card--slot-1 {
+    --card-y: 16px;
+    --card-rot: 1.8deg;
+    --card-ry: -2.6deg;
+    --card-scale: 0.975;
+    --card-hover-scale: 1.065;
+    --card-z: 16;
+  }
+
+  .title-nav-card--slot-2 {
+    --card-y: -1px;
+    --card-rot: -1.4deg;
+    --card-ry: 2.6deg;
+    --card-scale: 0.97;
+    --card-hover-scale: 1.065;
+    --card-z: 13;
+  }
+
+  .title-nav-card--slot-3 {
+    --card-y: 18px;
+    --card-rot: 2.2deg;
+    --card-ry: -3.6deg;
+    --card-scale: 0.96;
+    --card-hover-scale: 1.065;
+    --card-z: 10;
+  }
+}
+
+/* Compact 2-column grid on tablets/mobile — flat, crisp, no overlap clipping */
+@media (max-width: 1023px) {
+  .title-nav-card {
+    --card-y: 0px;
+    --card-rot: 0deg;
+    --card-ry: 0deg;
+    --card-scale: 1;
+    --card-hover-scale: 1.03;
+    --card-z: 10;
+  }
+
+  .title-nav-card:hover,
+  .title-nav-card:focus-visible {
+    transform: translate3d(0, -6px, 0) scale(1.03);
+  }
+}
+
 /* Reduced motion honors both OS preference and in-app setting (.reduced-motion class) */
+.reduced-motion .title-backdrop-breathe,
+.reduced-motion .title-mist-layer-a,
+.reduced-motion .title-mist-layer-b,
 .reduced-motion .anim-hollow-star-spin,
 .reduced-motion .anim-astrolabe-counter,
 .reduced-motion .anim-versus-plate-in,
@@ -1414,6 +1699,12 @@
   animation: none !important;
   will-change: auto !important;
 }
+.reduced-motion .title-backdrop-breathe {
+  transform: scale(1.03) !important;
+}
+.reduced-motion .title-nav-card {
+  transition-duration: 120ms !important;
+}
 .reduced-motion .arena-zone-slot {
   transition-duration: 120ms !important;
 }
@@ -1428,6 +1719,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .title-backdrop-breathe,
+  .title-mist-layer-a,
+  .title-mist-layer-b,
   .anim-hollow-star-spin,
   .anim-astrolabe-counter,
   .anim-versus-plate-in,
@@ -1476,7 +1770,14 @@
   .art-lightbox-panel {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
+    animation: none !important;
     will-change: auto !important;
+  }
+  .title-backdrop-breathe {
+    transform: scale(1.03) !important;
+  }
+  .title-nav-card {
+    transition-duration: 80ms !important;
   }
   .arena-zone-slot {
     transition-duration: 80ms !important;
