@@ -319,10 +319,10 @@ test('Orun nerf #30 Baluarte de Basalto: reduces enemy ATK penalties by 1 (-3->-
   s58 = act(s58, { type: 'DECLARE_ATTACK', player: 'player', col: 0 });
   assert.equal(s58.pending?.kind, 'response_window');
   s58 = act(s58, { type: 'ACTIVATE_RESPONSE', player: 'ai', handInstanceId: handId(s58, 'ai', 58) });
-  // 7 - 2 = 5 vs 4 -> Lobo destroyed, AI loses 1 PV (20 -> 19), Titã survives!
+  // 7 - 2 = 5 vs 4 -> Lobo destroyed, AI loses 1 PV (40 -> 39), Titã survives!
   assert.equal(s58.players.player.monsters[0]?.cardId, 25);
   assert.equal(s58.players.ai.monsters[0], null);
-  assert.equal(s58.players.ai.pv, 19);
+  assert.equal(s58.players.ai.pv, 39);
 
   // Does NOT block #53 Dissipar Encanto removing positive mod
   let s53 = makeMatch(4012, 'player');
@@ -370,7 +370,7 @@ test('Orun nerf #34 Muralha de Pedra: prevents destruction & death triggers, STI
   sA = act(sA, { type: 'ENTER_COMBAT', player: 'ai' });
   sA = act(sA, { type: 'DECLARE_ATTACK', player: 'ai', col: 0 });
   assert.equal(sA.players.player.monsters[0]?.cardId, 45, 'Bearer survives via #34');
-  assert.equal(sA.players.player.pv, 19, 'Still takes 3 - 1 - 1 = 1 PV loss');
+  assert.equal(sA.players.player.pv, 39, 'Still takes 3 - 1 - 1 = 1 PV loss');
   assert.equal(getCounterCount(sA.players.ai.spells[0]!, 'ash'), 0, 'No destruction trigger on #22 Pira');
 
   // Case B: #83 (reduces PV loss ONLY when destroyed) + #34 vs #130 (deals -1 PV ONLY on combat kill)
@@ -386,7 +386,7 @@ test('Orun nerf #34 Muralha de Pedra: prevents destruction & death triggers, STI
   sB = act(sB, { type: 'DECLARE_ATTACK', player: 'ai', col: 0 });
   assert.equal(sB.players.player.monsters[0]?.cardId, 83);
   const expectedDiff = Math.max(0, 4 - atk83);
-  assert.equal(sB.players.player.pv, 20 - expectedDiff, 'No #83 destroy reduction and no #130 kill ping when #34 prevents destruction');
+  assert.equal(sB.players.player.pv, 40 - expectedDiff, 'No #83 destroy reduction and no #130 kill ping when #34 prevents destruction');
 
   // Case C: Tie with #34 -> 0 diff PV loss, bearer survives, enemy destroyed, AND #130 triggers its -1 PV!
   let sC = makeMatch(4015, 'player');
@@ -400,8 +400,8 @@ test('Orun nerf #34 Muralha de Pedra: prevents destruction & death triggers, STI
   sC = act(sC, { type: 'DECLARE_ATTACK', player: 'player', col: 0 });
   assert.equal(sC.players.player.monsters[0]?.cardId, 130);
   assert.equal(sC.players.ai.monsters[0], null);
-  assert.equal(sC.players.player.pv, 20, 'Tie deals 0 PV diff loss');
-  assert.equal(sC.players.ai.pv, 19, '#130 pings -1 PV on killing enemy and surviving tie via #34');
+  assert.equal(sC.players.player.pv, 40, 'Tie deals 0 PV diff loss');
+  assert.equal(sC.players.ai.pv, 39, '#130 pings -1 PV on killing enemy and surviving tie via #34');
 });
 
 // ============================================================================
@@ -532,7 +532,7 @@ test('Instant Spells #139-#144 require matching-archetype Arqueiro, stay blocked
   }
   assert.ok(s139.players.player.hand.some((c) => c.cardId === 7));
 
-  // #140 Fôlego da Última Brasa: +2 PV (+3 PV with Pira 2+, cap 20)
+  // #140 Fôlego da Última Brasa: +2 PV (+3 PV with Pira 2+, cap 40)
   let s140 = makeMatch(4031);
   s140.players.player.pv = 14;
   forceHand(s140, 'player', [140]);
@@ -675,7 +675,7 @@ test('Response cards #145-#150 including #145 vs combat debuff (#134) and single
   // 3+1=4 ties 4 -> both destroyed, 0 PV diff
   assert.equal(s150.players.player.monsters[0], null);
   assert.equal(s150.players.ai.monsters[0], null);
-  assert.equal(s150.players.player.pv, 20);
+  assert.equal(s150.players.player.pv, 40);
 });
 
 // ============================================================================

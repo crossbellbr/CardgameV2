@@ -5,6 +5,7 @@ import {
   claimInitialStarterDeck,
   createDefaultSave,
   INITIAL_POINTS,
+  markTutorialCompleted,
   parseImportedSave,
   parseImportedSaveDetailed,
   SAVE_SCHEMA_VERSION,
@@ -15,15 +16,17 @@ test('createDefaultSave starts awaiting onboarding with empty collection and 700
   assert.equal(fresh.version, SAVE_SCHEMA_VERSION);
   assert.equal(SAVE_SCHEMA_VERSION, 4);
   assert.equal(fresh.onboardingCompleted, false);
+  assert.equal(fresh.tutorialCompleted, false);
   assert.equal(fresh.claimedStarterDeckId, null);
   assert.equal(fresh.points, INITIAL_POINTS);
   assert.equal(fresh.points, 700);
   assert.deepEqual(fresh.collection, {});
   assert.equal(fresh.customDecks.length, 0);
 
-  // Explicit starter skips onboarding and seeds ONLY that starter's 18 unique / 30 copies
+  // Explicit starter skips both tutorial and starter onboarding and seeds ONLY that starter's 18 unique / 30 copies
   const seeded = createDefaultSave(STARTER_DECKS[2].id);
   assert.equal(seeded.onboardingCompleted, true);
+  assert.equal(seeded.tutorialCompleted, true);
   assert.equal(seeded.claimedStarterDeckId, STARTER_DECKS[2].id);
   assert.equal(Object.keys(seeded.collection).length, 18);
   assert.equal(Object.values(seeded.collection).reduce((a, b) => a + b, 0), 30);
@@ -31,10 +34,25 @@ test('createDefaultSave starts awaiting onboarding with empty collection and 700
   assert.notEqual(seeded.selectedAiDeckId, STARTER_DECKS[2].id);
 });
 
-test('claimInitialStarterDeck seeds chosen starter and is strictly idempotent', () => {
+test('markTutorialCompleted unlocks starter selection without altering collection and is idempotent', () => {
+  const fresh = createDefaultSave();
+  assert.equal(fresh.tutorialCompleted, false);
+  assert.equal(fresh.onboardingCompleted, false);
+
+  const afterTutorial = markTutorialCompleted(fresh);
+  assert.equal(afterTutorial.tutorialCompleted, true);
+  assert.equal(afterTutorial.onboardingCompleted, false);
+  assert.deepEqual(afterTutorial.collection, {});
+
+  const secondCall = markTutorialCompleted(afterTutorial);
+  assert.equal(secondCall, afterTutorial);
+});
+
+test('claimInitialStarterDeck seeds chosen starter, completes tutorial+onboarding, and is strictly idempotent', () => {
   const fresh = createDefaultSave();
   const afterClaim = claimInitialStarterDeck(fresh, STARTER_DECKS[1].id);
   assert.equal(afterClaim.onboardingCompleted, true);
+  assert.equal(afterClaim.tutorialCompleted, true);
   assert.equal(afterClaim.claimedStarterDeckId, STARTER_DECKS[1].id);
   assert.deepEqual(afterClaim.collection, buildStarterCollection(STARTER_DECKS[1].id));
 
@@ -107,6 +125,7 @@ test('lossless v1 -> v2 migration preserves all owned cards (e.g. 62 legacy card
   assert.equal(parsed.save.version, 4);
   assert.equal(parsed.save.migratedFromVersion, 1);
   assert.equal(parsed.save.onboardingCompleted, true);
+  assert.equal(parsed.save.tutorialCompleted, true);
   assert.equal(parsed.save.points, 1850);
   assert.equal(Object.keys(parsed.save.collection).length, 62);
   assert.equal(parsed.save.collection[63], undefined); // never backfilled!
@@ -232,4 +251,19 @@ test('animationSpeed supports normal, fast, and cinematic with safe fallback to 
   assert.ok(missing);
   assert.equal(missing.save.settings.animationSpeed, 'normal');
 });
+
+test('sanitizeSaveWithWarnings keeps tutorialCompleted false on fresh saves and true after skipping', () => {
+  const fresh = createDefaultSave();
+  const importedFresh = parseImportedSaveDetailed(JSON.stringify(fresh));
+  assert.ok(importedFresh);
+  assert.equal(importedFresh.save.tutorialCompleted, false);
+  assert.equal(importedFresh.save.onboardingCompleted, false);
+
+  const afterSkip = markTutorialCompleted(fresh);
+  const importedAfterSkip = parseImportedSaveDetailed(JSON.stringify(afterSkip));
+  assert.ok(importedAfterSkip);
+  assert.equal(importedAfterSkip.save.tutorialCompleted, true);
+  assert.equal(importedAfterSkip.save.onboardingCompleted, false);
+});
+
 

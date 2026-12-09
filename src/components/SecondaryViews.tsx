@@ -20,7 +20,7 @@ export const TutorialView: React.FC<{ onBack: () => void; onStartGuidedTutorial?
   const sections = [
     {
       title: '1. Objetivo e Zero Mana',
-      body: 'Cada jogador começa com 20 PV, deck de exatamente 30 cartas e 7 cartas na mão inicial (sem mulligan), além de 1 compra obrigatória no início do primeiro turno pessoal (totalizando 8 cartas ao começar a agir). Não existe mana ou energia: todas as restrições vêm de posicionamento nas 4 colunas, limites de invocação e preparação.',
+      body: 'Cada jogador começa com 40 PV, deck de exatamente 30 cartas e 7 cartas na mão inicial (sem mulligan), além de 1 compra obrigatória no início do primeiro turno pessoal (totalizando 8 cartas ao começar a agir). Não existe mana ou energia: todas as restrições vêm de posicionamento nas 4 colunas, limites de invocação e preparação.',
     },
     {
       title: '2. As 4 Colunas Alinhadas (16 Zonas)',

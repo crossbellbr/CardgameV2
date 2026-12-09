@@ -696,7 +696,7 @@ test('13. #09 Fornalha da Linha (next_combat) persists across End Phase & turns 
   // Attack empty col 0 -> deals 3 damage, then expires AFTER combat resolves!
   s = act(s, { type: 'ENTER_COMBAT', player: 'player' });
   s = act(s, { type: 'DECLARE_ATTACK', player: 'player', col: 0 });
-  assert.equal(s.players.ai.pv, 17);
+  assert.equal(s.players.ai.pv, 37);
   assert.equal(getCurrentAtk(s.players.player.monsters[0]!, s), 2);
 });
 
@@ -715,7 +715,7 @@ test('14. #38 Lobo das Colunas (Col 1/4 entry next_combat) persists across turns
   assert.equal(getCurrentAtk(s.players.player.monsters[3]!, s), 5);
   s = act(s, { type: 'ENTER_COMBAT', player: 'player' });
   s = act(s, { type: 'DECLARE_ATTACK', player: 'player', col: 3 });
-  assert.equal(s.players.ai.pv, 15);
+  assert.equal(s.players.ai.pv, 35);
   assert.equal(getCurrentAtk(s.players.player.monsters[3]!, s), 4);
 });
 
@@ -1126,7 +1126,7 @@ test('29. #48 Serpente da Cinza (baseAtk 4) deals 5 direct damage on empty oppon
   s.players.player.monsters[0] = mkMonster(48, 'player', 0, true);
   s = act(s, { type: 'ENTER_COMBAT', player: 'player' });
   s = act(s, { type: 'DECLARE_ATTACK', player: 'player', col: 0 });
-  assert.equal(s.players.ai.pv, 15);
+  assert.equal(s.players.ai.pv, 35);
 });
 
 // ============================================================================
@@ -1142,7 +1142,7 @@ test('30. Player attacking empty column deals full combat ATK (base and boosted)
   recalculateContinuousModifiers(s);
   s = act(s, { type: 'ENTER_COMBAT', player: 'player' });
   s = act(s, { type: 'DECLARE_ATTACK', player: 'player', col: 0 });
-  assert.equal(s.players.ai.pv, 13);
+  assert.equal(s.players.ai.pv, 33);
 });
 
 test('31. AI attacking empty column deals full combat ATK to Player', () => {
@@ -1150,7 +1150,7 @@ test('31. AI attacking empty column deals full combat ATK to Player', () => {
   s.players.ai.monsters[2] = mkMonster(4, 'ai', 2, true); // Sentinela 5 ATK
   s = act(s, { type: 'ENTER_COMBAT', player: 'ai' });
   s = act(s, { type: 'DECLARE_ATTACK', player: 'ai', col: 2 });
-  assert.equal(s.players.player.pv, 15);
+  assert.equal(s.players.player.pv, 35);
 });
 
 test('32. Empty-column damage reduction (#61 -3) subtracts cleanly from full combat ATK', () => {
@@ -1166,7 +1166,7 @@ test('32. Empty-column damage reduction (#61 -3) subtracts cleanly from full com
     player: 'ai',
     handInstanceId: handId(s, 'ai', 61),
   });
-  assert.equal(s.players.ai.pv, 16); // 20 - (7 - 3) = 16!
+  assert.equal(s.players.ai.pv, 36); // 40 - (7 - 3) = 36!
 });
 
 test('33. AI prioritizes direct attack on empty column when full combat ATK secures lethal', () => {
@@ -1257,7 +1257,7 @@ test('38. #22 Pira de Cinzas strictly caps at 2 ash counters and triggers detona
   s = act(s, { type: 'ENTER_COMBAT', player: 'player' });
   s = act(s, { type: 'DECLARE_ATTACK', player: 'player', col: 0 });
   assert.equal(s.players.player.spells[0], null);
-  assert.equal(s.players.ai.pv, 14); // 20 - 3(diff) - 1(#47 vs ATK<=3) - 2(Pira) = 14
+  assert.equal(s.players.ai.pv, 34); // 40 - 3(diff) - 1(#47 vs ATK<=3) - 2(Pira) = 34
 });
 
 test('39. #102 Muda and #103 Bosque cap strictly at 3 growth counters', () => {
@@ -1347,10 +1347,10 @@ test('44. Guided tutorial covers all 11 mandatory topics across 12 ordered steps
   assert.deepEqual(TUTORIAL_STEPS.map((s) => s.id), expectedIds);
 });
 
-test('45. createTutorialMatch initializes a legal real-engine GameState with 20 PV and real catalog cards', () => {
+test('45. createTutorialMatch initializes a legal real-engine GameState with 40 PV and real catalog cards', () => {
   const s = createTutorialMatch();
-  assert.equal(s.players.player.pv, 20);
-  assert.equal(s.players.ai.pv, 20);
+  assert.equal(s.players.player.pv, 40);
+  assert.equal(s.players.ai.pv, 40);
   assert.equal(s.phase, 'action');
   assert.equal(s.activePlayer, 'player');
   for (const c of s.players.player.hand) {

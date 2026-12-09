@@ -531,7 +531,7 @@ export const CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Requer controlar ao menos 1 Invocação aliada equipada. Restaure 2 PV (ou 3 PV com 2+ equipadas; máx. 20).',
+      'Requer controlar ao menos 1 Invocação aliada equipada. Restaure 2 PV (ou 3 PV com 2+ equipadas; máx. 40).',
     flavorText:
       'Entre um estrondo e outro, aperta-se a correia e volta-se à linha.',
     roleSummary: 'Restaura 2 PV (3 PV com 2+ equipadas)',
@@ -1653,7 +1653,7 @@ export const CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Se não controlar nenhum Herói em campo, restaure 2 PV (máx. 20).',
+      'Se não controlar nenhum Herói em campo, restaure 2 PV (máx. 40).',
     flavorText:
       'Longe da sombra dos colossos, os caçadores ainda encontram um instante de paz.',
     roleSummary: '+2 PV sem Herói aliado em campo',
@@ -1796,7 +1796,7 @@ export const CARDS: CardDefinition[] = [
     triggerText:
       'Quando um efeito inimigo for aplicar uma penalidade de ATK a uma Invocação aliada de Orun (ATK base 6+).',
     effectText:
-      'Cancele a penalidade no alvo escolhido. Em contrapartida, o oponente ganha 2 PV (máx. 20). (Máx. 1 por evento.)',
+      'Cancele a penalidade no alvo escolhido. Em contrapartida, o oponente ganha 2 PV (máx. 40). (Máx. 1 por evento.)',
     flavorText:
       'A pedra aceita a dívida, desde que sua forma permaneça intacta.',
     roleSummary: 'Resposta: anula penalidade em Orun 6+; inimigo +2 PV',

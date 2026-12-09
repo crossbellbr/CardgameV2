@@ -232,9 +232,9 @@ test('Response #57, #60, #62 strictly resolve WITHOUT auto-fallback if chosen co
   s62.players.ai.monsters[2] = null;
   s62.pending.consecutivePasses = 1;
   const resolved62 = dispatchAction(s62, { type: 'PASS_RESPONSE', player: 'ai' }).state;
-  // Lobo (4) must STILL be in col 0 (no auto-fallback!), and Aprendiz (2) lost to Touro (5): 3 diff + 1 Touro bonus = 4 PV lost -> 16 PV
+  // Lobo (4) must STILL be in col 0 (no auto-fallback!), and Aprendiz (2) lost to Touro (5): 3 diff + 1 Touro bonus = 4 PV lost -> 36 PV
   assert.equal(resolved62.players.ai.monsters[0]?.cardId, 38);
-  assert.equal(resolved62.players.ai.pv, 16);
+  assert.equal(resolved62.players.ai.pv, 36);
   assert.ok(resolved62.players.ai.discard.some((c) => c.cardId === 62));
 
   // Test #60 Juramento do Monólito: chosen swap col 2 becomes empty while col 0 is occupied -> MUST NOT fallback to col 0
@@ -311,9 +311,9 @@ test('Responses #58 Véu de Cinzas, #61 Instinto de Sobrevivência, and max 1 co
   }).state;
   assert.equal(state.players.player.monsters[0], null);
   assert.equal(state.players.ai.monsters[0]?.cardId, 38);
-  assert.equal(state.players.player.pv, 18);
+  assert.equal(state.players.player.pv, 38);
 
-  // Test #61 Instinto de Sobrevivência on empty board attack: Grifo (6) direct = 6 -> reduced by 3 to 3 (20 -> 17)
+  // Test #61 Instinto de Sobrevivência on empty board attack: Grifo (6) direct = 6 -> reduced by 3 to 3 (40 -> 37)
   let s61 = createMatch({
     playerDeck: makeFillerDeck(),
     aiDeck: makeFillerDeck(),
@@ -335,7 +335,7 @@ test('Responses #58 Véu de Cinzas, #61 Instinto de Sobrevivência, and max 1 co
     player: 'ai',
     handInstanceId: handId(s61, 'ai', 61),
   }).state;
-  assert.equal(s61.players.ai.pv, 17);
+  assert.equal(s61.players.ai.pv, 37);
 });
 
 test('Opponent #49 Terreno Instável opens Response window for #59 Lastro de Basalto (+2 PV to opponent, cancels -1 ATK)', () => {
@@ -347,7 +347,7 @@ test('Opponent #49 Terreno Instável opens Response window for #59 Lastro de Bas
     seed: 108,
     forceFirstPlayer: 'player',
   });
-  state.players.player.pv = 15; // below 20 so +2 PV heal is observable
+  state.players.player.pv = 15; // below 40 so +2 PV heal is observable
   forceHand(state, 'player', [49]); // Terreno Instável (no monster <=4 in hand after playing it)
   forceHand(state, 'ai', [25, 59]); // Titã de Obsidiana (7, Orun 6+), Lastro de Basalto (#59)
 
@@ -448,7 +448,7 @@ test('Unified sacrificeMonster: #37 draws on effect sacrifice too; #05 Aprendiz 
     player: 'player',
     optionId: 'deal-1',
   }).state;
-  assert.equal(state.players.ai.pv, 19);
+  assert.equal(state.players.ai.pv, 39);
 });
 
 test('#17 Rastreador de Brasas triggers move prompt on tie when saved by #34 Muralha de Pedra', () => {
@@ -711,7 +711,7 @@ test('LIFO stack resolution with 2 distinct Response cards (#62 then #58) and va
   assert.equal(state.players.ai.monsters[1]?.cardId, 38);
   assert.equal(state.players.ai.monsters[0]?.cardId, 5);
   assert.equal(state.players.player.monsters[1], null);
-  assert.equal(state.players.player.pv, 18);
+  assert.equal(state.players.player.pv, 38);
 
   // Also test valid #60 Juramento do Monólito swap preserving equipment
   let s60 = createMatch({

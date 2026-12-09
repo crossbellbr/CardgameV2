@@ -26,6 +26,7 @@ import {
   isSpellZoneLocked,
   isTransformConditionMet,
   isTreeSpell,
+  MAX_PV,
   validateAction,
 } from './engine';
 import {
@@ -830,7 +831,7 @@ function decideAiActionPhase(state: GameState, aiId: PlayerId): GameAction {
       }
       case 11: {
         // Reparo de Campo: use when missing >= 2 PV
-        if (ps.pv <= 18) {
+        if (ps.pv <= MAX_PV - 2) {
           return { type: 'ACTIVATE_SPELL', player: aiId, handInstanceId: inst.instanceId };
         }
         break;
@@ -838,7 +839,7 @@ function decideAiActionPhase(state: GameState, aiId: PlayerId): GameAction {
       case 54: {
         // Fôlego do Caçador: use when missing >= heal PV
         const heal54 = getExperimentParam(state, 'c54_pv_heal', 2);
-        if (ps.pv <= 20 - heal54) {
+        if (ps.pv <= MAX_PV - heal54) {
           return { type: 'ACTIVATE_SPELL', player: aiId, handInstanceId: inst.instanceId };
         }
         break;
@@ -1261,7 +1262,7 @@ function decideAiActionPhase(state: GameState, aiId: PlayerId): GameAction {
       }
       case 118: {
         // Laço de Amparo: place leave-field heal on ally likely to trade/die
-        if (ps.pv <= 18) {
+        if (ps.pv <= MAX_PV - 2) {
           const targetCol =
             COLUMNS.find((c) => ps.monsters[c] && opp.monsters[c] && getCurrentAtk(opp.monsters[c]!, state) >= getCurrentAtk(ps.monsters[c]!, state)) ??
             COLUMNS.find((c) => ps.monsters[c] !== null);
@@ -1283,7 +1284,7 @@ function decideAiActionPhase(state: GameState, aiId: PlayerId): GameAction {
         const healBase140 = getExperimentParam(state, 'c140_pv_heal_base', 2);
         const healPira140 = getExperimentParam(state, 'c140_pv_heal_pira', 3);
         const hasPira2 = ps.spells.some((s) => s?.cardId === 22 && getCounterCount(s, 'ash') >= piraMin140);
-        if (ps.pv <= 20 - (hasPira2 ? healPira140 : healBase140)) {
+        if (ps.pv <= MAX_PV - (hasPira2 ? healPira140 : healBase140)) {
           return { type: 'ACTIVATE_SPELL', player: aiId, handInstanceId: inst.instanceId };
         }
         break;

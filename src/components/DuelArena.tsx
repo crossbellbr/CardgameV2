@@ -72,6 +72,7 @@ import {
   isSpellZoneLocked,
   isTransformConditionMet,
   isTreeSpell,
+  MAX_PV,
 } from '../engine/engine';
 import { formatCounterGroupLabel, getCounterCount, getCounterGroups } from '../engine/counters';
 import { decideAiAction } from '../engine/ai';
@@ -162,7 +163,9 @@ interface DuelArenaProps {
   onRestartMatch: () => void;
   onExitToMenu: () => void;
   isTutorial?: boolean;
+  isOnboardingTutorial?: boolean;
   onCompleteTutorial?: () => void;
+  onSkipTutorial?: () => void;
 }
 
 type HoveredCardPreview =
@@ -255,7 +258,9 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
   onRestartMatch,
   onExitToMenu,
   isTutorial = false,
+  isOnboardingTutorial = false,
   onCompleteTutorial,
+  onSkipTutorial,
 }) => {
   const getFinishForOwner = useCallback(
     (owner: PlayerId | null | undefined, cardId: number): ActiveCardFinish => {
@@ -3318,6 +3323,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
               deckName={ai.deckName}
               subtitle={opponentSubtitle}
               pv={ai.pv}
+              maxPv={MAX_PV}
               normalSummonsUsed={ai.normalSummonsUsed}
               maxNormalSummons={ai.maxNormalSummons}
               bonusActionUsed={ai.bonusActionUsed}
@@ -3458,7 +3464,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
                 <div className="min-w-0 space-y-0.5">
                   <div className="flex items-center gap-2 text-[10px] uppercase tracking-[0.16em] text-[#E8C587] font-display font-bold">
                     <span>
-                      Tutorial {TUTORIAL_STEPS[tutorialStepIndex].stepNumber}/{TUTORIAL_STEPS.length}
+                      {isOnboardingTutorial ? 'Primeiro Acesso · ' : ''}Tutorial {TUTORIAL_STEPS[tutorialStepIndex].stepNumber}/{TUTORIAL_STEPS.length}
                     </span>
                     <span className="text-[#8E877A]">·</span>
                     <span className="text-[#A9CDC6]">
@@ -3474,6 +3480,11 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
                   <p className="text-[#9E9688] text-[10.5px] leading-snug">
                     {TUTORIAL_STEPS[tutorialStepIndex].detail}
                   </p>
+                  {isOnboardingTutorial && (
+                    <p className="text-[#A9CDC6] text-[10px] leading-snug pt-0.5">
+                      Após concluir o tutorial, você escolherá seu Deck Inicial. Já conhece o jogo? Clique em &ldquo;Ignorar Tutorial&rdquo;.
+                    </p>
+                  )}
                   {tutorialHint && (
                     <p
                       data-testid="tutorial-hint-text"
@@ -3511,14 +3522,25 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
                     >
                       Reiniciar
                     </button>
-                    <button
-                      type="button"
-                      data-testid="tutorial-exit-btn"
-                      onClick={onExitToMenu}
-                      className="px-2 py-0.5 rounded-[3px] bg-[#181C24] hover:bg-[#232935] border border-white/15 text-[10px] text-[#CFC7B7] cursor-pointer"
-                    >
-                      Sair
-                    </button>
+                    {isOnboardingTutorial ? (
+                      <button
+                        type="button"
+                        data-testid="tutorial-skip-btn"
+                        onClick={onSkipTutorial ?? onCompleteTutorial ?? onExitToMenu}
+                        className="px-2.5 py-0.5 rounded-[3px] bg-[#221A12] hover:bg-[#312519] border border-[#C8A46B]/65 text-[10px] font-semibold text-[#F2D59B] cursor-pointer"
+                      >
+                        Ignorar Tutorial
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        data-testid="tutorial-exit-btn"
+                        onClick={onExitToMenu}
+                        className="px-2 py-0.5 rounded-[3px] bg-[#181C24] hover:bg-[#232935] border border-white/15 text-[10px] text-[#CFC7B7] cursor-pointer"
+                      >
+                        Sair
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>
@@ -3876,6 +3898,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
             name={player.name}
             deckName={player.deckName}
             pv={player.pv}
+            maxPv={MAX_PV}
             normalSummonsUsed={player.normalSummonsUsed}
             maxNormalSummons={player.maxNormalSummons}
             bonusActionUsed={player.bonusActionUsed}
@@ -5132,10 +5155,16 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
               )}
               <button
                 type="button"
-                onClick={onExitToMenu}
+                onClick={
+                  isOnboardingTutorial
+                    ? (onSkipTutorial ?? onCompleteTutorial ?? onExitToMenu)
+                    : onExitToMenu
+                }
                 className="w-full py-2 text-xs text-[#A8A092] hover:text-[#F4EFE4] cursor-pointer"
               >
-                Voltar ao Menu Inicial
+                {isOnboardingTutorial
+                  ? 'Ignorar Tutorial e Escolher Deck'
+                  : 'Voltar ao Menu Inicial'}
               </button>
             </div>
           </div>
@@ -5244,10 +5273,14 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
               )}
               <button
                 type="button"
-                onClick={onExitToMenu}
+                onClick={
+                  isOnboardingTutorial
+                    ? (onCompleteTutorial ?? onExitToMenu)
+                    : onExitToMenu
+                }
                 className="py-3 bg-[#1B2028] hover:bg-[#252C37] border border-white/18 text-xs font-semibold text-[#F4EFE4] cursor-pointer"
               >
-                Menu Inicial
+                {isOnboardingTutorial ? 'Escolher Deck Inicial' : 'Menu Inicial'}
               </button>
             </div>
           </div>

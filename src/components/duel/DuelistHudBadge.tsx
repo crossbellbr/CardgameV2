@@ -62,7 +62,7 @@ export const DuelistHudBadge: React.FC<DuelistHudBadgeProps> = ({
   deckName,
   subtitle,
   pv,
-  maxPv = 20,
+  maxPv = 40,
   normalSummonsUsed,
   maxNormalSummons,
   bonusActionUsed,
@@ -77,8 +77,8 @@ export const DuelistHudBadge: React.FC<DuelistHudBadgeProps> = ({
   const [imgErr, setImgErr] = useState(false);
   const clampedMax = Math.max(1, maxPv);
   const fillPct = Math.max(0, Math.min(100, (pv / clampedMax) * 100));
-  const isCritical = pv <= 5;
-  const isLow = pv <= 10 && pv > 5;
+  const isCritical = pv <= Math.round(clampedMax * 0.25);
+  const isLow = pv <= Math.round(clampedMax * 0.5) && !isCritical;
   const summonsLeft = Math.max(0, maxNormalSummons - normalSummonsUsed);
 
   const activeAccentBorder =

@@ -80,6 +80,7 @@ export interface UserSettings {
 
 export interface SaveData {
   version: number;
+  tutorialCompleted: boolean;
   onboardingCompleted: boolean;
   claimedStarterDeckId: string | null;
   points: number;
@@ -139,6 +140,7 @@ export function createDefaultSave(starterDeckId?: string): SaveData {
 
   return {
     version: SAVE_SCHEMA_VERSION,
+    tutorialCompleted: Boolean(validStarter),
     onboardingCompleted: Boolean(validStarter),
     claimedStarterDeckId: validStarter ?? null,
     points: INITIAL_POINTS,
@@ -166,6 +168,18 @@ export function createDefaultSave(starterDeckId?: string): SaveData {
 }
 
 /**
+ * Marks the initial guided tutorial as completed (or intentionally skipped by an experienced player).
+ * Idempotent: returns the existing save untouched if already marked.
+ */
+export function markTutorialCompleted(save: SaveData): SaveData {
+  if (save.tutorialCompleted) return save;
+  return {
+    ...save,
+    tutorialCompleted: true,
+  };
+}
+
+/**
  * Claims the initial starter deck collection on first access.
  * Idempotent: if onboarding was already completed, returns the existing save untouched.
  */
@@ -175,6 +189,7 @@ export function claimInitialStarterDeck(save: SaveData, starterDeckId: string): 
   return {
     ...save,
     version: SAVE_SCHEMA_VERSION,
+    tutorialCompleted: true,
     onboardingCompleted: true,
     claimedStarterDeckId: chosenId,
     collection: buildStarterCollection(chosenId),
@@ -249,6 +264,10 @@ export function sanitizeSaveWithWarnings(raw: unknown): ParsedSaveResult | null 
         ? STARTER_DECKS[0].id
         : null;
   }
+
+  const tutorialCompleted =
+    onboardingCompleted ||
+    (obj.tutorialCompleted !== undefined ? Boolean(obj.tutorialCompleted) : false);
 
   // Strictly validate every custom deck against GDD rules AND real owned collection.
   const validCustomDecks: DeckDefinition[] = [];
@@ -602,6 +621,7 @@ export function sanitizeSaveWithWarnings(raw: unknown): ParsedSaveResult | null 
 
   const save: SaveData = {
     version: SAVE_SCHEMA_VERSION,
+    tutorialCompleted,
     onboardingCompleted,
     claimedStarterDeckId,
     points: Math.floor(obj.points),

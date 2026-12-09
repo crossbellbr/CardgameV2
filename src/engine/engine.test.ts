@@ -5,6 +5,7 @@ import {
   createMatch,
   dispatchAction,
   getCurrentAtk,
+  MAX_PV,
   recalculateContinuousModifiers,
   validateAction,
 } from './engine';
@@ -27,7 +28,7 @@ function forceHand(state: GameState, player: 'player' | 'ai', cardIds: number[])
   }));
 }
 
-test('setup: 20 PV, 7 initial + 1 first-turn draw = 8 for first player, 2nd player gets 2 normal summons', () => {
+test('setup: 40 PV (MAX_PV), 7 initial + 1 first-turn draw = 8 for first player, 2nd player gets 2 normal summons', () => {
   const state = createMatch({
     playerDeck: STARTER_DECKS[0].cards,
     aiDeck: STARTER_DECKS[1].cards,
@@ -36,8 +37,9 @@ test('setup: 20 PV, 7 initial + 1 first-turn draw = 8 for first player, 2nd play
     seed: 123,
     forceFirstPlayer: 'player',
   });
-  assert.equal(state.players.player.pv, 20);
-  assert.equal(state.players.ai.pv, 20);
+  assert.equal(MAX_PV, 40);
+  assert.equal(state.players.player.pv, 40);
+  assert.equal(state.players.ai.pv, 40);
   assert.equal(state.players.player.hand.length, 8); // 7 initial + 1 turn-1 draw
   assert.equal(state.players.ai.hand.length, 7);
   assert.equal(state.players.player.maxNormalSummons, 1);
@@ -89,7 +91,7 @@ test('combat prep, empty column full ATK, occupied diff damage, and tie dual des
   // Touro (5) attacks empty Col 1 -> full 5 direct damage (even though AI has monster in Col 2!)
   state = dispatchAction(state, { type: 'ENTER_COMBAT', player: 'player' }).state;
   state = dispatchAction(state, { type: 'DECLARE_ATTACK', player: 'player', col: 0 }).state;
-  assert.equal(state.players.ai.pv, 15);
+  assert.equal(state.players.ai.pv, 35);
   assert.equal(state.activePlayer, 'ai'); // Turn finishes automatically after last combat column
 
   // Tie test: summon Touro (5) on Col 1 for AI, survive player turn, attack Touro (5) -> both destroyed, 0 diff PV
@@ -216,7 +218,7 @@ test('cumulative damage reduction: Tartaruga Couraçada (#45) + Placa de Têmper
   state = dispatchAction(state, { type: 'ENTER_COMBAT', player: 'player' }).state;
   state = dispatchAction(state, { type: 'DECLARE_ATTACK', player: 'player', col: 0 }).state;
   assert.equal(state.players.player.monsters[0], null); // still destroyed
-  assert.equal(state.players.player.pv, 19); // 20 - 1 = 19!
+  assert.equal(state.players.player.pv, 39); // 40 - 1 = 39!
 });
 
 test('Response Card LIFO window: Contrapeso da Forja (#56) flips battle', () => {
@@ -267,7 +269,7 @@ test('Response Card LIFO window: Contrapeso da Forja (#56) flips battle', () => 
   // Lobo becomes 6 combat ATK vs Touro 5 -> Touro destroyed, player loses 1 PV!
   assert.equal(state.players.player.monsters[1], null);
   assert.equal(state.players.ai.monsters[1]?.cardId, 38);
-  assert.equal(state.players.player.pv, 19);
+  assert.equal(state.players.player.pv, 39);
 });
 
 test('Generic spell recycling (RECYCLE_SPELL) is permanently removed from state and validation', () => {
@@ -314,7 +316,7 @@ test('Titã de Obsidiana (#25) + Oferenda de Rocha (#35) cancels 2 PV loss only'
     col: 0,
   }).state;
   // Player did NOT lose 2 PV, but AI STILL drew 1 card!
-  assert.equal(state.players.player.pv, 20);
+  assert.equal(state.players.player.pv, 40);
   assert.equal(state.players.ai.hand.length, aiHandBefore + 1);
 });
 
@@ -401,7 +403,7 @@ test('Pira de Cinzas (#22) counts simultaneous tie destruction as 2 and triggers
   state = dispatchAction(state, { type: 'ENTER_COMBAT', player: 'player' }).state;
   state = dispatchAction(state, { type: 'DECLARE_ATTACK', player: 'player', col: 0 }).state;
   assert.equal(state.players.player.spells[0], null);
-  assert.equal(state.players.ai.pv, 18); // exactly -2 PV once!
+  assert.equal(state.players.ai.pv, 38); // exactly -2 PV once!
 });
 
 test('full deterministic AI-vs-AI match completes cleanly without deadlocks or errors', () => {
@@ -429,4 +431,24 @@ test('full deterministic AI-vs-AI match completes cleanly without deadlocks or e
   }
   assert.ok(state.outcome !== null, 'Match did not conclude within 400 steps');
   assert.ok(['player_win', 'ai_win', 'draw'].includes(state.outcome));
+});
+
+test('healing effects cap strictly at MAX_PV (40) and do not overflow above 40', () => {
+  let state = createMatch({
+    playerDeck: STARTER_DECKS[3].cards,
+    aiDeck: STARTER_DECKS[0].cards,
+    playerDeckName: 'Seiva',
+    aiDeckName: 'Ferrúneos',
+    seed: 901,
+    forceFirstPlayer: 'player',
+  });
+  state.players.player.pv = 39;
+  forceHand(state, 'player', [54]); // Fôlego do Caçador (+2 PV, máx. 40, sem Herói aliado)
+  const res = dispatchAction(state, {
+    type: 'ACTIVATE_SPELL',
+    player: 'player',
+    handInstanceId: state.players.player.hand[0].instanceId,
+  });
+  assert.equal(res.error, undefined);
+  assert.equal(res.state.players.player.pv, 40);
 });

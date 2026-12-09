@@ -136,7 +136,7 @@ test('#22 Pira de Cinzas consumes itself at 2 counters and deals 2 PV damage', (
     s.players.player.discard.some((c) => c.cardId === 22),
     'Pira sent to controller discard'
   );
-  assert.equal(s.players.ai.pv, 14, '20 - 3 combat diff - 1 Touro bonus - 2 Pira detonation = 14');
+  assert.equal(s.players.ai.pv, 34, '40 - 3 combat diff - 1 Touro bonus - 2 Pira detonation = 34');
 });
 
 test('#49 Terreno Instável penalizes ONLY enemy Invocations entering/moving into column', () => {
@@ -175,7 +175,7 @@ test('#50 Fosso de Espinhos deals 1 PV to enemy attacker with ATK <= 5 and NOT A
   forceHand(s5, 'ai', []);
   s5 = act(s5, { type: 'ENTER_COMBAT', player: 'ai' });
   s5 = act(s5, { type: 'DECLARE_ATTACK', player: 'ai', col: 0 });
-  assert.equal(s5.players.ai.pv, 19, '#50 penalizes ATK 5 attacker controller by 1 PV');
+  assert.equal(s5.players.ai.pv, 39, '#50 penalizes ATK 5 attacker controller by 1 PV');
 
   // ATK 6 attacker into empty column with #50 Fosso -> AI loses 0 PV
   let s6 = makeMatch(9204, 'ai');
@@ -185,7 +185,7 @@ test('#50 Fosso de Espinhos deals 1 PV to enemy attacker with ATK <= 5 and NOT A
   forceHand(s6, 'ai', []);
   s6 = act(s6, { type: 'ENTER_COMBAT', player: 'ai' });
   s6 = act(s6, { type: 'DECLARE_ATTACK', player: 'ai', col: 0 });
-  assert.equal(s6.players.ai.pv, 20, '#50 does NOT penalize ATK 6 attacker controller');
+  assert.equal(s6.players.ai.pv, 40, '#50 does NOT penalize ATK 6 attacker controller');
 });
 
 test('#102 Muda da Árvore-Mãe grants +1 same column at 1+ and adjacent ONLY at 3+ counters', () => {

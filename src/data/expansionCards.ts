@@ -213,7 +213,7 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     hasPermanentSeal: false,
     effectText:
       'Ao entrar em campo: até 2 Invocações inimigas recebem -1 ATK no próximo combate deste turno.\nSe entrou por Transformar de Cria de Quimera: pode também Reposicionar duas Invocações aliadas adjacentes.',
-    downsideText: 'Ao entrar em campo: o oponente ganha 2 PV (máx. 20).',
+    downsideText: 'Ao entrar em campo: o oponente ganha 2 PV (máx. 40).',
     flavorText:
       'Não escolheu uma única natureza. Aprendeu a carregar todas sem pertencer inteiramente a nenhuma.',
     roleSummary: 'Herói · Enfraquece até 2 inimigas; Reposiciona se transformada',
@@ -401,7 +401,7 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      '1× por turno, quando outra Invocação Companhia do Elo aliada entrar em campo, escolha:\n• Ela recebe +1 ATK no próximo combate da Invocação; ou\n• Restaure 1 PV (máx. 20).',
+      '1× por turno, quando outra Invocação Companhia do Elo aliada entrar em campo, escolha:\n• Ela recebe +1 ATK no próximo combate da Invocação; ou\n• Restaure 1 PV (máx. 40).',
     downsideText:
       'Início da sua Fase Final: se não controlar outra Invocação aliada, perca 2 PV.',
     flavorText:
@@ -637,7 +637,7 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Ao entrar em campo adjacente a outra Invocação Companhia: restaure 1 PV (máx. 20) e esta carta recebe +1 ATK no próximo combate da Invocação.',
+      'Ao entrar em campo adjacente a outra Invocação Companhia: restaure 1 PV (máx. 40) e esta carta recebe +1 ATK no próximo combate da Invocação.',
     flavorText:
       'Carrega mais do que a carroça poderia. Recusa-se a partir enquanto alguém ainda estiver cansado.',
     roleSummary: '6 ATK; cura 1 PV e +1 ATK de combate se acompanhada',
@@ -928,7 +928,7 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Ao entrar por Transformar: restaure 1 PV por Árvore Permanente aliada com 2+ marcadores de Crescimento (máx. 2 PV; limite 20).\nInvocação Normal: restaure 1 PV se controlar uma Árvore.',
+      'Ao entrar por Transformar: restaure 1 PV por Árvore Permanente aliada com 2+ marcadores de Crescimento (máx. 2 PV; limite 40).\nInvocação Normal: restaure 1 PV se controlar uma Árvore.',
     flavorText:
       'O botão que guardava uma gota tornou-se a flor que devolve a chuva à terra.',
     roleSummary: 'Cura até +2 PV transformada (+1 PV normal)',
@@ -981,7 +981,7 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     hasPermanentSeal: false,
     effectText:
       'Ao entrar em campo: adicione 1 marcador de Crescimento em cada Árvore Permanente aliada abaixo do limite.\nEscolha 1 coluna: Invocações da Seiva aliadas ali recebem +1 ATK em combate até o fim do turno.',
-    downsideText: 'Ao entrar em campo: o oponente ganha 2 PV (máx. 20).',
+    downsideText: 'Ao entrar em campo: o oponente ganha 2 PV (máx. 40).',
     flavorText:
       'Não é a árvore mais antiga. É a lembrança viva de que a floresta ainda pode começar outra vez.',
     roleSummary: 'Herói · Acelera todas as Árvores e reforça 1 coluna',
@@ -1033,7 +1033,7 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     hasPermanentSeal: false,
     counterRules: [{ typeId: 'growth', max: 3, overflowBehavior: 'clamp' }],
     effectText:
-      'Crescimento (máx. 3). Início da sua Fase de Ação: +1 marcador.\n• 1+ marcador: aliadas aqui têm +1 ATK em combate.\n• 3 marcadores: estende às colunas adjacentes e restaure 1 PV no início da sua Fase de Ação (máx. 20).\nATK não acumula com outra cópia.',
+      'Crescimento (máx. 3). Início da sua Fase de Ação: +1 marcador.\n• 1+ marcador: aliadas aqui têm +1 ATK em combate.\n• 3 marcadores: estende às colunas adjacentes e restaure 1 PV no início da sua Fase de Ação (máx. 40).\nATK não acumula com outra cópia.',
     flavorText: 'A primeira raiz não procura o céu. Procura um lugar onde possa permanecer.',
     roleSummary: 'Árvore (Crescimento máx. 3): +1 ATK em combate e cura 1 PV',
     visualProfile: 'mother-sapling-rings',
@@ -1446,7 +1446,7 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Escolha 1 Invocação aliada: até o fim do turno, se ela sair do campo por destruição ou sacrifício, restaure 1 PV (máx. 20).',
+      'Escolha 1 Invocação aliada: até o fim do turno, se ela sair do campo por destruição ou sacrifício, restaure 1 PV (máx. 40).',
     flavorText:
       'O som não chama quem partiu. Lembra aos que ficaram que ainda há um caminho de volta.',
     roleSummary: 'Marca aliada para restaurar 1 PV ao sair no turno',
@@ -1625,7 +1625,7 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     countsAsPermanent: true,
     hasPermanentSeal: false,
     effectText:
-      '1× por turno, início da sua Fase de Ação: se controlar 2+ Invocações aliadas, restaure 1 PV (máx. 20).',
+      '1× por turno, início da sua Fase de Ação: se controlar 2+ Invocações aliadas, restaure 1 PV (máx. 40).',
     flavorText: 'A água que nasce sob a raiz não pergunta quem tem sede.',
     roleSummary: 'Permanente: restaura 1 PV/turno com 2+ aliadas',
     visualProfile: 'sap-spring-roots',
@@ -2004,7 +2004,7 @@ export const EXPANSION_CARDS: CardDefinition[] = [
     countsAsPermanent: false,
     hasPermanentSeal: false,
     effectText:
-      'Requer controlar um Arqueiro da Vigília. Restaure 2 PV (ou 3 PV se controlar uma Pira de Cinzas com 2+ marcadores de Cinza; máx. 20).',
+      'Requer controlar um Arqueiro da Vigília. Restaure 2 PV (ou 3 PV se controlar uma Pira de Cinzas com 2+ marcadores de Cinza; máx. 40).',
     flavorText: 'Basta uma centelha teimosa para adiar a noite por mais um turno.',
     roleSummary: 'Requer Arqueiro Vigília: restaura 2 PV (3 com Pira 2+)',
     visualProfile: 'vigilia-last-ember-breath',

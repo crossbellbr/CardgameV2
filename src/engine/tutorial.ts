@@ -38,9 +38,9 @@ export const TUTORIAL_STEPS: readonly TutorialStepDefinition[] = [
     id: 'objective_pv',
     stepNumber: 1,
     totalSteps: 12,
-    title: 'Objetivo e Pontos de Vida (20 PV)',
+    title: 'Objetivo e Pontos de Vida (40 PV)',
     topicTag: 'Objetivo e PV',
-    instruction: 'Cada duelista começa com 20 PV. Vença reduzindo os PV do adversário a 0.',
+    instruction: 'Cada duelista começa com 40 PV. Vença reduzindo os PV do adversário a 0.',
     detail:
       'Estrela Oca não usa mana: todas as cartas são jogadas diretamente nas 4 colunas de combate.',
     kind: 'checkpoint',

@@ -97,10 +97,10 @@ export const ScenarioTab: React.FC<ScenarioTabProps> = ({
             <input
               type="number"
               min={1}
-              max={30}
+              max={60}
               value={ps.pv}
               onChange={(e) =>
-                updatePlayer(side, { pv: Math.max(0, Math.min(30, Number(e.target.value) || 0)) })
+                updatePlayer(side, { pv: Math.max(0, Math.min(60, Number(e.target.value) || 0)) })
               }
               className="w-16 px-2 py-1 bg-[#121418] border border-white/15 text-xs text-[#F4EFE4] tabular-nums focus:border-[#F2B45B] focus:outline-none"
             />
@@ -439,7 +439,7 @@ export const ScenarioTab: React.FC<ScenarioTabProps> = ({
                   phase: 'action',
                   player: {
                     name: 'Lado P1',
-                    pv: 20,
+                    pv: 40,
                     hand: [2, 7],
                     deck: [3, 4, 5, 6, 8, 9, 10, 11, 38, 40, 42, 43],
                     discard: [],
@@ -448,7 +448,7 @@ export const ScenarioTab: React.FC<ScenarioTabProps> = ({
                   },
                   ai: {
                     name: 'Lado P2',
-                    pv: 20,
+                    pv: 40,
                     hand: [15, 20],
                     deck: [16, 17, 18, 19, 21, 22, 23, 24, 38, 41, 44, 46],
                     discard: [],

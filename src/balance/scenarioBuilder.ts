@@ -66,8 +66,8 @@ function validatePlayerSpec(
 ): void {
   if (!Number.isFinite(ps.pv) || ps.pv <= 0) {
     errors.push(`${label}: PV inicial deve ser maior que 0 (atual: ${ps.pv}).`);
-  } else if (ps.pv > 20) {
-    warnings.push(`${label}: PV acima do teto oficial de 20 (${ps.pv}); efeitos de cura podem se comportar de forma atípica.`);
+  } else if (ps.pv > 40) {
+    warnings.push(`${label}: PV acima do teto oficial de 40 (${ps.pv}); efeitos de cura podem se comportar de forma atípica.`);
   }
 
   const { counts, heroCount, invalidIds } = collectPlayerCardCounts(ps);

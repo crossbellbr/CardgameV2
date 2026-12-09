@@ -28,6 +28,7 @@ import {
   claimInitialStarterDeck,
   createDefaultSave,
   loadSaveData,
+  markTutorialCompleted,
   MatchHistoryRecord,
   parseImportedSaveDetailed,
   PendingPackReveal,
@@ -80,6 +81,27 @@ interface ActiveMatchSession {
   roguelikeBonusAwarded?: number;
 }
 
+function createTutorialSession(): ActiveMatchSession {
+  return {
+    matchId: `tutorial-${Date.now()}-${Math.floor(Math.random() * 1e6)}`,
+    initialState: createTutorialMatch(),
+    opponentSubtitle: 'Partida Guiada · 11 Fundamentos',
+    isTutorial: true,
+  };
+}
+
+function hasSpecialStartupRoute(): boolean {
+  if (typeof window === 'undefined') return false;
+  const params = new URLSearchParams(window.location.search);
+  return (
+    params.get('lab') === '1' ||
+    params.get('balance') === '1' ||
+    params.get('art') === '1' ||
+    params.get('roguelike') === '1' ||
+    params.get('autostart') === '1'
+  );
+}
+
 export default function App() {
   const [save, setSave] = useState<SaveData>(() => loadSaveData());
   const saveRef = useRef<SaveData>(save);
@@ -88,7 +110,11 @@ export default function App() {
   const finishLockRef = useRef<boolean>(false);
 
   const [customArtMap, setCustomArtMap] = useState<Record<number, string>>({});
-  const [screen, setScreen] = useState<Screen>('title');
+  const shouldAutoBootTutorial =
+    !save.tutorialCompleted && !save.onboardingCompleted && !hasSpecialStartupRoute();
+  const [screen, setScreen] = useState<Screen>(() =>
+    shouldAutoBootTutorial ? 'duel' : 'title'
+  );
   const [transition, setTransition] = useState<ScreenTransitionState>({
     phase: 'idle',
     targetScreen: null,
@@ -96,7 +122,9 @@ export default function App() {
   });
   const transitionActiveRef = useRef(false);
   const transitionTimersRef = useRef<number[]>([]);
-  const [session, setSession] = useState<ActiveMatchSession | null>(null);
+  const [session, setSession] = useState<ActiveMatchSession | null>(() =>
+    shouldAutoBootTutorial ? createTutorialSession() : null
+  );
   const sessionRef = useRef<ActiveMatchSession | null>(session);
   sessionRef.current = session;
   const [deckErrorNotice, setDeckErrorNotice] = useState<string | null>(null);
@@ -280,19 +308,27 @@ export default function App() {
   const startTutorialMatch = useCallback(() => {
     if (transitionActiveRef.current) return;
     setDeckErrorNotice(null);
-    const matchId = `tutorial-${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
-    const initialState = createTutorialMatch();
-    const nextSession: ActiveMatchSession = {
-      matchId,
-      initialState,
-      opponentSubtitle: 'Partida Guiada · 11 Fundamentos',
-      isTutorial: true,
-    };
+    const nextSession = createTutorialSession();
     navigateToScreen('duel', {
       allowSameScreen: true,
       onCommit: () => {
         sessionRef.current = nextSession;
         setSession(nextSession);
+      },
+    });
+  }, [navigateToScreen]);
+
+  // Complete or skip initial guided tutorial -> marks tutorialCompleted and leads into starter deck selection (if not yet claimed)
+  const handleCompleteOrSkipTutorial = useCallback(() => {
+    setSave((prev) => {
+      const next = markTutorialCompleted(prev);
+      saveRef.current = next;
+      return next;
+    });
+    navigateToScreen('title', {
+      onCommit: () => {
+        sessionRef.current = null;
+        setSession(null);
       },
     });
   }, [navigateToScreen]);
@@ -428,11 +464,9 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Keep body data-state accurate outside DuelArena and reset document scroll on screen change
+  // Keep body data-state accurate and reset document scroll on screen change
   useEffect(() => {
-    if (screen !== 'duel') {
-      document.body.dataset.state = 'title';
-    }
+    document.body.dataset.state = screen === 'duel' ? 'playing' : 'title';
     window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
   }, [screen]);
 
@@ -787,6 +821,10 @@ export default function App() {
           }
         : undefined;
 
+      const isOnboardingTut = Boolean(
+        session.isTutorial && !save.tutorialCompleted && !save.onboardingCompleted
+      );
+
       return (
         <DuelArena
           matchId={session.matchId}
@@ -794,7 +832,9 @@ export default function App() {
           opponentSubtitle={session.opponentSubtitle}
           roguelikeContext={rlContext}
           isTutorial={Boolean(session.isTutorial)}
-          onCompleteTutorial={() => navigateToScreen('title')}
+          isOnboardingTutorial={isOnboardingTut}
+          onCompleteTutorial={handleCompleteOrSkipTutorial}
+          onSkipTutorial={handleCompleteOrSkipTutorial}
           customArtMap={customArtMap}
           playerUnlockedFinishes={save.unlockedCardFinishes}
           playerSelectedFinishes={save.selectedCardFinishes}
@@ -807,7 +847,9 @@ export default function App() {
           }
           onMatchFinished={handleMatchFinished}
           onRestartMatch={() => (session.isTutorial ? startTutorialMatch() : startNewDuel())}
-          onExitToMenu={() => navigateToScreen('title')}
+          onExitToMenu={() =>
+            isOnboardingTut ? handleCompleteOrSkipTutorial() : navigateToScreen('title')
+          }
         />
       );
     }
@@ -929,11 +971,15 @@ export default function App() {
           }}
           onClearCustomArt={handleClearCustomArt}
           onResetProgress={() => {
-            navigateToScreen('title', {
+            const fresh = createDefaultSave();
+            saveRef.current = fresh;
+            setSave(fresh);
+            const tutSession = createTutorialSession();
+            navigateToScreen('duel', {
+              allowSameScreen: true,
               onCommit: () => {
-                const fresh = createDefaultSave();
-                saveRef.current = fresh;
-                setSave(fresh);
+                sessionRef.current = tutSession;
+                setSession(tutSession);
               },
             });
           }}
@@ -1017,7 +1063,7 @@ export default function App() {
           deckErrorNotice={deckErrorNotice}
           onDismissDeckError={() => setDeckErrorNotice(null)}
         />
-        {!save.onboardingCompleted && (
+        {save.tutorialCompleted && !save.onboardingCompleted && (
           <StarterOnboardingOverlay
             customArtMap={customArtMap}
             reducedMotion={save.settings.reducedMotion}

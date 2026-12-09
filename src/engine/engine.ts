@@ -76,7 +76,7 @@ export {
 export const COLUMNS: ColumnIndex[] = [0, 1, 2, 3];
 export const MIN_ATK = 0;
 export const MAX_ATK = 10;
-const MAX_PV = 20;
+export const MAX_PV = 40;
 const INITIAL_HAND_SIZE = 7;
 const MAX_EVENT_BUDGET = 60;
 
@@ -3970,7 +3970,7 @@ function resolveMonsterEntrance(
           },
           {
             id: 'heal',
-            label: 'Restaurar 1 PV (máx. 20)',
+            label: 'Restaurar 1 PV (máx. 40)',
             cardId: 78,
           },
         ],
@@ -4518,7 +4518,7 @@ function resolveMonsterEntrance(
 
     case 71: {
       // Quimera das Muitas Formas (Herói de Miríades)
-      // Contrapartida: oponente ganha 2 PV (máx. 20)
+      // Contrapartida: oponente ganha 2 PV (máx. 40)
       changePv(state, oppId, 2, 71, 'Quimera das Muitas Formas (contrapartida)');
 
       const enemies = COLUMNS.map((c) => ({ col: c, m: opp.monsters[c] })).filter(

@@ -154,7 +154,7 @@ test('§6 synergy verification: #20 (Mago/Ladino) and #06 (Guerreiro/Guardião) 
     handInstanceId: 'h-20',
   });
   assert.equal(ok20.error, undefined);
-  assert.equal(ok20.state.players.ai.pv, 18);
+  assert.equal(ok20.state.players.ai.pv, 38);
 
   // #06 must NOT gain +2 ATK from a Ferrúneos spell (#09) alone
   let s6 = createMatch({
