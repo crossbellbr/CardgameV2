@@ -10,6 +10,7 @@ import {
   TestTube2,
 } from 'lucide-react';
 import { DeckDefinition, STARTER_DECKS } from '../data/cards';
+import { HollowStarEmblem } from './GameIcons';
 import { diffOverrides, ExperimentOverrides } from '../balance/experimentRegistry';
 import { AUDIT_PRESET_TABLE, starterToDeckSource } from '../balance/planBuilder';
 import { SimulationHandle, startLocalSimulation } from '../balance/runnerClient';
@@ -198,7 +199,7 @@ export const BalanceLabView: React.FC<BalanceLabViewProps> = ({ customDecks, onB
             <span>Menu Principal</span>
           </button>
           <div className="flex items-center gap-2.5">
-            <FlaskConical size={18} className="text-[#F2B45B]" />
+            <HollowStarEmblem size={24} className="shrink-0" />
             <div>
               <h1 className="font-display text-sm sm:text-base font-bold tracking-[0.08em] uppercase text-[#F4EFE4] leading-tight">
                 Laboratório de Balanceamento

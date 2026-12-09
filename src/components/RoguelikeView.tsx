@@ -19,7 +19,7 @@ import {
   RoguelikeRunState,
   RoguelikeRunSummary,
 } from '../engine/roguelike';
-import { ArchetypeCrest, PointsCoinIcon } from './GameIcons';
+import { ArchetypeCrest, HollowStarEmblem, PointsCoinIcon } from './GameIcons';
 
 interface RoguelikeViewProps {
   points: number;
@@ -128,8 +128,8 @@ export const RoguelikeView: React.FC<RoguelikeViewProps> = ({
             <span>Menu</span>
           </button>
           <div>
-            <div className="flex items-center gap-2">
-              <Compass size={17} className="text-[#F2B45B]" />
+            <div className="flex items-center gap-2.5">
+              <HollowStarEmblem size={24} className="shrink-0" />
               <h1 className="font-display text-xl font-bold text-[#F4EFE4]">
                 Jornada da Estrela Oca
               </h1>

@@ -7,38 +7,65 @@ interface IconProps {
   color?: string;
 }
 
-/** Custom inline SVG emblem for the game title (Hollow Star eclipse monolith). */
-export const HollowStarEmblem: React.FC<{ className?: string; size?: number }> = ({
+const hollowStarSpriteUrl = '/assets/images/hollow_star_sprite.png';
+
+/** Official game logo sprite for Estrela Oca (Hollow Star celestial emblem with transparent background). */
+export const HollowStarEmblem: React.FC<{
+  className?: string;
+  size?: number;
+  alt?: string;
+}> = ({
   className = '',
   size = 56,
-}) => (
-  <svg
-    width={size}
-    height={size}
-    viewBox="0 0 64 64"
-    fill="none"
-    className={className}
-    aria-hidden="true"
-  >
-    <circle cx="32" cy="32" r="28" stroke="#D6C9A7" strokeOpacity="0.28" strokeWidth="1" />
-    <circle cx="32" cy="32" r="22" stroke="#A85E32" strokeOpacity="0.55" strokeWidth="1.25" strokeDasharray="4 3" />
-    {/* Fractured 8-point hollow star */}
-    <path
-      d="M32 5 L36.5 22.5 L53 16 L41.5 29.5 L59 32 L41.5 34.5 L53 48 L36.5 41.5 L32 59 L27.5 41.5 L11 48 L22.5 34.5 L5 32 L22.5 29.5 L11 16 L27.5 22.5 Z"
-      fill="#1A1E24"
-      stroke="#D6C9A7"
-      strokeWidth="1.4"
-      strokeLinejoin="miter"
+  alt = 'Símbolo Estrela Oca',
+}) => {
+  const [failed, setFailed] = React.useState(false);
+
+  if (failed) {
+    return (
+      <svg
+        width={size}
+        height={size}
+        viewBox="0 0 64 64"
+        fill="none"
+        className={`inline-block shrink-0 select-none ${className}`}
+        aria-hidden="true"
+      >
+        <circle cx="32" cy="32" r="28" stroke="#D6C9A7" strokeOpacity="0.45" strokeWidth="1.2" />
+        <circle cx="32" cy="32" r="22" stroke="#A85E32" strokeOpacity="0.65" strokeWidth="1.25" strokeDasharray="4 3" />
+        <path
+          d="M32 5 L36.5 22.5 L53 16 L41.5 29.5 L59 32 L41.5 34.5 L53 48 L36.5 41.5 L32 59 L27.5 41.5 L11 48 L22.5 34.5 L5 32 L22.5 29.5 L11 16 L27.5 22.5 Z"
+          fill="#1A1E24"
+          stroke="#D6C9A7"
+          strokeWidth="1.4"
+          strokeLinejoin="miter"
+        />
+        <circle cx="32" cy="32" r="9.5" fill="none" stroke="#F2B45B" strokeWidth="1.6" />
+        <path d="M27 25 L37 39" stroke="#81A7A0" strokeWidth="1.2" strokeOpacity="0.85" />
+        <circle cx="32" cy="6" r="1.5" fill="#F2B45B" />
+        <circle cx="32" cy="58" r="1.5" fill="#F2B45B" />
+        <circle cx="6" cy="32" r="1.5" fill="#81A7A0" />
+        <circle cx="58" cy="32" r="1.5" fill="#81A7A0" />
+      </svg>
+    );
+  }
+
+  return (
+    <img
+      src={hollowStarSpriteUrl}
+      alt={alt}
+      width={size}
+      height={size}
+      loading="eager"
+      decoding="async"
+      draggable={false}
+      referrerPolicy="no-referrer"
+      onError={() => setFailed(true)}
+      style={{ width: `${size}px`, height: `${size}px` }}
+      className={`inline-block object-contain shrink-0 select-none pointer-events-none drop-shadow-[0_2px_8px_rgba(0,0,0,0.65)] ${className}`}
     />
-    {/* Hollow eclipse void */}
-    <circle cx="32" cy="32" r="9.5" fill="#0D0E11" stroke="#F2B45B" strokeWidth="1.5" />
-    <path d="M27 25 L37 39" stroke="#81A7A0" strokeWidth="1.2" strokeOpacity="0.85" />
-    <circle cx="32" cy="6" r="1.5" fill="#F2B45B" />
-    <circle cx="32" cy="58" r="1.5" fill="#F2B45B" />
-    <circle cx="6" cy="32" r="1.5" fill="#81A7A0" />
-    <circle cx="58" cy="32" r="1.5" fill="#81A7A0" />
-  </svg>
-);
+  );
+};
 
 /** Bespoke Archetype crest (Independent uses a neutral unaligned diamond mark — NEVER a 4th faction crest). */
 export const ArchetypeCrest: React.FC<{ archetype: Archetype; size?: number; className?: string }> = ({

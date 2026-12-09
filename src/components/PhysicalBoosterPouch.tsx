@@ -617,13 +617,16 @@ export const PhysicalBoosterPouch: React.FC<PhysicalBoosterPouchProps> = ({
         style={{ backgroundColor: '#5c5244', opacity: 0.22 }}
       />
       <div className="absolute inset-0 z-20 flex flex-col items-center justify-between py-12 px-5 text-center">
-        <div className="bg-[#0B0D12]/88 border border-[#6E5C45]/55 px-3 py-1.5">
-          <p className="font-display text-[9px] uppercase tracking-[0.26em] text-[#ECE2CE]">
-            Estrela Oca
-          </p>
-          <p className="text-[7.5px] uppercase tracking-[0.18em] text-[#A99D89]">
-            Duelo de Colunas
-          </p>
+        <div className="bg-[#0B0D12]/88 border border-[#6E5C45]/55 px-3 py-1.5 flex items-center gap-2">
+          <HollowStarEmblem size={16} />
+          <div className="text-left">
+            <p className="font-display text-[9px] uppercase tracking-[0.26em] text-[#ECE2CE]">
+              Estrela Oca
+            </p>
+            <p className="text-[7.5px] uppercase tracking-[0.18em] text-[#A99D89]">
+              Duelo de Colunas
+            </p>
+          </div>
         </div>
         <div className="bg-[#0B0D12]/90 border border-[#6E5C45]/50 px-3 py-2 max-w-[180px]">
           <p className="font-display text-[11px] font-semibold text-[#F2E9D8]">{cfg.shortTitle}</p>

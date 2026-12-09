@@ -7,7 +7,7 @@ import {
   STARTER_DECKS,
 } from '../data/cards';
 import { GameCard } from './GameCard';
-import { ArchetypeCrest } from './GameIcons';
+import { ArchetypeCrest, HollowStarEmblem } from './GameIcons';
 import { INITIAL_POINTS } from '../utils/storage';
 
 interface StarterOnboardingOverlayProps {
@@ -55,16 +55,21 @@ export const StarterOnboardingOverlay: React.FC<StarterOnboardingOverlayProps> =
         <div className="px-6 py-5 border-b border-[#2F3742] bg-gradient-to-b from-[#1A1F28] to-[#12151B]">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <p className="text-[11px] uppercase tracking-[0.26em] text-[#B89A67] font-semibold">
-                Primeiro Acesso · Estrela Oca
-              </p>
-              <h1
-                id="starter-onboarding-title"
-                className="font-display text-2xl sm:text-3xl font-bold text-[#EFE6D2] tracking-wide mt-1"
-              >
-                Escolha seu Deck Inicial de Coleção
-              </h1>
-              <p className="text-sm text-[#B7B0A2] mt-1.5 max-w-3xl leading-relaxed">
+              <div className="flex items-center gap-3.5">
+                <HollowStarEmblem size={38} className="shrink-0 drop-shadow-[0_4px_12px_rgba(0,0,0,0.8)]" />
+                <div>
+                  <p className="text-[11px] uppercase tracking-[0.26em] text-[#B89A67] font-semibold">
+                    Primeiro Acesso · Estrela Oca
+                  </p>
+                  <h1
+                    id="starter-onboarding-title"
+                    className="font-display text-2xl sm:text-3xl font-bold text-[#EFE6D2] tracking-wide mt-0.5"
+                  >
+                    Escolha seu Deck Inicial de Coleção
+                  </h1>
+                </div>
+              </div>
+              <p className="text-sm text-[#B7B0A2] mt-2 max-w-3xl leading-relaxed">
                 Somente as cartas do deck escolhido passam a compor sua{' '}
                 <span className="text-[#EFE6D2] font-medium">coleção inicial (18 cartas únicas · 30 cópias)</span>.
                 Os demais {STARTER_DECKS.length - 1} decks iniciais continuam{' '}

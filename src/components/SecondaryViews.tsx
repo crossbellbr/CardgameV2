@@ -2,7 +2,7 @@ import React, { useRef, useState } from 'react';
 import { ArrowLeft, BookOpen, Download, Trash2, Upload } from 'lucide-react';
 import type { KeywordId } from '../data/glossary';
 import { MatchHistoryRecord, SaveData, UserSettings } from '../utils/storage';
-import { PointsCoinIcon, ResponseReturnArrowIcon } from './GameIcons';
+import { HollowStarEmblem, PointsCoinIcon, ResponseReturnArrowIcon } from './GameIcons';
 import { GlossaryDirectory, KeywordText } from './KeywordText';
 
 export const TutorialView: React.FC<{ onBack: () => void; onStartGuidedTutorial?: () => void }> = ({
@@ -96,11 +96,14 @@ export const TutorialView: React.FC<{ onBack: () => void; onStartGuidedTutorial?
             <ArrowLeft size={15} />
             <span>Menu</span>
           </button>
-          <div>
-            <h1 className="font-display text-xl font-bold text-[#F4EFE4]">Manual Tático & Glossário</h1>
-            <p className="text-xs text-[#9C9588]">
-              Regras oficiais e vocabulário padronizado de Estrela Oca — Duelo de Colunas
-            </p>
+          <div className="flex items-center gap-2.5">
+            <HollowStarEmblem size={24} className="shrink-0" />
+            <div>
+              <h1 className="font-display text-xl font-bold text-[#F4EFE4]">Manual Tático & Glossário</h1>
+              <p className="text-xs text-[#9C9588]">
+                Regras oficiais e vocabulário padronizado de Estrela Oca — Duelo de Colunas
+              </p>
+            </div>
           </div>
         </div>
 

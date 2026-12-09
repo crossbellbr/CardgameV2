@@ -1,6 +1,7 @@
 import { CARDS, type Archetype, type CardCategory, type Rarity } from './cards';
 
 export const GENERATED_ASSETS = {
+  hollowStarSprite: '/src/assets/images/hollow_star_sprite.png',
   titleBackdrop: '/src/assets/images/title_hollow_star_1796445275422.jpg',
   arenaBoard: '/src/assets/images/arena_battle_board_1796445277589.jpg',
   cardBack: '/src/assets/images/card_back_hollow_star_1796445283098.jpg',

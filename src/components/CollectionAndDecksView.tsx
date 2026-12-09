@@ -39,7 +39,7 @@ import {
   resolvePlayerCardFinish,
 } from '../data/cardFinishes';
 import { GameCard } from './GameCard';
-import { ArchetypeCrest, HeroCrownIcon, RaritySealIcon } from './GameIcons';
+import { ArchetypeCrest, HeroCrownIcon, HollowStarEmblem, RaritySealIcon } from './GameIcons';
 import { CardInspectModal } from './CardInspectModal';
 
 interface CollectionAndDecksViewProps {
@@ -291,6 +291,7 @@ export const CollectionAndDecksView: React.FC<CollectionAndDecksViewProps> = ({
             <ArrowLeft size={15} />
             <span>Menu</span>
           </button>
+          <HollowStarEmblem size={24} className="hidden sm:inline-block shrink-0" />
           <div className="flex items-center gap-1 border border-white/12 bg-[#0E1115] p-0.5">
             <button
               type="button"

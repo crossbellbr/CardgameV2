@@ -26,6 +26,7 @@ import {
   AtkBladeIcon,
   CardTypeIcon,
   HeroCrownIcon,
+  HollowStarEmblem,
   PrepHourglassIcon,
   RaritySealIcon,
   ResponseReturnArrowIcon,
@@ -817,17 +818,8 @@ export const CardBack: React.FC<{ className?: string; count?: number; label?: st
           className="w-full h-full object-cover"
         />
       ) : (
-        <div className="w-full h-full flex items-center justify-center bg-[#14181F]">
-          <svg viewBox="0 0 60 85" className="w-4/5 h-4/5" aria-hidden="true">
-            <rect x="4" y="4" width="52" height="77" fill="none" stroke="#A85E32" strokeWidth="1.2" />
-            <circle cx="30" cy="42.5" r="16" fill="none" stroke="#81A7A0" strokeWidth="1.2" />
-            <polygon
-              points="30,22.5 36,36.5 50,42.5 36,48.5 30,62.5 24,48.5 10,42.5 24,36.5"
-              fill="none"
-              stroke="#D6C9A7"
-              strokeWidth="1.3"
-            />
-          </svg>
+        <div className="w-full h-full flex flex-col items-center justify-center bg-[#14181F] p-4">
+          <HollowStarEmblem size={44} className="opacity-80" />
         </div>
       )}
       {count !== undefined && (
