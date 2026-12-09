@@ -7,6 +7,7 @@ import {
   History,
   Layers,
   Package,
+  ScrollText,
   Settings,
   Swords,
 } from 'lucide-react';
@@ -30,6 +31,7 @@ interface TitleScreenProps {
   onOpenRoguelike: () => void;
   onOpenCollection: () => void;
   onOpenPacks: () => void;
+  onOpenPrologue: () => void;
   onOpenTutorial: () => void;
   onStartTutorial: () => void;
   onOpenHistory: () => void;
@@ -84,6 +86,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
   onOpenRoguelike,
   onOpenCollection,
   onOpenPacks,
+  onOpenPrologue,
   onOpenTutorial,
   onStartTutorial,
   onOpenHistory,
@@ -589,6 +592,16 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
           >
             <BookOpen size={13} className="text-[#B8A88A]" />
             <span>Manual e Glossário</span>
+          </button>
+          <button
+            type="button"
+            data-testid="open-prologue-btn"
+            title="Reassistir ao prólogo narrativo da Queda da Estrela Oca"
+            onClick={onOpenPrologue}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[2px] border border-[#6E6352]/28 bg-[#0E1015]/75 hover:bg-[#171A21]/92 hover:border-[#C89B54]/50 text-[11px] text-[#C8C0B0] hover:text-[#F5EFE4] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+          >
+            <ScrollText size={13} className="text-[#B8A88A]" />
+            <span>Rever Prólogo</span>
           </button>
           <button
             type="button"

@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { HollowStarEmblem } from './GameIcons';
 
 export type AppScreen =
+  | 'prologue'
   | 'title'
   | 'duel'
   | 'roguelike'
@@ -15,6 +16,7 @@ export type AppScreen =
   | 'balance_lab';
 
 export const SCREEN_TRANSITION_LABELS: Record<AppScreen, string> = {
+  prologue: 'Crônicas da Estrela Oca',
   title: 'Santuário da Estrela Oca',
   duel: 'Preparando o Duelo',
   roguelike: 'Iniciando Jornada',

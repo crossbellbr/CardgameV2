@@ -5,6 +5,7 @@ import {
   claimInitialStarterDeck,
   createDefaultSave,
   INITIAL_POINTS,
+  markPrologueSeen,
   markTutorialCompleted,
   parseImportedSave,
   parseImportedSaveDetailed,
@@ -14,7 +15,8 @@ import {
 test('createDefaultSave starts awaiting onboarding with empty collection and 700 points', () => {
   const fresh = createDefaultSave();
   assert.equal(fresh.version, SAVE_SCHEMA_VERSION);
-  assert.equal(SAVE_SCHEMA_VERSION, 4);
+  assert.equal(SAVE_SCHEMA_VERSION, 5);
+  assert.equal(fresh.prologueSeen, false);
   assert.equal(fresh.onboardingCompleted, false);
   assert.equal(fresh.tutorialCompleted, false);
   assert.equal(fresh.claimedStarterDeckId, null);
@@ -23,8 +25,9 @@ test('createDefaultSave starts awaiting onboarding with empty collection and 700
   assert.deepEqual(fresh.collection, {});
   assert.equal(fresh.customDecks.length, 0);
 
-  // Explicit starter skips both tutorial and starter onboarding and seeds ONLY that starter's 18 unique / 30 copies
+  // Explicit starter skips prologue, tutorial and starter onboarding and seeds ONLY that starter's 18 unique / 30 copies
   const seeded = createDefaultSave(STARTER_DECKS[2].id);
+  assert.equal(seeded.prologueSeen, true);
   assert.equal(seeded.onboardingCompleted, true);
   assert.equal(seeded.tutorialCompleted, true);
   assert.equal(seeded.claimedStarterDeckId, STARTER_DECKS[2].id);
@@ -32,6 +35,20 @@ test('createDefaultSave starts awaiting onboarding with empty collection and 700
   assert.equal(Object.values(seeded.collection).reduce((a, b) => a + b, 0), 30);
   assert.equal(seeded.selectedPlayerDeckId, STARTER_DECKS[2].id);
   assert.notEqual(seeded.selectedAiDeckId, STARTER_DECKS[2].id);
+});
+
+test('markPrologueSeen records prologue completion without altering collection or tutorialCompleted and is idempotent', () => {
+  const fresh = createDefaultSave();
+  assert.equal(fresh.prologueSeen, false);
+
+  const afterPrologue = markPrologueSeen(fresh);
+  assert.equal(afterPrologue.prologueSeen, true);
+  assert.equal(afterPrologue.tutorialCompleted, false);
+  assert.equal(afterPrologue.onboardingCompleted, false);
+  assert.deepEqual(afterPrologue.collection, {});
+
+  const secondCall = markPrologueSeen(afterPrologue);
+  assert.equal(secondCall, afterPrologue);
 });
 
 test('markTutorialCompleted unlocks starter selection without altering collection and is idempotent', () => {
@@ -122,8 +139,9 @@ test('lossless v1 -> v2 migration preserves all owned cards (e.g. 62 legacy card
   const parsed = parseImportedSaveDetailed(JSON.stringify(v1Save));
   assert.ok(parsed);
   assert.equal(parsed.warnings.length, 0);
-  assert.equal(parsed.save.version, 4);
+  assert.equal(parsed.save.version, 5);
   assert.equal(parsed.save.migratedFromVersion, 1);
+  assert.equal(parsed.save.prologueSeen, true);
   assert.equal(parsed.save.onboardingCompleted, true);
   assert.equal(parsed.save.tutorialCompleted, true);
   assert.equal(parsed.save.points, 1850);
@@ -252,18 +270,66 @@ test('animationSpeed supports normal, fast, and cinematic with safe fallback to 
   assert.equal(missing.save.settings.animationSpeed, 'normal');
 });
 
-test('sanitizeSaveWithWarnings keeps tutorialCompleted false on fresh saves and true after skipping', () => {
+test('sanitizeSaveWithWarnings keeps tutorialCompleted and prologueSeen false on fresh saves and persists after skipping', () => {
   const fresh = createDefaultSave();
   const importedFresh = parseImportedSaveDetailed(JSON.stringify(fresh));
   assert.ok(importedFresh);
+  assert.equal(importedFresh.save.prologueSeen, false);
   assert.equal(importedFresh.save.tutorialCompleted, false);
   assert.equal(importedFresh.save.onboardingCompleted, false);
+
+  const afterPrologue = markPrologueSeen(fresh);
+  const importedAfterPrologue = parseImportedSaveDetailed(JSON.stringify(afterPrologue));
+  assert.ok(importedAfterPrologue);
+  assert.equal(importedAfterPrologue.save.prologueSeen, true);
+  assert.equal(importedAfterPrologue.save.tutorialCompleted, false);
+  assert.equal(importedAfterPrologue.save.onboardingCompleted, false);
 
   const afterSkip = markTutorialCompleted(fresh);
   const importedAfterSkip = parseImportedSaveDetailed(JSON.stringify(afterSkip));
   assert.ok(importedAfterSkip);
+  assert.equal(importedAfterSkip.save.prologueSeen, true);
   assert.equal(importedAfterSkip.save.tutorialCompleted, true);
   assert.equal(importedAfterSkip.save.onboardingCompleted, false);
 });
+
+test('v4 -> v5 migration marks prologueSeen true for returning players and keeps false for untouched empty saves', () => {
+  const returningByOnboarding = parseImportedSaveDetailed(
+    JSON.stringify({
+      version: 4,
+      onboardingCompleted: true,
+      claimedStarterDeckId: STARTER_DECKS[0].id,
+      points: 700,
+      collection: {},
+    })
+  );
+  assert.ok(returningByOnboarding);
+  assert.equal(returningByOnboarding.save.version, 5);
+  assert.equal(returningByOnboarding.save.prologueSeen, true);
+
+  const returningByCollection = parseImportedSaveDetailed(
+    JSON.stringify({
+      version: 4,
+      onboardingCompleted: false,
+      points: 500,
+      collection: { 5: 1 },
+    })
+  );
+  assert.ok(returningByCollection);
+  assert.equal(returningByCollection.save.prologueSeen, true);
+
+  const untouchedV4 = parseImportedSaveDetailed(
+    JSON.stringify({
+      version: 4,
+      onboardingCompleted: false,
+      tutorialCompleted: false,
+      points: 700,
+      collection: {},
+    })
+  );
+  assert.ok(untouchedV4);
+  assert.equal(untouchedV4.save.prologueSeen, false);
+});
+
 
 

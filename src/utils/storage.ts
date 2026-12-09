@@ -14,9 +14,9 @@ import {
   sanitizeRoguelikeRun,
 } from '../engine/roguelike';
 
-/** Storage key preserved across v1 -> v2 -> v3 -> v4 so existing player saves migrate seamlessly in place. */
+/** Storage key preserved across v1 -> v2 -> v3 -> v4 -> v5 so existing player saves migrate seamlessly in place. */
 export const SAVE_STORAGE_KEY = 'estrela_oca_save_v1';
-export const SAVE_SCHEMA_VERSION = 4;
+export const SAVE_SCHEMA_VERSION = 5;
 
 export type AiOpponentMode = 'random' | 'fixed';
 
@@ -80,6 +80,7 @@ export interface UserSettings {
 
 export interface SaveData {
   version: number;
+  prologueSeen: boolean;
   tutorialCompleted: boolean;
   onboardingCompleted: boolean;
   claimedStarterDeckId: string | null;
@@ -140,6 +141,7 @@ export function createDefaultSave(starterDeckId?: string): SaveData {
 
   return {
     version: SAVE_SCHEMA_VERSION,
+    prologueSeen: Boolean(validStarter),
     tutorialCompleted: Boolean(validStarter),
     onboardingCompleted: Boolean(validStarter),
     claimedStarterDeckId: validStarter ?? null,
@@ -168,13 +170,26 @@ export function createDefaultSave(starterDeckId?: string): SaveData {
 }
 
 /**
+ * Marks the narrative prologue as seen (completed or skipped on first access).
+ * Idempotent: returns the existing save untouched if already marked.
+ */
+export function markPrologueSeen(save: SaveData): SaveData {
+  if (save.prologueSeen) return save;
+  return {
+    ...save,
+    prologueSeen: true,
+  };
+}
+
+/**
  * Marks the initial guided tutorial as completed (or intentionally skipped by an experienced player).
  * Idempotent: returns the existing save untouched if already marked.
  */
 export function markTutorialCompleted(save: SaveData): SaveData {
-  if (save.tutorialCompleted) return save;
+  if (save.tutorialCompleted && save.prologueSeen) return save;
   return {
     ...save,
+    prologueSeen: true,
     tutorialCompleted: true,
   };
 }
@@ -189,6 +204,7 @@ export function claimInitialStarterDeck(save: SaveData, starterDeckId: string): 
   return {
     ...save,
     version: SAVE_SCHEMA_VERSION,
+    prologueSeen: true,
     tutorialCompleted: true,
     onboardingCompleted: true,
     claimedStarterDeckId: chosenId,
@@ -268,6 +284,11 @@ export function sanitizeSaveWithWarnings(raw: unknown): ParsedSaveResult | null 
   const tutorialCompleted =
     onboardingCompleted ||
     (obj.tutorialCompleted !== undefined ? Boolean(obj.tutorialCompleted) : false);
+
+  const prologueSeen =
+    onboardingCompleted ||
+    hasAnyOwnedCard ||
+    (obj.prologueSeen !== undefined ? Boolean(obj.prologueSeen) : false);
 
   // Strictly validate every custom deck against GDD rules AND real owned collection.
   const validCustomDecks: DeckDefinition[] = [];
@@ -621,6 +642,7 @@ export function sanitizeSaveWithWarnings(raw: unknown): ParsedSaveResult | null 
 
   const save: SaveData = {
     version: SAVE_SCHEMA_VERSION,
+    prologueSeen,
     tutorialCompleted,
     onboardingCompleted,
     claimedStarterDeckId,

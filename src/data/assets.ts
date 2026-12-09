@@ -605,3 +605,120 @@ export function resolveCardArtworkUrl(
 ): string | undefined {
   return customArtMap?.[cardId] ?? BUILTIN_CARD_ART[cardId];
 }
+
+/**
+ * Exclusive panoramic illustrations (16:9) generated for the Narrative Prologue.
+ * Kept strictly separated from BUILTIN_CARD_ART and the 150-card CARD_ART_MANIFEST.
+ */
+export const PROLOGUE_GENERATED_ASSETS = {
+  worldBefore: '/src/assets/images/prologue_world_before_1796834114858.jpg',
+  hollowStarfall: '/src/assets/images/prologue_hollow_starfall_1796834116678.jpg',
+  scarredWorld: '/src/assets/images/prologue_scarred_world_1796834120346.jpg',
+  orunAwakening: '/src/assets/images/prologue_orun_awakening_1796834117866.jpg',
+  firstForge: '/src/assets/images/prologue_first_forge_1796834121390.jpg',
+  vigiliaSurvivors: '/src/assets/images/prologue_vigilia_survivors_1796834119517.jpg',
+  factionsWar: '/src/assets/images/prologue_factions_war_1796834695517.jpg',
+  theChoice: '/src/assets/images/prologue_the_choice_1796834695067.jpg',
+} as const;
+
+export type PrologueArtSourceKind = 'generated' | 'reused' | 'reserved';
+
+export interface PrologueArtManifestEntry {
+  sceneId: string;
+  title: string;
+  sourceKind: PrologueArtSourceKind;
+  aspectRatio: '16:9' | 'triptych_portrait';
+  assetPaths: string[];
+  referenceCardIds: number[];
+  notes: string;
+}
+
+export const PROLOGUE_ART_MANIFEST: PrologueArtManifestEntry[] = [
+  {
+    sceneId: 'cena-01',
+    title: 'Antes da Queda',
+    sourceKind: 'generated',
+    aspectRatio: '16:9',
+    assetPaths: [PROLOGUE_GENERATED_ASSETS.worldBefore],
+    referenceCardIds: [],
+    notes: 'Ilustração panorâmica exclusiva 16:9 retratando o mundo intacto antes da catástrofe.',
+  },
+  {
+    sceneId: 'cena-02',
+    title: 'A Queda',
+    sourceKind: 'generated',
+    aspectRatio: '16:9',
+    assetPaths: [PROLOGUE_GENERATED_ASSETS.hollowStarfall],
+    referenceCardIds: [],
+    notes: 'Baseada na iconografia oficial do vazio circular em titleBackdrop (Estrela Oca).',
+  },
+  {
+    sceneId: 'cena-03',
+    title: 'O Mundo Marcado',
+    sourceKind: 'generated',
+    aspectRatio: '16:9',
+    assetPaths: [PROLOGUE_GENERATED_ASSETS.scarredWorld],
+    referenceCardIds: [22],
+    notes: 'Referência visual de Estrela Oca e #22 Pira de Cinzas para fendas, estilhaços e cinzas.',
+  },
+  {
+    sceneId: 'cena-04',
+    title: 'Despertos de Orun',
+    sourceKind: 'generated',
+    aspectRatio: '16:9',
+    assetPaths: [PROLOGUE_GENERATED_ASSETS.orunAwakening],
+    referenceCardIds: [25],
+    notes: 'Referência visual fiel a #25 Titã de Obsidiana despertando nas cordilheiras.',
+  },
+  {
+    sceneId: 'cena-05',
+    title: 'Os Ferrúneos',
+    sourceKind: 'generated',
+    aspectRatio: '16:9',
+    assetPaths: [PROLOGUE_GENERATED_ASSETS.firstForge],
+    referenceCardIds: [1, 2],
+    notes: 'Referências oficiais de #01 Colosso da Bigorna e #02 Mestre da Forja na Primeira Forja.',
+  },
+  {
+    sceneId: 'cena-06',
+    title: 'Vigília de Véspera',
+    sourceKind: 'generated',
+    aspectRatio: '16:9',
+    assetPaths: [PROLOGUE_GENERATED_ASSETS.vigiliaSurvivors],
+    referenceCardIds: [14, 22],
+    notes: 'Referências oficiais de #14 Arauto da Cinza (figura histórica sem fala) e #22 Pira de Cinzas.',
+  },
+  {
+    sceneId: 'cena-07',
+    title: 'Os Outros Povos',
+    sourceKind: 'reused',
+    aspectRatio: 'triptych_portrait',
+    assetPaths: [
+      GENERATED_ASSETS.heroQuimeraMuitasFormas,
+      GENERATED_ASSETS.heroMestreLacos,
+      GENERATED_ASSETS.heroCoracaoFloresta,
+    ],
+    referenceCardIds: [71, 78, 100],
+    notes: 'Tríptico sem moldura com bordas transparentes integrando #71, #78 e #100 lado a lado em proporção preservada.',
+  },
+  {
+    sceneId: 'cena-08',
+    title: 'O Duelo de Colunas',
+    sourceKind: 'generated',
+    aspectRatio: '16:9',
+    assetPaths: [PROLOGUE_GENERATED_ASSETS.factionsWar],
+    referenceCardIds: [1, 14, 25],
+    notes: 'Pintura panorâmica exclusiva 16:9 retratando o confronto aberto entre as facções em linhas alinhadas.',
+  },
+  {
+    sceneId: 'cena-09',
+    title: 'A Escolha',
+    sourceKind: 'generated',
+    aspectRatio: '16:9',
+    assetPaths: [PROLOGUE_GENERATED_ASSETS.theChoice],
+    referenceCardIds: [],
+    notes: 'Pintura panorâmica exclusiva 16:9 de santuário diante do vale partido e seis estandartes antes da escolha.',
+  },
+];
+
+

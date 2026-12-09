@@ -375,7 +375,7 @@ test('§11: Roguelike 5-stage branching DAG, progression, +100 idempotent bonus,
   const migrated = parseImportedSaveDetailed(JSON.stringify(v2Save));
   assert.ok(migrated);
   assert.equal(migrated!.save.version, SAVE_SCHEMA_VERSION);
-  assert.equal(migrated!.save.version, 4);
+  assert.equal(migrated!.save.version, 5);
   assert.equal(migrated!.save.migratedFromVersion, 2);
   assert.equal(migrated!.save.aiOpponentMode, 'random');
   assert.equal(migrated!.save.points, 1100);

@@ -271,8 +271,9 @@ test('generic RECYCLE_SPELL is completely removed from engine exports, state, an
 // 4. Transições globais de tela (§3)
 // ---------------------------------------------------------------------------
 
-test('screen transitions cover all 11 AppScreen labels, timings, and App.tsx navigation', () => {
+test('screen transitions cover all 12 AppScreen labels, timings, and App.tsx navigation', () => {
   const expectedLabels: Record<AppScreen, string> = {
+    prologue: 'Crônicas da Estrela Oca',
     title: 'Santuário da Estrela Oca',
     duel: 'Preparando o Duelo',
     roguelike: 'Iniciando Jornada',
@@ -287,7 +288,7 @@ test('screen transitions cover all 11 AppScreen labels, timings, and App.tsx nav
   };
 
   assert.deepEqual(SCREEN_TRANSITION_LABELS, expectedLabels);
-  assert.equal(Object.keys(SCREEN_TRANSITION_LABELS).length, 11);
+  assert.equal(Object.keys(SCREEN_TRANSITION_LABELS).length, 12);
 
   const normal = getScreenTransitionDurations(false);
   assert.ok(normal.holdMs >= 1300, `holdMs ${normal.holdMs} should be >= 1300ms`);

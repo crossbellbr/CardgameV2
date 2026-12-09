@@ -101,3 +101,21 @@
   - Barra inferior em bronze oxidado com atalhos para Tutorial, Histórico, Configurações e acesso direto ao **Laboratório de Balanceamento**.
 - **Sistema de Transições de Tela (`ScreenTransitionOverlay.tsx`):**
   - Transições cinematográficas entre telas coordenadas por um véu escuro opaco, evitando qualquer lampejo visual durante a montagem das rotas.
+
+---
+
+## 6. Prólogo Narrativo e Cenas Panorâmicas (`v5`)
+
+- **Direção Visual da Abertura (`PrologueIntro.tsx` / `src/data/prologue.ts`):**
+  - Moldura cinematográfica em `100dvh` sem rolagem, mantendo estritamente a paleta de fantasia sombria (obsidiana `#08090C`, bronze oxidado `#C89B54`, ouro discreto `#F2B45B` e pergaminho `#F3EDE0`).
+  - Cada cena separa uma breve **contemplação visual** (`1,8–2,0 s`) da **narração progressiva em cadência de fala lenta** (`46 ms/caractere` com pausas em pontuação), avançando exclusivamente pelo clique em **Próximo** (sem troca automática de cena e sem movimento contínuo de câmera ou partículas).
+- **Orçamento e Fidelidade de Ativos (`PROLOGUE_ART_MANIFEST`):**
+  - **8 ilustrações panorâmicas 16:9 inéditas** (`prologue_world_before` até `prologue_the_choice`, incluindo pinturas próprias para o confronto das facções na Cena VIII e o santuário dos estandartes na Cena IX), isoladas de `BUILTIN_CARD_ART` para preservar intacto o manifesto de 150 cartas.
+  - Referências visuais diretas de cartas oficiais nas cenas históricas: `#22 Pira de Cinzas`, `#25 Titã de Obsidiana`, `#01 Colosso da Bigorna`, `#02 Mestre da Forja` e `#14 Arauto da Cinza`.
+- **Tríptico Integrado da Cena VII (Sem Moldura nem Texto na Imagem):**
+  - Para apresentar *Miríades* (`#71`), *Companhia do Elo* (`#78`) e *Círculo da Seiva* (`#100`), a Cena VII compõe as três ilustrações lado a lado sem moldura de carta nem textos sobrepostos às artes, aplicando máscaras de transparência horizontal (`maskImage`) para fundi-las continuamente enquanto seus nomes aparecem na própria legenda narrativa em `Cinzel` com suas respectivas cores oficiais (`#D2C4D9`, `#C99B59`, `#C78BA7`).
+- **Redução de Movimento e Resiliência:**
+  - Quando `reducedMotion` ou `prefers-reduced-motion` estão ativos, o texto aparece completo imediatamente, e o *cross-fade* entre cenas (`280 ms`) e a cortina negra inicial convertem-se em cortes instantâneos. Todas as imagens usam `referrerPolicy="no-referrer"` e fallback estilizado com `HollowStarEmblem`.
+
+
+

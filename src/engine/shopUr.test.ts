@@ -389,7 +389,7 @@ describe('Save Schema v3 -> v4 Migration & Pending Pack Reveal Recovery (§10)',
     assert.ok(result);
     const { save } = result;
     assert.equal(save.version, SAVE_SCHEMA_VERSION);
-    assert.equal(save.version, 4);
+    assert.equal(save.version, 5);
     assert.equal(save.migratedFromVersion, 3);
     assert.equal(save.points, 1450);
     assert.equal(save.collection[1], 1);

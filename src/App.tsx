@@ -28,6 +28,7 @@ import {
   claimInitialStarterDeck,
   createDefaultSave,
   loadSaveData,
+  markPrologueSeen,
   markTutorialCompleted,
   MatchHistoryRecord,
   parseImportedSaveDetailed,
@@ -53,6 +54,7 @@ import { HistoryView, SettingsView, TutorialView } from './components/SecondaryV
 import { VisualFxLab } from './components/VisualFxLab';
 import { BalanceLabView } from './components/BalanceLabView';
 import { StarterOnboardingOverlay } from './components/StarterOnboardingOverlay';
+import { PrologueIntro } from './components/PrologueIntro';
 import { CardFinishSvgDefs } from './components/ShopVisualDefs';
 import {
   AppScreen,
@@ -110,11 +112,15 @@ export default function App() {
   const finishLockRef = useRef<boolean>(false);
 
   const [customArtMap, setCustomArtMap] = useState<Record<number, string>>({});
+  const specialStartup = hasSpecialStartupRoute();
+  const shouldAutoBootPrologue =
+    !save.prologueSeen && !save.onboardingCompleted && !specialStartup;
   const shouldAutoBootTutorial =
-    !save.tutorialCompleted && !save.onboardingCompleted && !hasSpecialStartupRoute();
+    save.prologueSeen && !save.tutorialCompleted && !save.onboardingCompleted && !specialStartup;
   const [screen, setScreen] = useState<Screen>(() =>
-    shouldAutoBootTutorial ? 'duel' : 'title'
+    shouldAutoBootPrologue ? 'prologue' : shouldAutoBootTutorial ? 'duel' : 'title'
   );
+  const [prologueReplayOnly, setPrologueReplayOnly] = useState<boolean>(false);
   const [transition, setTransition] = useState<ScreenTransitionState>({
     phase: 'idle',
     targetScreen: null,
@@ -329,6 +335,50 @@ export default function App() {
       onCommit: () => {
         sessionRef.current = null;
         setSession(null);
+      },
+    });
+  }, [navigateToScreen]);
+
+  // Complete or skip narrative prologue -> in replay returns cleanly to TitleScreen; on first access marks prologueSeen and advances into Tutorial (or Title/Deck selection)
+  const handleCompleteOrSkipPrologue = useCallback(() => {
+    if (prologueReplayOnly) {
+      navigateToScreen('title', {
+        onCommit: () => {
+          setPrologueReplayOnly(false);
+        },
+      });
+      return;
+    }
+
+    const nextSave = markPrologueSeen(saveRef.current);
+    saveRef.current = nextSave;
+    persistSaveData(nextSave);
+    setSave(nextSave);
+
+    if (!nextSave.tutorialCompleted && !nextSave.onboardingCompleted) {
+      const tutSession = createTutorialSession();
+      navigateToScreen('duel', {
+        allowSameScreen: true,
+        onCommit: () => {
+          sessionRef.current = tutSession;
+          setSession(tutSession);
+        },
+      });
+      return;
+    }
+
+    navigateToScreen('title', {
+      onCommit: () => {
+        sessionRef.current = null;
+        setSession(null);
+      },
+    });
+  }, [navigateToScreen, prologueReplayOnly]);
+
+  const openPrologueReplay = useCallback(() => {
+    navigateToScreen('prologue', {
+      onCommit: () => {
+        setPrologueReplayOnly(true);
       },
     });
   }, [navigateToScreen]);
@@ -808,6 +858,18 @@ export default function App() {
   const isTransitioning = transition.phase !== 'idle';
 
   const renderActiveScreen = () => {
+    if (screen === 'prologue') {
+      return (
+        <PrologueIntro
+          isReplayMode={prologueReplayOnly}
+          reducedMotion={save.settings.reducedMotion}
+          globalTransitionActive={isTransitioning}
+          onComplete={handleCompleteOrSkipPrologue}
+          onSkip={handleCompleteOrSkipPrologue}
+        />
+      );
+    }
+
     if (screen === 'duel' && session) {
       const rlContext: DuelRoguelikeContext | undefined = session.roguelike
         ? {
@@ -973,13 +1035,14 @@ export default function App() {
           onResetProgress={() => {
             const fresh = createDefaultSave();
             saveRef.current = fresh;
+            persistSaveData(fresh);
             setSave(fresh);
-            const tutSession = createTutorialSession();
-            navigateToScreen('duel', {
+            navigateToScreen('prologue', {
               allowSameScreen: true,
               onCommit: () => {
-                sessionRef.current = tutSession;
-                setSession(tutSession);
+                sessionRef.current = null;
+                setSession(null);
+                setPrologueReplayOnly(false);
               },
             });
           }}
@@ -1051,6 +1114,7 @@ export default function App() {
           onOpenRoguelike={() => navigateToScreen('roguelike')}
           onOpenCollection={() => navigateToScreen('collection')}
           onOpenPacks={() => navigateToScreen('packs')}
+          onOpenPrologue={openPrologueReplay}
           onOpenTutorial={() => navigateToScreen('tutorial')}
           onStartTutorial={startTutorialMatch}
           onOpenHistory={() => navigateToScreen('history')}
@@ -1074,7 +1138,8 @@ export default function App() {
     );
   };
 
-  const isViewportLocked = screen === 'duel' && Boolean(session);
+  const isViewportLocked =
+    (screen === 'duel' && Boolean(session)) || screen === 'prologue';
 
   return (
     <div
