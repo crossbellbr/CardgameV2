@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CARDS, DeckDefinition, STARTER_DECKS } from './data/cards';
 import { createMatch } from './engine/engine';
+import { createTutorialMatch } from './engine/tutorial';
 import {
   getMatchReward,
   openPackTransaction,
@@ -66,6 +67,7 @@ interface ActiveMatchSession {
   matchId: string;
   initialState: GameState;
   opponentSubtitle?: string;
+  isTutorial?: boolean;
   roguelike?: {
     runId: string;
     nodeId: string;
@@ -274,6 +276,27 @@ export default function App() {
     [navigateToScreen]
   );
 
+  // Start replayable guided tutorial match (strictly 0 points, 0 cards, 0 save/history mutation)
+  const startTutorialMatch = useCallback(() => {
+    if (transitionActiveRef.current) return;
+    setDeckErrorNotice(null);
+    const matchId = `tutorial-${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
+    const initialState = createTutorialMatch();
+    const nextSession: ActiveMatchSession = {
+      matchId,
+      initialState,
+      opponentSubtitle: 'Partida Guiada · 11 Fundamentos',
+      isTutorial: true,
+    };
+    navigateToScreen('duel', {
+      allowSameScreen: true,
+      onCommit: () => {
+        sessionRef.current = nextSession;
+        setSession(nextSession);
+      },
+    });
+  }, [navigateToScreen]);
+
   // Roguelike handlers (§11)
   const handleStartNewRoguelikeRun = useCallback((deckId: string) => {
     const current = saveRef.current;
@@ -424,6 +447,10 @@ export default function App() {
   // Transactional match reward + idempotent Roguelike resolution in a single SaveData commit
   const handleMatchFinished = useCallback((matchId: string, finalState: GameState) => {
     const activeSess = sessionRef.current;
+    if (activeSess?.isTutorial && activeSess.matchId === matchId) {
+      // Guided tutorial never awards points, cards, or writes history/collection/roguelike
+      return;
+    }
     const rlMeta = activeSess?.matchId === matchId ? activeSess.roguelike : undefined;
     let grantedBonus = 0;
 
@@ -766,6 +793,8 @@ export default function App() {
           initialState={session.initialState}
           opponentSubtitle={session.opponentSubtitle}
           roguelikeContext={rlContext}
+          isTutorial={Boolean(session.isTutorial)}
+          onCompleteTutorial={() => navigateToScreen('title')}
           customArtMap={customArtMap}
           playerUnlockedFinishes={save.unlockedCardFinishes}
           playerSelectedFinishes={save.selectedCardFinishes}
@@ -777,7 +806,7 @@ export default function App() {
             handleUpdateSettings({ audioEnabled: !save.settings.audioEnabled })
           }
           onMatchFinished={handleMatchFinished}
-          onRestartMatch={() => startNewDuel()}
+          onRestartMatch={() => (session.isTutorial ? startTutorialMatch() : startNewDuel())}
           onExitToMenu={() => navigateToScreen('title')}
         />
       );
@@ -873,7 +902,12 @@ export default function App() {
     }
 
     if (screen === 'tutorial') {
-      return <TutorialView onBack={() => navigateToScreen('title')} />;
+      return (
+        <TutorialView
+          onBack={() => navigateToScreen('title')}
+          onStartGuidedTutorial={startTutorialMatch}
+        />
+      );
     }
 
     if (screen === 'history') {
@@ -972,6 +1006,7 @@ export default function App() {
           onOpenCollection={() => navigateToScreen('collection')}
           onOpenPacks={() => navigateToScreen('packs')}
           onOpenTutorial={() => navigateToScreen('tutorial')}
+          onStartTutorial={startTutorialMatch}
           onOpenHistory={() => navigateToScreen('history')}
           onOpenSettings={() => navigateToScreen('settings')}
           onOpenBalanceLab={() => navigateToScreen('balance_lab')}

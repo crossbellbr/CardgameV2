@@ -9,6 +9,7 @@ import {
   validateAction,
 } from './engine';
 import { decideAiAction } from './ai';
+import { setCounterCount } from './counters';
 import { GameState } from './types';
 
 function makeCustomDeck(ids: number[]): number[] {
@@ -53,7 +54,7 @@ test('setup: 20 PV, 7 initial + 1 first-turn draw = 8 for first player, 2nd play
   assert.equal(aiTurn2.players.ai.maxNormalSummons, 1); // returns to 1 on 2nd personal turn
 });
 
-test('combat prep, empty column floor(ATK/3), occupied diff damage, and tie dual destruction', () => {
+test('combat prep, empty column full ATK, occupied diff damage, and tie dual destruction', () => {
   let state = createMatch({
     playerDeck: makeCustomDeck([47, 39, 5]),
     aiDeck: makeCustomDeck([47, 5]),
@@ -85,10 +86,10 @@ test('combat prep, empty column floor(ATK/3), occupied diff damage, and tie dual
   state = dispatchAction(state, { type: 'END_TURN', player: 'ai' }).state;
   assert.equal(state.players.player.monsters[0]?.isReady, true);
 
-  // Touro (5) attacks empty Col 1 -> floor(5/3) = 1 damage (even though AI has monster in Col 2!)
+  // Touro (5) attacks empty Col 1 -> full 5 direct damage (even though AI has monster in Col 2!)
   state = dispatchAction(state, { type: 'ENTER_COMBAT', player: 'player' }).state;
   state = dispatchAction(state, { type: 'DECLARE_ATTACK', player: 'player', col: 0 }).state;
-  assert.equal(state.players.ai.pv, 19);
+  assert.equal(state.players.ai.pv, 15);
   assert.equal(state.activePlayer, 'ai'); // Turn finishes automatically after last combat column
 
   // Tie test: summon Touro (5) on Col 1 for AI, survive player turn, attack Touro (5) -> both destroyed, 0 diff PV
@@ -174,7 +175,7 @@ test('Move destroys equipment & clears modifiers; Swap Position preserves both; 
     toCol: 2,
   }).state;
   assert.equal(state.players.player.monsters[2]?.attachedEquipment.length, 0);
-  assert.equal(state.players.player.monsters[2]?.persistentModifier, null);
+  assert.equal(state.players.player.monsters[2]?.atkModifiers.length, 0);
   assert.equal(getCurrentAtk(state.players.player.monsters[2]!), 2);
 });
 
@@ -379,8 +380,8 @@ test('Pira de Cinzas (#22) counts simultaneous tie destruction as 2 and triggers
     handInstanceId: state.players.player.hand.find((c) => c.cardId === 22)!.instanceId,
     target: { col: 0 },
   }).state;
-  // Seed 2 existing counters so simultaneous tie (+2) jumps to 4 -> triggers ONCE for -2 PV
-  state.players.player.spells[0]!.counters = 2;
+  // Seed 1 existing ash counter so simultaneous tie (+2, capped at 2) triggers ONCE for -2 PV
+  setCounterCount(state.players.player.spells[0]!, 'ash', 1);
 
   state = dispatchAction(state, {
     type: 'NORMAL_SUMMON',

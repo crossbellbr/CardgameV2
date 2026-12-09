@@ -12,7 +12,9 @@ import {
 import { GENERATED_ASSETS } from '../data/assets';
 import { ActiveCardFinish } from '../data/cardFinishes';
 import { CardArtwork } from './CardArtwork';
+import { CounterDotsRail } from './CounterDotsRail';
 import { KeywordText } from './KeywordText';
+import type { CardCounterGroup } from '../engine/types';
 import {
   getCardTitleClass,
   getCardTitleScale,
@@ -45,8 +47,7 @@ interface GameCardProps {
   isProtectedMove?: boolean;
   isSuspendedMod?: boolean;
   hasAttacked?: boolean;
-  counters?: number;
-  maxCounters?: number;
+  counterGroups?: readonly CardCounterGroup[] | null;
   selected?: boolean;
   playable?: boolean;
   dimmed?: boolean;
@@ -160,8 +161,7 @@ export const GameCard: React.FC<GameCardProps> = ({
   isProtectedMove = false,
   isSuspendedMod = false,
   hasAttacked = false,
-  counters,
-  maxCounters,
+  counterGroups = null,
   selected = false,
   playable = false,
   dimmed = false,
@@ -523,21 +523,7 @@ export const GameCard: React.FC<GameCardProps> = ({
           </div>
         )}
 
-        {/* Counters: Growth counters (#102/#103) vs Ash counters (#22 Pira de Cinzas) */}
-        {counters !== undefined && maxCounters !== undefined && (
-          <div
-            className={`absolute bottom-0.5 left-0.5 z-10 flex items-center gap-1 px-1 py-0.5 border text-[8px] font-semibold tabular-nums ${
-              card.archetype === 'seiva'
-                ? 'bg-[#121D16]/94 border-[#C78BA7]/75 text-[#E8C5D5]'
-                : 'bg-[#161012]/92 border-[#E58A43]/70 text-[#E58A43]'
-            }`}
-          >
-            <span>
-              {card.archetype === 'seiva' ? 'Cresc.' : 'Cinzas'}{' '}
-              {Math.min(maxCounters, counters)}/{maxCounters}
-            </span>
-          </div>
-        )}
+        {/* Counter dot markers rendered outside overflow-hidden frame via CounterDotsRail */}
 
         {/* Subtle non-intrusive transformation cue on small transformable monsters */}
         {card.transformTargetCardId !== undefined && size !== 'board' && !isLocked && (
@@ -758,6 +744,15 @@ export const GameCard: React.FC<GameCardProps> = ({
     </div>
   );
 
+  const dotsRail =
+    counterGroups && counterGroups.length > 0 ? (
+      <CounterDotsRail
+        card={card}
+        counterGroups={counterGroups}
+        variant={size === 'inspect' ? 'inspect' : 'board'}
+      />
+    ) : null;
+
   if (isInteractive) {
     return (
       <button
@@ -779,11 +774,12 @@ export const GameCard: React.FC<GameCardProps> = ({
             displayAtk !== null ? `ATK ${displayAtk}` : rMeta.label
           }`
         }
-        className={`block w-full h-full min-w-0 min-h-0 p-0 border-0 bg-transparent focus-visible:z-40 ${
+        className={`relative block w-full h-full min-w-0 min-h-0 p-0 border-0 bg-transparent focus-visible:z-40 ${
           disabled ? 'cursor-not-allowed' : 'cursor-pointer'
         } ${className}`}
       >
         {content}
+        {dotsRail}
       </button>
     );
   }
@@ -793,9 +789,10 @@ export const GameCard: React.FC<GameCardProps> = ({
       onPointerMove={handlePointerMove}
       onPointerEnter={onPointerEnter}
       onPointerLeave={handlePointerLeaveInternal}
-      className={`w-full h-full min-w-0 min-h-0 ${className}`}
+      className={`relative w-full h-full min-w-0 min-h-0 ${className}`}
     >
       {content}
+      {dotsRail}
     </div>
   );
 };

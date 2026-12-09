@@ -88,25 +88,11 @@ test('§7: all 150 cards have clean non-empty effectText AND 150 unique non-empt
   assert.equal(seenFlavor.size, 150);
 });
 
-test('§2: CARD_ART_MANIFEST tracks all 150 cards accurately (75 painted on disk, 75 pending_illustration)', () => {
+test('§2: CARD_ART_MANIFEST tracks all 150 cards accurately (150 painted on disk, 0 pending_illustration)', () => {
   assert.equal(CARD_ART_MANIFEST.length, 150);
-  assert.equal(PAINTED_CARD_IDS.length, 75);
-  assert.equal(PENDING_CARD_IDS.length, 75);
-  const expectedPainted = [
-    ...Array.from({ length: 63 }, (_, i) => i + 1),
-    64,
-    65,
-    68,
-    71,
-    78,
-    79,
-    80,
-    84,
-    92,
-    100,
-    102,
-    103,
-  ];
+  assert.equal(PAINTED_CARD_IDS.length, 150);
+  assert.equal(PENDING_CARD_IDS.length, 0);
+  const expectedPainted = Array.from({ length: 150 }, (_, i) => i + 1);
   assert.deepEqual(
     [...PAINTED_CARD_IDS].sort((a, b) => a - b),
     expectedPainted

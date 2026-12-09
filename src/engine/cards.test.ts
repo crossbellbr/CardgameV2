@@ -32,10 +32,8 @@ function makeFieldMonster(
     hasAttackedThisTurn: false,
     usedOncePerTurn: false,
     atkModifiers: [],
-    persistentModifier: null,
     suspendedSourceIds: [],
     suppressedThisResolution: [],
-    combatModifiers: [],
     suspendPositiveNextCombat: false,
     attachedEquipment: [],
   };
@@ -305,7 +303,7 @@ test('Responses #58 Véu de Cinzas, #61 Instinto de Sobrevivência, and max 1 co
   const legalsAfterUsed = getLegalResponses(state, 'ai', state.pending.event, [58]);
   assert.equal(legalsAfterUsed.some((l) => l.card.id === 58), false);
 
-  // Activate #58 -> Grifo drops from 6 to 3 combat ATK vs Lobo 4 -> Grifo destroyed, player loses 1 PV!
+  // Activate #58 -> Grifo drops from 6 to 3 combat ATK vs Lobo 4 (+1 from Col 1 entry next_combat = 5) -> Grifo destroyed, player loses 2 PV!
   state = dispatchAction(state, {
     type: 'ACTIVATE_RESPONSE',
     player: 'ai',
@@ -313,9 +311,9 @@ test('Responses #58 Véu de Cinzas, #61 Instinto de Sobrevivência, and max 1 co
   }).state;
   assert.equal(state.players.player.monsters[0], null);
   assert.equal(state.players.ai.monsters[0]?.cardId, 38);
-  assert.equal(state.players.player.pv, 19);
+  assert.equal(state.players.player.pv, 18);
 
-  // Test #61 Instinto de Sobrevivência on empty board attack: Grifo (6) direct = floor(6/3)=2 -> reduced to 0
+  // Test #61 Instinto de Sobrevivência on empty board attack: Grifo (6) direct = 6 -> reduced by 3 to 3 (20 -> 17)
   let s61 = createMatch({
     playerDeck: makeFillerDeck(),
     aiDeck: makeFillerDeck(),
@@ -337,7 +335,7 @@ test('Responses #58 Véu de Cinzas, #61 Instinto de Sobrevivência, and max 1 co
     player: 'ai',
     handInstanceId: handId(s61, 'ai', 61),
   }).state;
-  assert.equal(s61.players.ai.pv, 20);
+  assert.equal(s61.players.ai.pv, 17);
 });
 
 test('Opponent #49 Terreno Instável opens Response window for #59 Lastro de Basalto (+2 PV to opponent, cancels -1 ATK)', () => {
@@ -377,7 +375,7 @@ test('Opponent #49 Terreno Instável opens Response window for #59 Lastro de Bas
     handInstanceId: handId(state, 'ai', 59),
   }).state;
   assert.equal(getCurrentAtk(state.players.ai.monsters[0]!), 7);
-  assert.equal(state.players.ai.monsters[0]!.persistentModifier, null);
+  assert.equal(state.players.ai.monsters[0]!.atkModifiers.length, 0);
   assert.equal(state.players.player.pv, 17); // 15 + 2 = 17!
 });
 
@@ -549,9 +547,9 @@ test('#46 Raposa Astuta swaps once per turn preserving equipment AND AI uses USE
   });
   // Setup: AI has ready Golias (6) facing empty col 1 while Raposa (2) faces player Aprendiz (2)?
   // Better: AI has ready Golias (6) facing player Touro (5) in col 0, and Raposa (2) facing empty col 1?
-  // Even clearer lethal swap: Player has 2 PV, Golias (6, direct = 2 dmg) blocked by Touro (5) in col 0 (only 1 diff dmg),
-  // Raposa (2, direct = 0 dmg) facing empty col 1 -> swapping puts Golias in empty col 1 for immediate lethal!
-  state.players.player.pv = 2;
+  // Lethal swap with full empty-column direct damage: Player has 6 PV, Golias/Grifo (6, direct = 6) blocked by Touro (5) in col 0 (only 1 diff dmg),
+  // Raposa (2, direct = 2) facing empty col 1 (1+2 = 3 < 6) -> swapping puts Grifo in empty col 1 for immediate 6-dmg lethal!
+  state.players.player.pv = 6;
   forceHand(state, 'player', [47]);
   forceHand(state, 'ai', [70, 46]); // Grifo (6, direct = 2 dmg) + Raposa (2)
   state = summon(state, 'player', 47, 0);
@@ -709,11 +707,11 @@ test('LIFO stack resolution with 2 distinct Response cards (#62 then #58) and va
       }).state;
     }
   }
-  // Lobo (4) is now in col 1 and Golias (6 - 3 = 3) was destroyed, player lost 1 PV!
+  // Lobo (4 + 1 from Col 1 entry next_combat = 5) is now in col 1 and Grifo (6 - 3 = 3) was destroyed, player lost 2 PV!
   assert.equal(state.players.ai.monsters[1]?.cardId, 38);
   assert.equal(state.players.ai.monsters[0]?.cardId, 5);
   assert.equal(state.players.player.monsters[1], null);
-  assert.equal(state.players.player.pv, 19);
+  assert.equal(state.players.player.pv, 18);
 
   // Also test valid #60 Juramento do Monólito swap preserving equipment
   let s60 = createMatch({

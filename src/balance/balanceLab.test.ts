@@ -209,7 +209,10 @@ test('6. Experimental overrides genuinely alter engine calculations (baseAtk, #0
   const expState = buildScenarioState(scA, 100, ovA);
 
   assert.equal(getCurrentAtk(normalState.players.player.monsters[0]!, normalState), baseCard2Atk + 2);
-  assert.equal(getCurrentAtk(expState.players.player.monsters[0]!, expState), baseCard2Atk + 3 + 5);
+  assert.equal(
+    getCurrentAtk(expState.players.player.monsters[0]!, expState),
+    Math.min(10, baseCard2Atk + 3 + 5)
+  );
   assert.equal(normalState.experimentOverrides, undefined);
 
   // B) #20 Fagulha de Ruptura direct damage override (2 -> 5 PV)

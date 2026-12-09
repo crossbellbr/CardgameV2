@@ -39,6 +39,7 @@ import {
 } from '../utils/cardPreviewLayout';
 import {
   AttachedEquipment,
+  CardCounterGroup,
   CardInstance,
   ColumnIndex,
   FieldMonster,
@@ -54,9 +55,11 @@ import {
   colLabel,
   columnHasAnyPermanent,
   COLUMNS,
+  computeEmptyColumnDamage,
   dispatchAction,
   findTransformCandidates,
   getAllPermanentTargets,
+  getAtkBreakdown,
   getCombatAtk,
   getCurrentAtk,
   getLegalResponses,
@@ -70,8 +73,14 @@ import {
   isTransformConditionMet,
   isTreeSpell,
 } from '../engine/engine';
-import { getCounterCount, getCounterLimit } from '../engine/counters';
+import { formatCounterGroupLabel, getCounterCount, getCounterGroups } from '../engine/counters';
 import { decideAiAction } from '../engine/ai';
+import {
+  decideTutorialOpponentAction,
+  evaluateTutorialPlayerAction,
+  resolveNextTutorialStepIndex,
+  TUTORIAL_STEPS,
+} from '../engine/tutorial';
 import { getMatchReward } from '../engine/economy';
 import { CardBack, GameCard } from './GameCard';
 import {
@@ -152,6 +161,8 @@ interface DuelArenaProps {
   onMatchFinished: (matchId: string, finalState: GameState) => void;
   onRestartMatch: () => void;
   onExitToMenu: () => void;
+  isTutorial?: boolean;
+  onCompleteTutorial?: () => void;
 }
 
 type HoveredCardPreview =
@@ -243,6 +254,8 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
   onMatchFinished,
   onRestartMatch,
   onExitToMenu,
+  isTutorial = false,
+  onCompleteTutorial,
 }) => {
   const getFinishForOwner = useCallback(
     (owner: PlayerId | null | undefined, cardId: number): ActiveCardFinish => {
@@ -381,16 +394,21 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
     `${initialState.turnNumber}-${initialState.activePlayer}-${initialState.phase}`
   );
   const [mode, setMode] = useState<InteractionMode>({ kind: 'idle' });
+  const [tutorialStepIndex, setTutorialStepIndex] = useState<number>(0);
+  const [tutorialHint, setTutorialHint] = useState<string | null>(null);
   const [inspected, setInspected] = useState<{
     card: CardDefinition;
+    side?: PlayerId;
     monster?: FieldMonster | null;
     combatAtk?: number | null;
+    fieldCounters?: readonly CardCounterGroup[] | null;
   } | null>(null);
   const [modalInspectCard, setModalInspectCard] = useState<{
     card: CardDefinition;
     owner?: PlayerId;
     monster?: FieldMonster | null;
     combatAtk?: number | null;
+    fieldCounters?: readonly CardCounterGroup[] | null;
     equipmentContext?: {
       hostCardName: string;
       hostCol: number;
@@ -504,8 +522,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
         currentAtk: null as number | null,
         combatAtk: null as number | null,
         protectedMove: false,
-        counters: undefined as number | undefined,
-        maxCounters: undefined as number | undefined,
+        counterGroups: null as readonly CardCounterGroup[] | null,
         hostCardName: null as string | null,
       };
     }
@@ -513,7 +530,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
       const m = game.players[hoveredPreview.side].monsters[hoveredPreview.col];
       if (!m || m.instanceId !== hoveredPreview.instanceId) return null;
       const c = getCard(m.cardId);
-      const curAtk = getCurrentAtk(m);
+      const curAtk = getCurrentAtk(m, game);
       const cbtAtk = getCombatAtk(game, hoveredPreview.side, m, {
         isAttacker: game.activePlayer === hoveredPreview.side,
       });
@@ -528,8 +545,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
         currentAtk: curAtk,
         combatAtk: cbtAtk,
         protectedMove: isProtectedFromEnemyMove(game, hoveredPreview.side, m),
-        counters: undefined as number | undefined,
-        maxCounters: undefined as number | undefined,
+        counterGroups: getCounterGroups(m),
         hostCardName: null as string | null,
       };
     }
@@ -537,18 +553,6 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
       const sp = game.players[hoveredPreview.side].spells[hoveredPreview.col];
       if (!sp || sp.instanceId !== hoveredPreview.instanceId) return null;
       const c = getCard(sp.cardId);
-      const isAsh = c.id === 22;
-      const isGrowth = isTreeSpell(c.id);
-      const counterVal = isAsh
-        ? getCounterCount(sp, 'ash')
-        : isGrowth
-        ? getCounterCount(sp, 'growth')
-        : undefined;
-      const maxC = isAsh
-        ? (getCounterLimit(c.id, 'ash') ?? 2)
-        : isGrowth
-        ? (getCounterLimit(c.id, 'growth') ?? 3)
-        : undefined;
       return {
         key: `fs:${hoveredPreview.side}:${hoveredPreview.col}:${sp.instanceId}`,
         source: 'field-spell' as const,
@@ -560,8 +564,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
         currentAtk: null as number | null,
         combatAtk: null as number | null,
         protectedMove: false,
-        counters: counterVal,
-        maxCounters: maxC,
+        counterGroups: getCounterGroups(sp),
         hostCardName: null as string | null,
       };
     }
@@ -579,8 +582,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
       currentAtk: null as number | null,
       combatAtk: null as number | null,
       protectedMove: false,
-      counters: undefined as number | undefined,
-      maxCounters: undefined as number | undefined,
+      counterGroups: getCounterGroups(eq),
       hostCardName: getCard(host.cardId).name,
     };
   }, [game, hoveredPreview]);
@@ -639,6 +641,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
         card: resolvedHoverPreview.card,
         monster: resolvedHoverPreview.monster,
         combatAtk: resolvedHoverPreview.combatAtk,
+        fieldCounters: resolvedHoverPreview.counterGroups,
         isHoverPreview: true as const,
         side: resolvedHoverPreview.source === 'hand' ? null : resolvedHoverPreview.side,
         hostCardName: resolvedHoverPreview.hostCardName,
@@ -647,7 +650,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
     ? {
         ...inspected,
         isHoverPreview: false as const,
-        side: null as PlayerId | null,
+        side: inspected.side ?? null,
         hostCardName: null as string | null,
       }
     : null;
@@ -698,6 +701,8 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
     setShowPause(false);
     setDiscardTab(null);
     setToast(null);
+    setTutorialStepIndex(0);
+    setTutorialHint(null);
     setHoveredHandId(null);
     setHoveredPreview(null);
     setAiTelegraph(null);
@@ -941,6 +946,16 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
       document.body.dataset.state = 'playing';
     }
   }, [game.outcome, showPause]);
+
+  // Auto-advance guided tutorial steps when real engine state completes the objective
+  useEffect(() => {
+    if (!isTutorial) return;
+    setTutorialStepIndex((cur) => {
+      const next = resolveNextTutorialStepIndex(game, cur);
+      if (next !== cur) setTutorialHint(null);
+      return next;
+    });
+  }, [isTutorial, game]);
 
   // Notify parent once on finish (transactional reward guard lives in App too)
   useEffect(() => {
@@ -1691,11 +1706,21 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
       if (globalTransitionActiveRef.current || introPhaseRef.current !== 'ready') {
         return false;
       }
+      if (isTutorial) {
+        const tutCheck = evaluateTutorialPlayerAction(gameRef.current, action, tutorialStepIndex);
+        if (!tutCheck.allowed) {
+          const hintMsg = tutCheck.hint ?? 'Siga o passo atual do tutorial.';
+          setTutorialHint(hintMsg);
+          showNotice(hintMsg);
+          return false;
+        }
+      }
       const res = dispatchAction(gameRef.current, action);
       if (res.error) {
         showNotice(res.error);
         return false;
       }
+      setTutorialHint(null);
       gameRef.current = res.state;
       setGame(res.state);
       setMode({ kind: 'idle' });
@@ -1710,7 +1735,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
       setHoveredPreview(null);
       return true;
     },
-    [showNotice]
+    [showNotice, isTutorial, tutorialStepIndex]
   );
 
   // Keyboard shortcuts: Esc cancels targeting/selection or toggles pause; P toggles pause; M toggles mute
@@ -1774,7 +1799,9 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
       if (globalTransitionActiveRef.current || introPhaseRef.current !== 'ready') return;
       const current = gameRef.current;
       if (current.outcome) return;
-      const aiAction = decideAiAction(current, 'ai');
+      const aiAction = isTutorial
+        ? decideTutorialOpponentAction(current)
+        : decideAiAction(current, 'ai');
       if (!aiAction) return;
 
       const commit = () => {
@@ -1835,7 +1862,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
       if (commitTimer !== null) window.clearTimeout(commitTimer);
       setAiTelegraph(null);
     };
-  }, [isAiTurnOrPrompt, showPause, globalTransitionActive, introPhase, reducedMotion, speedFactors.durationMult, game]);
+  }, [isAiTurnOrPrompt, showPause, globalTransitionActive, introPhase, reducedMotion, speedFactors.durationMult, game, isTutorial]);
 
   const player = game.players.player;
   const ai = game.players.ai;
@@ -2419,11 +2446,13 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
     if (zone === 'monster') {
       const m = game.players[side].monsters[col];
       if (m) {
-        const atk = getCurrentAtk(m);
+        const atk = getCurrentAtk(m, game);
         setInspected({
           card: getCard(m.cardId),
+          side,
           monster: m,
           combatAtk: getCombatAtk(game, side, m, { isAttacker: false }),
+          fieldCounters: getCounterGroups(m),
         });
         if (side === 'player') {
           setSelection((prev) => selectAlliedFieldColumn(prev, col, { cardId: m.cardId, atk }));
@@ -2432,7 +2461,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
     } else {
       const sp = game.players[side].spells[col];
       if (sp) {
-        setInspected({ card: getCard(sp.cardId) });
+        setInspected({ card: getCard(sp.cardId), side, fieldCounters: getCounterGroups(sp) });
       }
     }
   };
@@ -2457,16 +2486,16 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
         const name = getCard(mode.cardId).name;
         if (PERMANENT_SPELLS.has(mode.cardId)) return `${name}: escolha uma Zona de Magia vazia.`;
         if (EQUIPMENT_SPELLS.has(mode.cardId)) return `${name}: clique na Invocação aliada para Equipar.`;
-        if (mode.cardId === 126) return `${name}: clique na Invocação aliada sem modificador persistente.`;
+        if (mode.cardId === 126) return `${name}: clique na Invocação aliada para conceder +2 ATK até o fim do turno.`;
         if (mode.cardId === 75) return `${name}: clique na Invocação Miríades pronta para Transformar.`;
         if (mode.cardId === 89) return `${name}: escolha a coluna vazia onde uma aliada saiu neste turno.`;
-        if (mode.cardId === 112) return `${name}: clique na Invocação aliada com modificador negativo de ATK.`;
+        if (mode.cardId === 112) return `${name}: clique na Invocação aliada com penalidade de ATK.`;
         if (mode.cardId === 10) return `${name}: clique em uma Magia Permanente ou Equipamento inimigo.`;
         if (mode.cardId === 24) return `${name}: clique em qualquer coluna com permanente ou Equipamento (destrói em ambos os lados).`;
         if (mode.cardId === 19) return mode.step === 1 ? `${name}: escolha a Invocação inimiga para Mover.` : `${name}: escolha a coluna inimiga vazia de destino.`;
         if (mode.cardId === 23) return mode.step === 1 ? `${name}: escolha a 1.ª Invocação aliada.` : `${name}: escolha a 2.ª Invocação aliada para Reposicionar.`;
         if (mode.cardId === 52) return mode.step === 1 ? `${name}: escolha a Invocação aliada para Mover.` : `${name}: escolha a coluna aliada vazia de destino.`;
-        if (mode.cardId === 33) return `${name}: escolha 1 coluna com Invocação de ATK atual ≤ 3 e sem modificador persistente.`;
+        if (mode.cardId === 33) return `${name}: escolha 1 coluna com Invocação de ATK atual ≤ 3 (-1 ATK até o fim do turno).`;
         if (mode.cardId === 142) return `${name}: clique em uma Invocação Miríades aliada com ATK base ≤ 3 (+2 ATK no próximo combate).`;
         if (mode.cardId === 144) return mode.step === 1 ? `${name}: escolha uma Árvore Permanente aliada com 2+ marcadores de Crescimento.` : `${name}: escolha a Invocação da Seiva na mesma coluna ou adjacente (+2 ATK no próximo combate).`;
         return `${name}: clique no alvo destacado em campo.`;
@@ -2645,7 +2674,13 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
         onDoubleClick={() => {
           if (card && monster) {
             setSelectedEquipmentId(null);
-            setModalInspectCard({ card, owner: side, monster, combatAtk });
+            setModalInspectCard({
+              card,
+              owner: side,
+              monster,
+              combatAtk,
+              fieldCounters: getCounterGroups(monster),
+            });
           }
         }}
         className={`arena-zone-slot ${
@@ -2772,10 +2807,15 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
                           handleZoneClick(side, 'monster', col, eq.instanceId);
                         } else {
                           setSelectedEquipmentId(eq.instanceId);
-                          setInspected({ card: eqCard });
+                          setInspected({
+                            card: eqCard,
+                            side,
+                            fieldCounters: getCounterGroups(eq),
+                          });
                           setModalInspectCard({
                             card: eqCard,
                             owner: side,
+                            fieldCounters: getCounterGroups(eq),
                             equipmentContext: {
                               hostCardName: card.name,
                               hostCol: col,
@@ -2811,6 +2851,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
                           size="board"
                           customArtUrl={customArtMap[eqCard.id]}
                           finishId={getFinishForOwner(side, eqCard.id)}
+                          counterGroups={getCounterGroups(eq)}
                           reducedMotion={true}
                         />
                       </div>
@@ -2853,6 +2894,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
                       combatAtkDelta={
                         currentAtk !== null && combatAtk !== null ? combatAtk - currentAtk : 0
                       }
+                      counterGroups={getCounterGroups(monster)}
                       selected={isSelectedField}
                       isReady={monster.isReady}
                       isPreparing={!monster.isReady}
@@ -3070,9 +3112,13 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
         }}
         onClick={() => handleZoneClick(side, 'spell', col)}
         onDoubleClick={() => {
-          if (card) {
+          if (card && sp) {
             setSelectedEquipmentId(null);
-            setModalInspectCard({ card, owner: side });
+            setModalInspectCard({
+              card,
+              owner: side,
+              fieldCounters: getCounterGroups(sp),
+            });
           }
         }}
         className={`arena-zone-slot ${
@@ -3122,20 +3168,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
                   size="board"
                   customArtUrl={customArtMap[card.id]}
                   finishId={getFinishForOwner(side, card.id)}
-                  counters={
-                    card.id === 22
-                      ? getCounterCount(sp, 'ash')
-                      : isTreeSpell(card.id)
-                      ? getCounterCount(sp, 'growth')
-                      : undefined
-                  }
-                  maxCounters={
-                    card.id === 22
-                      ? (getCounterLimit(card.id, 'ash') ?? 2)
-                      : isTreeSpell(card.id)
-                      ? (getCounterLimit(card.id, 'growth') ?? 3)
-                      : undefined
-                  }
+                  counterGroups={getCounterGroups(sp)}
                   reducedMotion={reducedMotion}
                 />
               </div>
@@ -3415,8 +3448,85 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
             </div>
           )}
 
+          {/* Guided Interactive Tutorial Coach Strip (12 steps covering all 11 mandatory topics) */}
+          {isIntroReady && isTutorial && !game.outcome && TUTORIAL_STEPS[tutorialStepIndex] && (
+            <div
+              data-testid="tutorial-coach-banner"
+              className="absolute top-0.5 left-1/2 -translate-x-1/2 z-[35] w-[min(640px,92%)] rounded-[5px] bg-[#101319]/96 border border-[#D49D4A]/80 px-3.5 py-2 shadow-[0_12px_32px_rgba(0,0,0,0.88)] text-xs"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0 space-y-0.5">
+                  <div className="flex items-center gap-2 text-[10px] uppercase tracking-[0.16em] text-[#E8C587] font-display font-bold">
+                    <span>
+                      Tutorial {TUTORIAL_STEPS[tutorialStepIndex].stepNumber}/{TUTORIAL_STEPS.length}
+                    </span>
+                    <span className="text-[#8E877A]">·</span>
+                    <span className="text-[#A9CDC6]">
+                      {TUTORIAL_STEPS[tutorialStepIndex].topicTag}
+                    </span>
+                  </div>
+                  <p className="font-display font-bold text-[#F6EFE2] text-[13px] leading-snug">
+                    {TUTORIAL_STEPS[tutorialStepIndex].title}
+                  </p>
+                  <p className="text-[#D8CFC0] text-[11.5px] leading-snug">
+                    {TUTORIAL_STEPS[tutorialStepIndex].instruction}
+                  </p>
+                  <p className="text-[#9E9688] text-[10.5px] leading-snug">
+                    {TUTORIAL_STEPS[tutorialStepIndex].detail}
+                  </p>
+                  {tutorialHint && (
+                    <p
+                      data-testid="tutorial-hint-text"
+                      className="text-[#F2B45B] text-[11px] font-medium pt-0.5"
+                    >
+                      Dica: {tutorialHint}
+                    </p>
+                  )}
+                </div>
+                <div className="flex flex-col items-end gap-1.5 shrink-0">
+                  {TUTORIAL_STEPS[tutorialStepIndex].kind === 'checkpoint' && (
+                    <button
+                      type="button"
+                      data-testid="tutorial-continue-btn"
+                      onClick={() => {
+                        setTutorialHint(null);
+                        if (tutorialStepIndex >= TUTORIAL_STEPS.length - 1) {
+                          if (onCompleteTutorial) onCompleteTutorial();
+                          else onExitToMenu();
+                        } else {
+                          setTutorialStepIndex((idx) => Math.min(TUTORIAL_STEPS.length - 1, idx + 1));
+                        }
+                      }}
+                      className="px-3 py-1 rounded-[3px] bg-[#C58732] hover:bg-[#D99B42] border border-[#F6DFB0]/70 text-[#0D0E11] font-display font-bold text-[10.5px] uppercase tracking-wider cursor-pointer"
+                    >
+                      {tutorialStepIndex >= TUTORIAL_STEPS.length - 1 ? 'Concluir Tutorial' : 'Continuar'}
+                    </button>
+                  )}
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      data-testid="tutorial-restart-btn"
+                      onClick={onRestartMatch}
+                      className="px-2 py-0.5 rounded-[3px] bg-[#181C24] hover:bg-[#232935] border border-white/15 text-[10px] text-[#CFC7B7] cursor-pointer"
+                    >
+                      Reiniciar
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="tutorial-exit-btn"
+                      onClick={onExitToMenu}
+                      className="px-2 py-0.5 rounded-[3px] bg-[#181C24] hover:bg-[#232935] border border-white/15 text-[10px] text-[#CFC7B7] cursor-pointer"
+                    >
+                      Sair
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* Targeting instruction banner or invalid action toast */}
-          {isIntroReady && (modePromptText || toast) && (
+          {isIntroReady && (modePromptText || toast) && !isTutorial && (
             <div className="absolute top-0.5 left-1/2 -translate-x-1/2 z-30 flex items-center gap-3 px-4 py-1 rounded-[4px] bg-[#101218]/96 border border-[#C5A46D]/75 text-xs text-[#F4EFE4] shadow-[0_8px_24px_rgba(0,0,0,0.8)] max-w-[92%] whitespace-nowrap">
               <span className="truncate">{toast ?? modePromptText}</span>
               {mode.kind !== 'idle' && (
@@ -3536,7 +3646,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
                         activeCombat: true,
                       })
                     : 0;
-                  const directDmg = Math.floor(atkVal / 3);
+                  const directDmg = computeEmptyColumnDamage(atkVal);
                   const diff = atkVal - defVal;
 
                   const showPlayerPreview =
@@ -3600,7 +3710,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
                       activeCombat: true,
                     });
                     if (!attacker) {
-                      const aiDir = Math.floor(aiAtkVal / 3);
+                      const aiDir = computeEmptyColumnDamage(aiAtkVal);
                       previewEl = (
                         <span className="text-[9.5px] font-medium text-[#DF7F6E] truncate px-1">
                           Ameaça -{aiDir} PV
@@ -3645,7 +3755,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
                             title={
                               defender
                                 ? `Atacar ${getCard(defender.cardId).name} (${atkVal} × ${defVal})`
-                                : `Ataque direto em coluna vazia: +${directDmg} PV`
+                                : `Ataque direto em coluna vazia: ${atkVal} ATK total → ${directDmg} PV de dano`
                             }
                           >
                             <Swords size={10} />
@@ -4047,12 +4157,10 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
                     onClick={() =>
                       setModalInspectCard({
                         card: displayedInspected.card,
-                        owner:
-                          displayedInspected.isHoverPreview
-                            ? displayedInspected.side ?? 'player'
-                            : 'ai',
+                        owner: displayedInspected.side ?? 'player',
                         monster: displayedInspected.monster,
                         combatAtk: displayedInspected.combatAtk,
+                        fieldCounters: displayedInspected.fieldCounters ?? null,
                       })
                     }
                     className="text-[10px] text-[#F2B45B] hover:underline cursor-pointer shrink-0"
@@ -4133,11 +4241,52 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
                       “{displayedInspected.card.flavorText}”
                     </p>
                   )}
-                  {displayedInspected.monster?.atkModifiers && displayedInspected.monster.atkModifiers.length > 0 && (
-                    <p className="text-[10px] text-[#F2B45B] pt-1 border-t border-white/8">
-                      Modificadores: {displayedInspected.monster.atkModifiers.map((m) => m.label).filter(Boolean).join(', ')}
-                    </p>
+                  {displayedInspected.fieldCounters && displayedInspected.fieldCounters.some((g) => g.count > 0) && (
+                    <div className="pt-1 border-t border-white/8 text-[10px] text-[#D8CFC0] space-y-0.5">
+                      {displayedInspected.fieldCounters
+                        .filter((g) => g.count > 0)
+                        .map((g) => (
+                          <p key={g.typeId}>
+                            Marcadores: <strong className="text-[#F4EFE4]">{formatCounterGroupLabel(g, displayedInspected.card)}</strong>
+                          </p>
+                        ))}
+                    </div>
                   )}
+                  {displayedInspected.monster && (() => {
+                    const ownerSide = displayedInspected.side ?? 'player';
+                    const bd = getAtkBreakdown(displayedInspected.monster, game, ownerSide, {
+                      isAttacker: game.activePlayer === ownerSide,
+                      activeCombat: game.phase === 'combat',
+                    });
+                    if (
+                      bd.normalModifiers.length === 0 &&
+                      bd.combatModifiers.length === 0 &&
+                      bd.situationalCombatBonus === 0 &&
+                      !bd.currentClampedMax &&
+                      !bd.combatClampedMax
+                    ) {
+                      return null;
+                    }
+                    return (
+                      <div className="pt-1 border-t border-white/8 space-y-0.5 text-[10px] tabular-nums">
+                        <p className="text-[#A8A092]">
+                          ATK Base {bd.baseAtk} → Atual {bd.finalCurrentAtk}
+                          {bd.finalCombatAtk !== bd.finalCurrentAtk ? ` · Combate ${bd.finalCombatAtk}` : ''}
+                          {bd.currentClampedMax || bd.combatClampedMax ? ' (máx. 10)' : ''}
+                        </p>
+                        {bd.normalModifiers.map((m) => (
+                          <p key={m.id} className={m.value >= 0 ? 'text-[#F2B45B]' : 'text-[#E06D58]'}>
+                            {m.sourceName}: {m.value >= 0 ? `+${m.value}` : m.value} ({m.durationLabel})
+                          </p>
+                        ))}
+                        {bd.combatModifiers.map((m) => (
+                          <p key={m.id} className={m.value >= 0 ? 'text-[#81A7A0]' : 'text-[#E06D58]'}>
+                            {m.sourceName}: {m.value >= 0 ? `+${m.value}` : m.value} ({m.durationLabel})
+                          </p>
+                        ))}
+                      </div>
+                    );
+                  })()}
                   {displayedInspected.monster &&
                     displayedInspected.monster.attachedEquipment.length > 0 && (
                       <p className="text-[10px] text-[#C8C0B0] pt-0.5">
@@ -4305,14 +4454,31 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
           }
           if (resolvedHoverPreview.hostCardName) {
             fieldMetaParts.push(`Em ${resolvedHoverPreview.hostCardName}`);
-          } else if (resolvedHoverPreview.monster?.atkModifiers && resolvedHoverPreview.monster.atkModifiers.length > 0) {
-            fieldMetaParts.push(`Mod. ${resolvedHoverPreview.monster.atkModifiers.map((m) => m.label).filter(Boolean).join(', ')}`);
-          } else if (
-            resolvedHoverPreview.monster &&
-            resolvedHoverPreview.monster.attachedEquipment.length > 0
-          ) {
+          } else if (resolvedHoverPreview.monster) {
+            const bd = getAtkBreakdown(resolvedHoverPreview.monster, game, resolvedHoverPreview.side, {
+              isAttacker: game.activePlayer === resolvedHoverPreview.side,
+              activeCombat: game.phase === 'combat',
+            });
+            const allMods = [...bd.normalModifiers, ...bd.combatModifiers];
+            if (allMods.length > 0) {
+              fieldMetaParts.push(
+                allMods
+                  .slice(0, 2)
+                  .map((m) => `${m.sourceName} (${m.value >= 0 ? `+${m.value}` : m.value})`)
+                  .join(' · ')
+              );
+            } else if (resolvedHoverPreview.monster.attachedEquipment.length > 0) {
+              fieldMetaParts.push(
+                `${resolvedHoverPreview.monster.attachedEquipment.length} equip.`
+              );
+            }
+          }
+          if (resolvedHoverPreview.counterGroups && resolvedHoverPreview.counterGroups.some((g) => g.count > 0)) {
             fieldMetaParts.push(
-              `${resolvedHoverPreview.monster.attachedEquipment.length} equip.`
+              resolvedHoverPreview.counterGroups
+                .filter((g) => g.count > 0)
+                .map((g) => formatCounterGroupLabel(g, hCard))
+                .join(' · ')
             );
           }
 
@@ -4352,8 +4518,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
                     isProtectedMove={resolvedHoverPreview.protectedMove}
                     isSuspendedMod={resolvedHoverPreview.monster?.suspendPositiveNextCombat}
                     hasAttacked={resolvedHoverPreview.monster?.hasAttackedThisTurn}
-                    counters={resolvedHoverPreview.counters}
-                    maxCounters={resolvedHoverPreview.maxCounters}
+                    counterGroups={resolvedHoverPreview.counterGroups}
                     reducedMotion={true}
                   />
                   {hKeywords.length > 0 && (
@@ -4897,13 +5062,13 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
                     <strong>Preparação:</strong> Invocações sobrevivem a 1 turno completo do oponente antes de atacar ou sofrer <strong>Sacrifício</strong> voluntário.
                   </li>
                   <li>
-                    <strong>Combate:</strong> Compara ATK na mesma coluna. Empate destrói ambos (0 dano). Coluna vazia causa <code>floor(ATK / 3)</code> direto aos PV.
+                    <strong>Combate:</strong> Compara ATK na mesma coluna. Empate destrói ambos (0 dano). Coluna vazia causa dano direto igual ao <strong>ATK total de combate</strong> aos PV.
                   </li>
                   <li>
-                    <strong>Mover vs. Reposicionar:</strong> <strong>Mover</strong> vai para coluna vazia (destrói Equipamentos e limpa modificadores persistentes); <strong>Reposicionar</strong> troca duas aliadas ocupadas preservando tudo. Colunas 1 e 4 nunca são adjacentes.
+                    <strong>Mover vs. Reposicionar:</strong> <strong>Mover</strong> vai para coluna vazia (destrói Equipamentos e limpa bônus/penalidades); <strong>Reposicionar</strong> troca duas aliadas ocupadas preservando tudo. Colunas 1 e 4 nunca são adjacentes.
                   </li>
                   <li>
-                    <strong>Modificador Único vs. ATK de Combate:</strong> Máximo de 1 modificador persistente de ATK por Invocação; bônus exclusivos de combate somam normalmente.
+                    <strong>Acúmulo de ATK (0 a 10):</strong> Bônus e penalidades de fontes diferentes se acumulam livremente (máx. 10). Bônus "no próximo combate" só são consumidos em combate real.
                   </li>
                   <li>
                     <strong>Ação Bônus (1×/turno):</strong> Selecione uma Invocação aliada em campo para <strong>Mover</strong> (setas nas colunas adjacentes vazias) ou <strong>Sacrificar</strong> (ícone de chama na própria carta, se Apta, comprando 1 carta).
@@ -4943,23 +5108,28 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
               ) : (
                 <button
                   type="button"
-                  onClick={onRestartMatch}
+                  onClick={() => {
+                    setShowPause(false);
+                    onRestartMatch();
+                  }}
                   className="w-full inline-flex items-center justify-center gap-2 py-2.5 bg-[#1B2028] hover:bg-[#252C37] border border-white/15 text-xs font-semibold cursor-pointer"
                 >
                   <RotateCcw size={14} />
-                  <span>Reiniciar Duelo</span>
+                  <span>{isTutorial ? 'Reiniciar Tutorial' : 'Reiniciar Duelo'}</span>
                 </button>
               )}
-              <button
-                type="button"
-                onClick={() => {
-                  setShowPause(false);
-                  runAction({ type: 'FORFEIT', player: 'player' });
-                }}
-                className="w-full py-2.5 bg-[#251717] hover:bg-[#321E1E] border border-[#C98A7A]/45 text-xs text-[#E06D58] cursor-pointer"
-              >
-                {roguelikeContext ? 'Desistir (encerra a Jornada · 0 bônus)' : 'Abandonar (0 Pontos)'}
-              </button>
+              {!isTutorial && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowPause(false);
+                    runAction({ type: 'FORFEIT', player: 'player' });
+                  }}
+                  className="w-full py-2.5 bg-[#251717] hover:bg-[#321E1E] border border-[#C98A7A]/45 text-xs text-[#E06D58] cursor-pointer"
+                >
+                  {roguelikeContext ? 'Desistir (encerra a Jornada · 0 bônus)' : 'Abandonar (0 Pontos)'}
+                </button>
+              )}
               <button
                 type="button"
                 onClick={onExitToMenu}
@@ -5023,12 +5193,18 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
             </div>
 
             <div className="flex flex-col items-center gap-2">
-              <div className="py-2.5 px-4 bg-[#1A1610] border border-[#F2B45B]/45 inline-flex items-center gap-2 tabular-nums">
-                <PointsCoinIcon size={17} />
-                <span className="text-sm font-bold text-[#F2B45B]">
-                  +{finalRewardPoints} Pontos recebidos
-                </span>
-              </div>
+                {isTutorial ? (
+                  <div className="py-2 px-4 bg-[#181B22] border border-[#81A7A0]/45 inline-flex items-center gap-2 text-xs font-semibold text-[#C8DCD7]">
+                    <span>0 Pontos · Modo Tutorial (sem alteração na coleção ou histórico)</span>
+                  </div>
+                ) : (
+                  <div className="py-2.5 px-4 bg-[#1A1610] border border-[#F2B45B]/45 inline-flex items-center gap-2 tabular-nums">
+                    <PointsCoinIcon size={17} />
+                    <span className="text-sm font-bold text-[#F2B45B]">
+                      +{finalRewardPoints} Pontos recebidos
+                    </span>
+                  </div>
+                )}
               {roguelikeContext && roguelikeContext.completionBonusAwarded > 0 && (
                 <div
                   data-testid="roguelike-bonus-banner"
@@ -5063,7 +5239,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
                   onClick={onRestartMatch}
                   className="py-3 bg-[#B36634] hover:bg-[#C6743E] border border-[#F2B45B] text-[#0D0E11] font-display font-bold text-xs uppercase tracking-wider cursor-pointer"
                 >
-                  Jogar Novamente
+                  {isTutorial ? 'Reiniciar Tutorial' : 'Jogar Novamente'}
                 </button>
               )}
               <button
@@ -5083,6 +5259,15 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
         card={modalInspectCard?.card ?? null}
         fieldMonster={modalInspectCard?.monster}
         combatAtk={modalInspectCard?.combatAtk}
+        atkBreakdown={
+          modalInspectCard?.monster
+            ? getAtkBreakdown(modalInspectCard.monster, game, modalInspectCard.owner ?? 'player', {
+                isAttacker: game.activePlayer === (modalInspectCard.owner ?? 'player'),
+                activeCombat: game.phase === 'combat',
+              })
+            : null
+        }
+        fieldCounters={modalInspectCard?.fieldCounters ?? null}
         equipmentContext={modalInspectCard?.equipmentContext}
         customArtUrl={modalInspectCard ? customArtMap[modalInspectCard.card.id] : undefined}
         finishId={

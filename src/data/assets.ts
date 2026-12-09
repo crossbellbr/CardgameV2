@@ -104,9 +104,9 @@ export const GENERATED_ASSETS = {
   cardTrocaInstantanea: '/src/assets/images/card_troca_instantanea_1796790554893.jpg',
   // Mais 6 artes geradas (#77, #81, #82, #83, #85, #86)
   cardMetamorfoseRepentina: '/src/assets/images/card_metamorfose_repentina_1796790743062.jpg',
-  cardCorujaCorreio: '/src/assets/images/card_coruja_correio_1796790742726.jpg',
+  cardCorujaCorreio: '/src/assets/images/card_coruja_correio_new_1796827803746.jpg',
   cardCaoRastro: '/src/assets/images/card_cao_rastro_1796790744221.jpg',
-  cardJavaliAcorrentado: '/src/assets/images/card_javali_acorrentado_1796790743826.jpg',
+  cardJavaliAcorrentado: '/src/assets/images/card_javali_acorrentado_new_1796827813627.jpg',
   cardSalamandraAcampamento: '/src/assets/images/card_salamandra_acampamento_1796790745203.jpg',
   cardRaposaVeloz: '/src/assets/images/card_raposa_veloz_1796790743587.jpg',
   // Mais 6 artes geradas agora (#87, #88, #89, #90, #91, #93)
@@ -151,6 +151,34 @@ export const GENERATED_ASSETS = {
   cardClareiraCogumelos: '/src/assets/images/card_clareira_cogumelos_1796791749253.jpg',
   cardNascenteRaizes: '/src/assets/images/card_nascente_raizes_1796791749637.jpg',
   cardDriftPolen: '/src/assets/images/card_drift_polen_1796791750949.jpg',
+  // Mais 6 artes geradas agora (#127-#132)
+  cardFerruneosBatedor: '/src/assets/images/card_ferruneos_batedor_1796826117877.jpg',
+  cardFerruneosArqueiroMuralha: '/src/assets/images/card_ferruneos_arqueiro_muralha_1796826122940.jpg',
+  cardVigiliaArqueiroCinzas: '/src/assets/images/card_vigilia_arqueiro_cinzas_1796826120490.jpg',
+  cardVigiliaSentinelaFogueira: '/src/assets/images/card_vigilia_sentinela_fogueira_1796826120036.jpg',
+  cardOrunBatedorObsidiana: '/src/assets/images/card_orun_batedor_obsidiana_1796826120030.jpg',
+  cardOrunArqueiroFissura: '/src/assets/images/card_orun_arqueiro_fissura_1796826121457.jpg',
+  // Mais 6 artes geradas agora (#133-#138)
+  cardMiriadesArqueiroAviano: '/src/assets/images/card_miriades_arqueiro_aviano_new_1796827823725.jpg',
+  cardMiriadesCacaEvoluida: '/src/assets/images/card_miriades_caca_evoluida_1796826309672.jpg',
+  cardCompanhiaArqueiroTrilha: '/src/assets/images/card_companhia_arqueiro_trilha_new_1796827835377.jpg',
+  cardCompanhiaGuardaEstrada: '/src/assets/images/card_companhia_guarda_estrada_1796826310856.jpg',
+  cardSeivaArqueiroJovem: '/src/assets/images/card_seiva_arqueiro_jovem_1796826311181.jpg',
+  cardSeivaGuardaCopas: '/src/assets/images/card_seiva_guarda_copas_new_1796827845409.jpg',
+  // Mais 6 artes geradas agora (#139-#144)
+  cardRecuperacaoForja: '/src/assets/images/card_recuperacao_forja_1796826518379.jpg',
+  cardUltimaBrasa: '/src/assets/images/card_ultima_brasa_1796826519492.jpg',
+  cardEstilhacosRunicos: '/src/assets/images/card_estilhacos_runicos_1796826519440.jpg',
+  cardEspiralCrepusculo: '/src/assets/images/card_espiral_crepusculo_1796826519481.jpg',
+  cardBuzinaCaravana: '/src/assets/images/card_buzina_caravana_1796826519811.jpg',
+  cardPulsoSeiva: '/src/assets/images/card_pulso_seiva_1796826520411.jpg',
+  // Mais 6 artes geradas agora (#145-#150)
+  cardFerruneosTravaRebites: '/src/assets/images/card_ferruneos_trava_rebites_1796826559609.jpg',
+  cardVigiliaCinzaAmortece: '/src/assets/images/card_vigilia_cinza_amortece_1796826573553.jpg',
+  cardMiriadesReflexoForma: '/src/assets/images/card_miriades_reflexo_forma_1796826582738.jpg',
+  cardCompanhiaGuardaRetaguarda: '/src/assets/images/card_companhia_guarda_retaguarda_1796826591941.jpg',
+  cardSeivaCascaAncestral: '/src/assets/images/card_seiva_casca_ancestral_1796826602510.jpg',
+  cardOrunGuardaBasalto: '/src/assets/images/card_orun_guarda_basalto_1796826612212.jpg',
 } as const;
 
 /**
@@ -302,6 +330,34 @@ export const BUILTIN_CARD_ART: Partial<Record<number, string>> = {
   124: GENERATED_ASSETS.cardClareiraCogumelos,
   125: GENERATED_ASSETS.cardNascenteRaizes,
   126: GENERATED_ASSETS.cardDriftPolen,
+  // Mais 6 artes geradas agora (#127-#132)
+  127: GENERATED_ASSETS.cardFerruneosBatedor,
+  128: GENERATED_ASSETS.cardFerruneosArqueiroMuralha,
+  129: GENERATED_ASSETS.cardVigiliaArqueiroCinzas,
+  130: GENERATED_ASSETS.cardVigiliaSentinelaFogueira,
+  131: GENERATED_ASSETS.cardOrunBatedorObsidiana,
+  132: GENERATED_ASSETS.cardOrunArqueiroFissura,
+  // Mais 6 artes geradas agora (#133-#138)
+  133: GENERATED_ASSETS.cardMiriadesArqueiroAviano,
+  134: GENERATED_ASSETS.cardMiriadesCacaEvoluida,
+  135: GENERATED_ASSETS.cardCompanhiaArqueiroTrilha,
+  136: GENERATED_ASSETS.cardCompanhiaGuardaEstrada,
+  137: GENERATED_ASSETS.cardSeivaArqueiroJovem,
+  138: GENERATED_ASSETS.cardSeivaGuardaCopas,
+  // Mais 6 artes geradas agora (#139-#144)
+  139: GENERATED_ASSETS.cardRecuperacaoForja,
+  140: GENERATED_ASSETS.cardUltimaBrasa,
+  141: GENERATED_ASSETS.cardEstilhacosRunicos,
+  142: GENERATED_ASSETS.cardEspiralCrepusculo,
+  143: GENERATED_ASSETS.cardBuzinaCaravana,
+  144: GENERATED_ASSETS.cardPulsoSeiva,
+  // Mais 6 artes geradas agora (#145-#150)
+  145: GENERATED_ASSETS.cardFerruneosTravaRebites,
+  146: GENERATED_ASSETS.cardVigiliaCinzaAmortece,
+  147: GENERATED_ASSETS.cardMiriadesReflexoForma,
+  148: GENERATED_ASSETS.cardCompanhiaGuardaRetaguarda,
+  149: GENERATED_ASSETS.cardSeivaCascaAncestral,
+  150: GENERATED_ASSETS.cardOrunGuardaBasalto,
 };
 
 /** Balanced default upward-biased focal fallback for custom imported artwork. */
@@ -406,9 +462,9 @@ export const CARD_ART_CROP_CLASS: Partial<Record<number, string>> = {
   75: 'object-[50%_40%]',
   76: 'object-[50%_42%]',
   77: 'object-[50%_36%]',
-  81: 'object-[50%_38%]',
+  81: 'object-center',
   82: 'object-[50%_42%]',
-  83: 'object-[50%_40%]',
+  83: 'object-center',
   85: 'object-[50%_45%]',
   86: 'object-[50%_42%]',
   // Mais 6 artes geradas agora (#87, #88, #89, #90, #91, #93)
@@ -453,6 +509,34 @@ export const CARD_ART_CROP_CLASS: Partial<Record<number, string>> = {
   124: 'object-[50%_42%]',
   125: 'object-[50%_38%]',
   126: 'object-[50%_36%]',
+  // Mais 6 artes geradas agora (#127-#132)
+  127: 'object-[50%_38%]',
+  128: 'object-[50%_35%]',
+  129: 'object-[50%_42%]',
+  130: 'object-[50%_40%]',
+  131: 'object-[50%_38%]',
+  132: 'object-[50%_36%]',
+  // Mais 6 artes geradas agora (#133-#138)
+  133: 'scale-[1.18] object-center',
+  134: 'object-[50%_38%]',
+  135: 'object-center',
+  136: 'object-[50%_35%]',
+  137: 'object-[50%_38%]',
+  138: 'object-center',
+  // Mais 6 artes geradas agora (#139-#144)
+  139: 'object-[50%_38%]',
+  140: 'object-[50%_40%]',
+  141: 'object-[50%_36%]',
+  142: 'object-[50%_42%]',
+  143: 'object-[50%_38%]',
+  144: 'object-[50%_36%]',
+  // Mais 6 artes geradas agora (#145-#150)
+  145: 'object-[50%_38%]',
+  146: 'object-[50%_42%]',
+  147: 'object-[50%_36%]',
+  148: 'object-[50%_38%]',
+  149: 'object-[50%_40%]',
+  150: 'object-[50%_36%]',
 };
 
 /**

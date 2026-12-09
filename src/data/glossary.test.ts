@@ -34,6 +34,7 @@ import {
   GameState,
   PlayerId,
 } from '../engine/types';
+import { getCounterCount, setCounterCount } from '../engine/counters';
 
 let seq = 1;
 function mkInst(cardId: number, owner: PlayerId): CardInstance {
@@ -63,10 +64,8 @@ function mkMonster(
     hasAttackedThisTurn: false,
     usedOncePerTurn: false,
     atkModifiers: [],
-    persistentModifier: null,
     suspendedSourceIds: [],
     suppressedThisResolution: [],
-    combatModifiers: [],
     suspendPositiveNextCombat: false,
     attachedEquipment: [],
     ...overrides,
@@ -74,15 +73,18 @@ function mkMonster(
 }
 
 function mkSpell(cardId: number, owner: PlayerId, column: ColumnIndex, counters = 0): FieldSpell {
-  return {
+  const spell: FieldSpell = {
     instanceId: `f3-s-${seq++}-${cardId}`,
     cardId,
     ownerId: owner,
     controllerId: owner,
     column,
-    counters,
     usedOncePerTurn: false,
   };
+  if (counters > 0) {
+    setCounterCount(spell, cardId === 22 ? 'ash' : 'growth', counters);
+  }
+  return spell;
 }
 
 function mkEquip(cardId: number, owner: PlayerId, hostInstanceId: string): AttachedEquipment {
@@ -279,13 +281,13 @@ test('§11.1 Mover destroys attached equipment and clears persistent ATK modifie
   state = act(state, { type: 'NORMAL_SUMMON', player: 'player', handInstanceId: inst5.instanceId, col: 0 });
   state = act(state, { type: 'ACTIVATE_SPELL', player: 'player', handInstanceId: inst7.instanceId, target: { col: 0 } });
   assert.equal(state.players.player.monsters[0]!.attachedEquipment.length, 1);
-  assert.equal(state.players.player.monsters[0]!.persistentModifier?.value, 2);
+  assert.equal(state.players.player.monsters[0]!.atkModifiers[0]?.value, 2);
 
   state = act(state, { type: 'VOLUNTARY_MOVE', player: 'player', fromCol: 0, toCol: 1 });
   const moved = state.players.player.monsters[1]!;
   assert.equal(moved.cardId, 5);
   assert.equal(moved.attachedEquipment.length, 0, 'Mover must destroy attached equipment');
-  assert.equal(moved.persistentModifier, null, 'Mover must clear persistent ATK modifier');
+  assert.equal(moved.atkModifiers.length, 0, 'Mover must clear ATK modifiers');
   assert.ok(state.players.player.discard.some((c) => c.cardId === 7));
 });
 
@@ -294,15 +296,18 @@ test('§11.2 Reposicionar (#23 Vento de Brasa) preserves equipment & modifier wi
   const m0 = mkMonster(5, 'player', 0);
   const eq = mkEquip(7, 'player', m0.instanceId);
   m0.attachedEquipment = [eq];
-  m0.persistentModifier = {
-    id: 'pm-7',
-    sourceInstanceId: eq.instanceId,
-    sourceCardId: 7,
-    sourceOwnerId: 'player',
-    value: 2,
-    duration: 'equipment',
-    label: '+2 ATK',
-  };
+  m0.atkModifiers = [
+    {
+      id: 'pm-7',
+      sourceInstanceId: eq.instanceId,
+      sourceCardId: 7,
+      sourceOwnerId: 'player',
+      value: 2,
+      scope: 'normal',
+      duration: 'equipment',
+      label: '+2 ATK',
+    },
+  ];
   state.players.player.monsters[0] = m0;
   state.players.player.monsters[2] = mkMonster(6, 'player', 2);
   const s23 = mkInst(23, 'player');
@@ -321,7 +326,7 @@ test('§11.2 Reposicionar (#23 Vento de Brasa) preserves equipment & modifier wi
   assert.equal(state.players.player.monsters[2]?.cardId, 5);
   assert.equal(state.players.player.monsters[0]?.cardId, 6);
   assert.equal(state.players.player.monsters[2]?.attachedEquipment.length, 1);
-  assert.equal(state.players.player.monsters[2]?.persistentModifier?.value, 2);
+  assert.equal(state.players.player.monsters[2]?.atkModifiers.find((m) => m.sourceCardId === 7)?.value, 2);
 });
 
 test('§11.3 Columns 1 and 4 (indices 0 and 3) are NEVER adjacent', () => {
@@ -375,15 +380,18 @@ test('§11.5 Transformar (#64 -> #68) inherits state/equip/mod and skips destruc
   });
   const eq = mkEquip(117, 'player', base64.instanceId);
   base64.attachedEquipment = [eq];
-  base64.persistentModifier = {
-    id: 'pm-117',
-    sourceInstanceId: eq.instanceId,
-    sourceCardId: 117,
-    sourceOwnerId: 'player',
-    value: 1,
-    duration: 'equipment',
-    label: '+1 ATK',
-  };
+  base64.atkModifiers = [
+    {
+      id: 'pm-117',
+      sourceInstanceId: eq.instanceId,
+      sourceCardId: 117,
+      sourceOwnerId: 'player',
+      value: 1,
+      scope: 'normal',
+      duration: 'equipment',
+      label: '+1 ATK',
+    },
+  ];
   state.players.player.monsters[0] = base64;
   state.players.player.spells[0] = mkSpell(22, 'player', 0, 0);
   const s75 = mkInst(75, 'player');
@@ -406,8 +414,8 @@ test('§11.5 Transformar (#64 -> #68) inherits state/equip/mod and skips destruc
   assert.equal(m.isReady, true);
   assert.equal(m.hasAttackedThisTurn, true);
   assert.equal(m.attachedEquipment.length, 1);
-  assert.equal(m.persistentModifier?.value, 1);
-  assert.equal(state.players.player.spells[0]!.counters, 0, '#22 Pira must stay at 0');
+  assert.equal(m.atkModifiers.find((mod) => mod.sourceCardId === 117)?.value, 1);
+  assert.equal(getCounterCount(state.players.player.spells[0]!, 'ash'), 0, '#22 Pira must stay at 0');
   assert.deepEqual(state.players.player.companhiaLeftColsThisTurn ?? [], []);
 });
 
@@ -422,42 +430,47 @@ test('§11.6 & §11.7 Crescimento caps at 3 (#102) and stays strictly isolated f
   if (state.pending?.kind === 'choice') {
     state = act(state, { type: 'RESOLVE_CHOICE', player: 'player', optionId: state.pending.options[0].id });
   }
-  assert.equal(state.players.player.spells[0]!.counters, 0, '#22 Cinza must never receive Crescimento');
-  assert.equal(state.players.player.spells[1]!.counters, 3, '#102 caps at 3');
+  assert.equal(getCounterCount(state.players.player.spells[0]!, 'ash'), 0, '#22 Cinza must never receive Crescimento');
+  assert.equal(getCounterCount(state.players.player.spells[1]!, 'growth'), 3, '#102 caps at 3');
 
   state = passTurnTo(state, 'ai');
   state = passTurnTo(state, 'player');
-  assert.equal(state.players.player.spells[1]!.counters, 3, '#102 must remain capped at 3');
+  assert.equal(getCounterCount(state.players.player.spells[1]!, 'growth'), 3, '#102 must remain capped at 3');
 });
 
-test('§11.8 PersistentModifier affects getCurrentAtk while CombatModifier affects only getCombatAtk', () => {
+test('§11.8 Normal atkModifiers affect getCurrentAtk while combat atkModifiers affect only getCombatAtk', () => {
   const state = makeBaseMatch(9108, 'player');
   const m = mkMonster(5, 'player', 0); // baseAtk 2
   const base = getCard(5).baseAtk!;
-  m.persistentModifier = {
-    id: 'pm-test',
-    sourceInstanceId: 'src-p',
-    sourceCardId: 7,
-    sourceOwnerId: 'player',
-    value: 2,
-    duration: 'equipment',
-    label: '+2 ATK',
-  };
-  m.combatModifiers = [
+  m.atkModifiers = [
+    {
+      id: 'pm-test',
+      sourceInstanceId: 'src-p',
+      sourceCardId: 7,
+      sourceOwnerId: 'player',
+      value: 2,
+      scope: 'normal',
+      duration: 'equipment',
+      label: '+2 ATK',
+    },
     {
       id: 'cm-test',
+      sourceInstanceId: 'src-c',
       sourceCardId: 58,
+      sourceOwnerId: 'player',
       value: 2,
+      scope: 'combat',
+      duration: 'end_of_turn',
       label: '+2 combate',
     },
   ];
   state.players.player.monsters[0] = m;
 
-  assert.equal(getCurrentAtk(m), base + 2, 'getCurrentAtk counts only persistent modifier');
+  assert.equal(getCurrentAtk(m), base + 2, 'getCurrentAtk counts only normal modifiers');
   assert.equal(
     getCombatAtk(state, 'player', m, { isAttacker: true }),
     base + 4,
-    'getCombatAtk adds combat modifier on top of persistent modifier'
+    'getCombatAtk adds combat modifier on top of normal modifier'
   );
 });
 
@@ -471,7 +484,7 @@ test('§11.9 Sacrificar != Destruir: sacrificing #37 draws extra card and never 
   const handBefore = state.players.player.hand.length;
 
   state = act(state, { type: 'VOLUNTARY_SACRIFICE', player: 'player', col: 0 });
-  assert.equal(state.players.player.spells[0]!.counters, 0, 'Sacrifice must NOT increment #22 Pira');
+  assert.equal(getCounterCount(state.players.player.spells[0]!, 'ash'), 0, 'Sacrifice must NOT increment #22 Pira');
   assert.equal(
     state.players.player.hand.length,
     handBefore + 2,
@@ -502,7 +515,7 @@ test('§11.10 & §11.11 Retornar (#91) sends equip to discard and skips leave-fi
   assert.equal(state.players.player.monsters[0], null);
   assert.ok(state.players.player.hand.some((c) => c.cardId === 78));
   assert.ok(state.players.player.discard.some((c) => c.cardId === 7));
-  assert.equal(state.players.player.spells[0]!.counters, 0);
+  assert.equal(getCounterCount(state.players.player.spells[0]!, 'ash'), 0);
   assert.deepEqual(
     state.players.player.companhiaLeftColsThisTurn ?? [],
     [],

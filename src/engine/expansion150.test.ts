@@ -21,6 +21,7 @@ import {
   isProtectedFromEnemyMove,
   validateAction,
 } from './engine';
+import { getCounterCount, setCounterCount } from './counters';
 import { decideAiAction } from './ai';
 import {
   ALL_OPPONENT_STRATEGIES,
@@ -85,24 +86,25 @@ function mkMonster(cardId: number, owner: PlayerId, column: ColumnIndex, isReady
     cannotVoluntaryMoveThisTurn: false,
     usedOncePerTurn: false,
     atkModifiers: [],
-    persistentModifier: null,
     suspendedSourceIds: [],
     suppressedThisResolution: [],
-    combatModifiers: [],
     suspendPositiveNextCombat: false,
     attachedEquipment: [],
   };
 }
 
 function mkSpell(cardId: number, owner: PlayerId, column: ColumnIndex, counters = 0): FieldSpell {
-  return {
+  const spell: FieldSpell = {
     instanceId: `fs-${owner}-${cardId}-${++seq}`,
     cardId,
     ownerId: owner,
     controllerId: owner,
     column,
-    counters,
   };
+  if (counters > 0) {
+    setCounterCount(spell, cardId === 22 ? 'ash' : 'growth', counters);
+  }
+  return spell;
 }
 
 function mkEquip(cardId: number, owner: PlayerId, attachedToInstanceId = ''): AttachedEquipment {
@@ -189,12 +191,12 @@ test('150-card catalog invariants: totals, rarities, 6x18 pools, Arqueiro class 
     assert.equal(c.cardClass, undefined);
   }
 
-  // Manifest: 75 painted, 75 pending_illustration; all 24 new prompts present
+  // Manifest: all 150 painted, 0 pending_illustration; all 24 new prompts present
   assert.equal(CARD_ART_MANIFEST.length, 150);
-  assert.equal(PAINTED_CARD_IDS.length, 75);
-  assert.equal(PENDING_CARD_IDS.length, 75);
+  assert.equal(PAINTED_CARD_IDS.length, 150);
+  assert.equal(PENDING_CARD_IDS.length, 0);
   for (let id = 127; id <= 150; id++) {
-    assert.ok(PENDING_CARD_IDS.includes(id), `Card #${id} must be pending_illustration`);
+    assert.ok(PAINTED_CARD_IDS.includes(id), `Card #${id} must be painted`);
     assert.ok(CARD_ART_PROMPTS[id]?.prompt.length > 50, `Missing art prompt for #${id}`);
   }
 });
@@ -252,9 +254,9 @@ test('Orun nerfs #25, #26, #27 baseAtk and #28/#31/#32/#36 restrictions', () => 
   // #36 Fratura Tectônica: target ONLY enemy monster with baseAtk <= 4 AND positive modifier
   const s36 = makeMatch(4005);
   const eBig = mkMonster(47, 'ai', 0); // baseAtk 5 > 4
-  eBig.persistentModifier = { id: 'pm-1', sourceCardId: 7, sourceInstanceId: 'e7a', sourceOwnerId: 'ai', value: 2, duration: 'continuous', label: '+2' };
+  eBig.atkModifiers = [{ id: 'pm-1', sourceCardId: 7, sourceInstanceId: 'e7a', sourceOwnerId: 'ai', value: 2, scope: 'normal', duration: 'equipment', label: '+2' }];
   const eSmall = mkMonster(38, 'ai', 1); // baseAtk 4 <= 4
-  eSmall.persistentModifier = { id: 'pm-2', sourceCardId: 7, sourceInstanceId: 'e7b', sourceOwnerId: 'ai', value: 2, duration: 'continuous', label: '+2' };
+  eSmall.atkModifiers = [{ id: 'pm-2', sourceCardId: 7, sourceInstanceId: 'e7b', sourceOwnerId: 'ai', value: 2, scope: 'normal', duration: 'equipment', label: '+2' }];
   s36.players.ai.monsters[0] = eBig;
   s36.players.ai.monsters[1] = eSmall;
   forceHand(s36, 'player', [36]);
@@ -293,7 +295,7 @@ test('Orun nerf #30 Baluarte de Basalto: reduces enemy ATK penalties by 1 (-3->-
   s.players.ai.monsters[1] = mkMonster(30, 'ai', 1); // #30 is a Monster
   forceHand(s, 'player', [21]);
   s = act(s, { type: 'ACTIVATE_SPELL', player: 'player', handInstanceId: handId(s, 'player', 21), target: { col: 0 } });
-  assert.equal(s.players.ai.monsters[0]!.persistentModifier?.value, -1);
+  assert.equal(s.players.ai.monsters[0]!.atkModifiers[0]?.value, -1);
   assert.equal(getCurrentAtk(s.players.ai.monsters[0]!), 6);
 
   // -1 -> 0 (annulled!) via #49 Terreno Instável
@@ -303,7 +305,7 @@ test('Orun nerf #30 Baluarte de Basalto: reduces enemy ATK penalties by 1 (-3->-
   forceHand(s49, 'player', []);
   forceHand(s49, 'ai', [25]);
   s49 = act(s49, { type: 'NORMAL_SUMMON', player: 'ai', handInstanceId: handId(s49, 'ai', 25), col: 0 });
-  assert.equal(s49.players.ai.monsters[0]!.persistentModifier, null);
+  assert.equal(s49.players.ai.monsters[0]!.atkModifiers.length, 0);
   assert.equal(getCurrentAtk(s49.players.ai.monsters[0]!), 7);
 
   // -3 -> -2 via #58 Véu de Cinzas in combat (#25 Titã 7 -> 5 vs Lobo 4 -> wins by 1)
@@ -325,7 +327,7 @@ test('Orun nerf #30 Baluarte de Basalto: reduces enemy ATK penalties by 1 (-3->-
   // Does NOT block #53 Dissipar Encanto removing positive mod
   let s53 = makeMatch(4012, 'player');
   const tita = mkMonster(25, 'ai', 0);
-  tita.persistentModifier = { id: 'pm-3', sourceCardId: 51, sourceInstanceId: 'm51', sourceOwnerId: 'ai', value: 2, duration: 'end_of_turn', label: '+2' };
+  tita.atkModifiers = [{ id: 'pm-3', sourceCardId: 51, sourceInstanceId: 'm51', sourceOwnerId: 'ai', value: 2, scope: 'normal', duration: 'end_of_turn', label: '+2' }];
   s53.players.ai.monsters[0] = tita;
   s53.players.ai.monsters[1] = mkMonster(30, 'ai', 1);
   forceHand(s53, 'player', [53]);
@@ -335,14 +337,14 @@ test('Orun nerf #30 Baluarte de Basalto: reduces enemy ATK penalties by 1 (-3->-
     handInstanceId: handId(s53, 'player', 53),
     target: { targetPlayer: 'ai', col: 0 },
   });
-  assert.equal(s53.players.ai.monsters[0]!.persistentModifier, null);
+  assert.equal(s53.players.ai.monsters[0]!.atkModifiers.length, 0);
 
   // Does NOT block #12 Falha de Têmpera suspending continuous positive mod
   let s12 = makeMatch(40120, 'player');
   const tita12 = mkMonster(25, 'ai', 0);
   const eq7 = mkEquip(7, 'ai', tita12.instanceId);
   tita12.attachedEquipment.push(eq7);
-  tita12.persistentModifier = { id: 'pm-4', sourceCardId: 7, sourceInstanceId: eq7.instanceId, sourceOwnerId: 'ai', value: 2, duration: 'continuous', label: '+2' };
+  tita12.atkModifiers = [{ id: 'pm-4', sourceCardId: 7, sourceInstanceId: eq7.instanceId, sourceOwnerId: 'ai', value: 2, scope: 'normal', duration: 'equipment', label: '+2' }];
   s12.players.ai.monsters[0] = tita12;
   s12.players.ai.monsters[1] = mkMonster(30, 'ai', 1);
   forceHand(s12, 'player', [12]);
@@ -369,7 +371,7 @@ test('Orun nerf #34 Muralha de Pedra: prevents destruction & death triggers, STI
   sA = act(sA, { type: 'DECLARE_ATTACK', player: 'ai', col: 0 });
   assert.equal(sA.players.player.monsters[0]?.cardId, 45, 'Bearer survives via #34');
   assert.equal(sA.players.player.pv, 19, 'Still takes 3 - 1 - 1 = 1 PV loss');
-  assert.equal(sA.players.ai.spells[0]!.counters, 0, 'No destruction trigger on #22 Pira');
+  assert.equal(getCounterCount(sA.players.ai.spells[0]!, 'ash'), 0, 'No destruction trigger on #22 Pira');
 
   // Case B: #83 (reduces PV loss ONLY when destroyed) + #34 vs #130 (deals -1 PV ONLY on combat kill)
   let sB = makeMatch(4014, 'ai');
@@ -493,7 +495,7 @@ test('Arqueiros #127-#138 core abilities and #133 -> #134 transformation pair', 
   s137.players.player.spells[0] = mkSpell(102, 'player', 0, 1);
   forceHand(s137, 'player', [137]);
   s137 = act(s137, { type: 'NORMAL_SUMMON', player: 'player', handInstanceId: handId(s137, 'player', 137), col: 1 });
-  assert.equal(s137.players.player.spells[0]!.counters, 2);
+  assert.equal(getCounterCount(s137.players.player.spells[0]!, 'growth'), 2);
 
   // #138 Guardião do Dossel: +1 ATK defending near Tree 2+; #102 Muda adjacent aura now triggers at 3 counters
   const s138 = makeMatch(4029);
@@ -501,10 +503,10 @@ test('Arqueiros #127-#138 core abilities and #133 -> #134 transformation pair', 
   s138.players.player.monsters[1] = m138;
   s138.players.player.spells[0] = mkSpell(102, 'player', 0, 1);
   assert.equal(getCombatAtk(s138, 'player', m138, { isAttacker: false, activeCombat: true }), 4);
-  s138.players.player.spells[0]!.counters = 2;
+  setCounterCount(s138.players.player.spells[0]!, 'growth', 2);
   assert.equal(getCombatAtk(s138, 'player', m138, { isAttacker: true, activeCombat: true }), 4); // #102 adjacent requires 3
   assert.equal(getCombatAtk(s138, 'player', m138, { isAttacker: false, activeCombat: true }), 5); // 4 + 1 (#138 defending near Tree 2+)
-  s138.players.player.spells[0]!.counters = 3;
+  setCounterCount(s138.players.player.spells[0]!, 'growth', 3);
   assert.equal(getCombatAtk(s138, 'player', m138, { isAttacker: true, activeCombat: true }), 5); // 4 + 1 (#102 stage 3 adjacent)
   assert.equal(getCombatAtk(s138, 'player', m138, { isAttacker: false, activeCombat: true }), 6); // 4 + 1 (#102) + 1 (#138 defending)
 });
@@ -580,7 +582,7 @@ test('Instant Spells #139-#144 require matching-archetype Arqueiro, stay blocked
     handInstanceId: handId(s144, 'player', 144),
     target: { col: 1, secondCol: 0 },
   });
-  assert.equal(s144.players.player.spells[1]!.counters, 1);
+  assert.equal(getCounterCount(s144.players.player.spells[1]!, 'growth'), 1);
   assert.equal((s144.players.player.monsters[0]!.atkModifiers ?? []).some((cm: any) => cm.value === 2), true);
 });
 
@@ -594,7 +596,7 @@ test('Response cards #145-#150 including #145 vs combat debuff (#134) and single
   const allyFerr = mkMonster(2, 'player', 2, true); // Ferrúneos
   const eq7 = mkEquip(7, 'player', allyFerr.instanceId);
   allyFerr.attachedEquipment.push(eq7);
-  allyFerr.persistentModifier = { id: 'pm-5', sourceCardId: 7, sourceInstanceId: eq7.instanceId, sourceOwnerId: 'player', value: 2, duration: 'continuous', label: '+2' };
+  allyFerr.atkModifiers = [{ id: 'pm-5', sourceCardId: 7, sourceInstanceId: eq7.instanceId, sourceOwnerId: 'player', value: 2, scope: 'normal', duration: 'equipment', label: '+2' }];
   s145.players.player.monsters[2] = allyFerr;
   s145.players.ai.monsters[1] = mkMonster(133, 'ai', 1, true);
   s145.players.ai.monsters[0] = mkMonster(64, 'ai', 0, true);
@@ -608,7 +610,7 @@ test('Response cards #145-#150 including #145 vs combat debuff (#134) and single
   assert.equal(s145.pending?.kind, 'response_window');
   assert.ok(getLegalResponses(s145, 'player', s145.pending.event, []).some((r) => r.card.id === 145));
   s145 = act(s145, { type: 'ACTIVATE_RESPONSE', player: 'player', handInstanceId: handId(s145, 'player', 145) });
-  assert.equal((s145.players.player.monsters[2]!.atkModifiers ?? []).length, 0);
+  assert.equal(s145.players.player.monsters[2]!.atkModifiers.filter((m) => m.value < 0).length, 0);
 
   // #149 Casca Ancestral cancels ONLY the allied Seiva target in #33 column batch; caster's own monster still gets -1
   let s149 = makeMatch(4041, 'ai');
@@ -635,7 +637,7 @@ test('Response cards #145-#150 including #145 vs combat debuff (#134) and single
   s146 = act(s146, { type: 'DECLARE_ATTACK', player: 'ai', col: 0 });
   s146 = act(s146, { type: 'ACTIVATE_RESPONSE', player: 'player', handInstanceId: handId(s146, 'player', 146) });
   assert.equal(s146.players.player.monsters[0]?.cardId, 129); // 3+2=5 beats 4
-  assert.equal(s146.players.player.spells[0]!.counters, 1, '1 - 1 cost + 1 from destroying Lobo in combat = 1');
+  assert.equal(getCounterCount(s146.players.player.spells[0]!, 'ash'), 1, '1 - 1 cost + 1 from destroying Lobo in combat = 1');
 
   // #147 Reflexo da Forma Plena: +2 def ATK on transformed Miríades only
   let s147 = makeMatch(4043, 'ai');

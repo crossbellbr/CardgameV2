@@ -19,8 +19,9 @@ import {
   getCardAvailableFinishes,
 } from '../data/cardFinishes';
 import { extractCardKeywords, type KeywordId } from '../data/glossary';
-import { FieldMonster } from '../engine/types';
-import { getCurrentAtk } from '../engine/engine';
+import { CardCounterGroup, FieldMonster } from '../engine/types';
+import { AtkBreakdown, getCurrentAtk } from '../engine/engine';
+import { formatCounterGroupLabel, getCounterTypeMeta } from '../engine/counters';
 import { soundFx } from '../utils/audio';
 import { GameCard } from './GameCard';
 import { CardArtwork } from './CardArtwork';
@@ -33,6 +34,8 @@ interface CardInspectModalProps {
   card: CardDefinition | null;
   fieldMonster?: FieldMonster | null;
   combatAtk?: number | null;
+  atkBreakdown?: AtkBreakdown | null;
+  fieldCounters?: readonly CardCounterGroup[] | null;
   customArtUrl?: string;
   ownedCount?: number;
   /** Optional host context when inspecting an equipment card attached on the duel board. */
@@ -62,6 +65,8 @@ export const CardInspectModal: React.FC<CardInspectModalProps> = ({
   card,
   fieldMonster,
   combatAtk,
+  atkBreakdown = null,
+  fieldCounters = null,
   customArtUrl,
   ownedCount,
   equipmentContext = null,
@@ -256,6 +261,7 @@ export const CardInspectModal: React.FC<CardInspectModalProps> = ({
                     ? combatAtk - currentAtk
                     : 0
                 }
+                counterGroups={fieldCounters}
                 onArtClick={enableArtExpand ? openLightbox : undefined}
                 artButtonRef={enableArtExpand ? artTriggerRef : undefined}
               />
@@ -364,7 +370,7 @@ export const CardInspectModal: React.FC<CardInspectModalProps> = ({
                     />
                   </p>
                 )}
-                {(transformTarget || evolvesFrom || card.id === 102 || card.id === 103) && (
+                {(transformTarget || evolvesFrom || (card.counterRules && card.counterRules.length > 0)) && (
                   <div className="text-xs text-[#C8C0B0] space-y-1 pt-1 border-t border-white/8">
                     {transformTarget && (
                       <p>
@@ -378,11 +384,15 @@ export const CardInspectModal: React.FC<CardInspectModalProps> = ({
                         {evolvesFrom.name}
                       </p>
                     )}
-                    {(card.id === 102 || card.id === 103) && (
-                      <p>
-                        <strong className="text-[#C78BA7]">Crescimento:</strong> máx. 3 marcadores
-                      </p>
-                    )}
+                    {card.counterRules?.map((rule) => {
+                      const meta = getCounterTypeMeta(rule.typeId);
+                      return (
+                        <p key={rule.typeId}>
+                          <strong className="text-[#C78BA7]">{meta.label}:</strong>{' '}
+                          {rule.max !== undefined ? `máx. ${rule.max} marcadores` : 'marcadores acumuláveis'}
+                        </p>
+                      );
+                    })}
                   </div>
                 )}
                 {card.flavorText && (
@@ -433,22 +443,47 @@ export const CardInspectModal: React.FC<CardInspectModalProps> = ({
                 </div>
               )}
 
+              {fieldCounters && fieldCounters.some((g) => g.count > 0) && (
+                <div
+                  data-testid="inspect-active-counters"
+                  className="border-t border-white/10 pt-3 space-y-1 text-xs text-[#C8C0B0]"
+                >
+                  <h3 className="font-semibold uppercase tracking-wider text-[11px] text-[#A8A092]">
+                    Marcadores em Campo
+                  </h3>
+                  <div className="space-y-0.5">
+                    {fieldCounters
+                      .filter((g) => g.count > 0)
+                      .map((g) => (
+                        <p key={g.typeId} className="text-[#ECE6D8] tabular-nums">
+                          {formatCounterGroupLabel(g, card)}
+                        </p>
+                      ))}
+                  </div>
+                </div>
+              )}
+
               {fieldMonster && (
                 <div className="border-t border-white/10 pt-3 space-y-1.5 text-xs text-[#C8C0B0]">
                   <h3 className="font-semibold uppercase tracking-wider text-[11px] text-[#A8A092]">
-                    Estado em Campo
+                    Estado em Campo & Detalhamento de ATK
                   </h3>
-                  <div className="flex items-center gap-3 tabular-nums">
-                    <span>ATK Base: <strong className="text-[#F4EFE4]">{card.baseAtk}</strong></span>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 tabular-nums">
+                    <span>ATK Base: <strong className="text-[#F4EFE4]">{atkBreakdown?.baseAtk ?? card.baseAtk}</strong></span>
                     <span>·</span>
-                    <span>ATK Atual: <strong className="text-[#F2B45B]">{currentAtk}</strong></span>
-                    {combatAtk !== null && combatAtk !== undefined && combatAtk !== currentAtk && (
+                    <span>ATK Atual: <strong className="text-[#F2B45B]">{atkBreakdown?.finalCurrentAtk ?? currentAtk}</strong></span>
+                    {combatAtk !== null && combatAtk !== undefined && combatAtk !== (atkBreakdown?.finalCurrentAtk ?? currentAtk) && (
                       <>
                         <span>·</span>
-                        <span>Em Combate: <strong className="text-[#F2B45B]">{combatAtk}</strong></span>
+                        <span>ATK de Combate: <strong className="text-[#F2B45B]">{combatAtk}</strong></span>
                       </>
                     )}
                   </div>
+                  {(atkBreakdown?.currentClampedMax || atkBreakdown?.combatClampedMax) && (
+                    <p className="text-[11px] text-[#E6B87A]">
+                      Limite máximo aplicado: ATK limitado a 10 pelos parâmetros oficiais.
+                    </p>
+                  )}
                   <p>
                     Situação:{' '}
                     <strong className="text-[#F4EFE4]">
@@ -459,13 +494,37 @@ export const CardInspectModal: React.FC<CardInspectModalProps> = ({
                         : 'Em preparação (precisa sobreviver a 1 turno completo do oponente)'}
                     </strong>
                   </p>
-                  {fieldMonster.atkModifiers && fieldMonster.atkModifiers.length > 0 && (
-                    <p>
-                      Modificadores:{' '}
-                      <strong className="text-[#F2B45B]">
-                        {fieldMonster.atkModifiers.map((m) => m.label).filter(Boolean).join(', ')}
-                      </strong>
-                    </p>
+                  {atkBreakdown && (atkBreakdown.normalModifiers.length > 0 || atkBreakdown.combatModifiers.length > 0 || atkBreakdown.situationalCombatBonus !== 0) && (
+                    <div data-testid="inspect-atk-breakdown" className="space-y-1 pt-1 border-t border-white/6">
+                      {atkBreakdown.normalModifiers.map((mod) => (
+                        <div key={mod.id} className="flex items-center justify-between gap-2 text-[11px] tabular-nums">
+                          <span className="text-[#D8CFC0] truncate">
+                            {mod.sourceName} <span className="text-[#8E877A]">({mod.durationLabel})</span>
+                          </span>
+                          <span className={mod.value >= 0 ? 'text-[#F2B45B] font-semibold' : 'text-[#E06D58] font-semibold'}>
+                            {mod.value >= 0 ? `+${mod.value}` : mod.value} ATK{mod.suppressed ? ' (suspenso)' : ''}
+                          </span>
+                        </div>
+                      ))}
+                      {atkBreakdown.combatModifiers.map((mod) => (
+                        <div key={mod.id} className="flex items-center justify-between gap-2 text-[11px] tabular-nums">
+                          <span className="text-[#C7D7D2] truncate">
+                            {mod.sourceName} <span className="text-[#8E877A]">({mod.durationLabel})</span>
+                          </span>
+                          <span className={mod.value >= 0 ? 'text-[#81A7A0] font-semibold' : 'text-[#E06D58] font-semibold'}>
+                            {mod.value >= 0 ? `+${mod.value}` : mod.value} Combate{mod.suppressed ? ' (suspenso)' : ''}
+                          </span>
+                        </div>
+                      ))}
+                      {atkBreakdown.situationalCombatBonus !== 0 && (
+                        <div className="flex items-center justify-between gap-2 text-[11px] tabular-nums">
+                          <span className="text-[#C7D7D2]">Bônus situacional de combate</span>
+                          <span className="text-[#81A7A0] font-semibold">
+                            {atkBreakdown.situationalCombatBonus >= 0 ? `+${atkBreakdown.situationalCombatBonus}` : atkBreakdown.situationalCombatBonus} Combate
+                          </span>
+                        </div>
+                      )}
+                    </div>
                   )}
                   {fieldMonster.suspendPositiveNextCombat && (
                     <p className="text-[#E58A43]">

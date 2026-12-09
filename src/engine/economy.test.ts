@@ -36,9 +36,9 @@ test('catalog integrity: 150 official cards, exact rarities, pools, parcels, and
   assert.equal(findCard(151), undefined);
   assert.equal(findCard(-5), undefined);
 
-  // Built-in painted artwork registry matches count (63 base + 12 expansion painted = 75/150)
+  // Built-in painted artwork registry covers all 150/150 official cards
   assert.equal(BUILTIN_CARD_ART_COUNT, Object.keys(BUILTIN_CARD_ART).length);
-  assert.equal(BUILTIN_CARD_ART_COUNT, 75);
+  assert.equal(BUILTIN_CARD_ART_COUNT, 150);
 
   // Exact base + expansion rarity counts (30 + 44 + 45 + 25 + 6 = 150)
   const rarityCounts: Record<string, number> = {};
@@ -77,7 +77,7 @@ test('catalog integrity: 150 official cards, exact rarities, pools, parcels, and
   assert.equal(ARCHETYPE_INDEPENDENT_PARCELS.seiva.length, 7);
   assert.equal(parcelUnion.size, 42);
 
-  // Heroes cap: only Heroes have base ATK >= 7 (#1 Colosso da Bigorna reduced 7 -> 6 in balance patch)
+  // Heroes cap: only Heroes have base ATK >= 7 (minimum Hero baseAtk is 7 across all 6 Heroes)
   const heroes = CARDS.filter((c) => c.isHero);
   assert.deepEqual(
     heroes.map((h) => h.id).sort((a, b) => a - b),
@@ -88,8 +88,7 @@ test('catalog integrity: 150 official cards, exact rarities, pools, parcels, and
       assert.ok(c.baseAtk <= 6, `Non-hero ${c.name} has baseAtk ${c.baseAtk} > 6`);
     }
     if (c.isHero) {
-      const minHeroAtk = c.id === 1 ? 6 : 7;
-      assert.ok((c.baseAtk ?? 0) >= minHeroAtk, `Hero #${c.id} ${c.name} has baseAtk ${c.baseAtk} < ${minHeroAtk}`);
+      assert.ok((c.baseAtk ?? 0) >= 7, `Hero #${c.id} ${c.name} has baseAtk ${c.baseAtk} < 7`);
     }
   }
 });

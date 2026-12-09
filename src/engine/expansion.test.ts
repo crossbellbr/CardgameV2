@@ -33,6 +33,7 @@ import {
   isProtectedFromEnemyMove,
   validateAction,
 } from './engine';
+import { getCounterCount, setCounterCount } from './counters';
 import { decideAiAction } from './ai';
 import {
   AttachedEquipment,
@@ -73,10 +74,8 @@ function mkMonster(
     hasAttackedThisTurn: false,
     usedOncePerTurn: false,
     atkModifiers: [],
-    persistentModifier: null,
     suspendedSourceIds: [],
     suppressedThisResolution: [],
-    combatModifiers: [],
     suspendPositiveNextCombat: false,
     attachedEquipment: [],
     ...overrides,
@@ -84,15 +83,18 @@ function mkMonster(
 }
 
 function mkSpell(cardId: number, owner: PlayerId, column: ColumnIndex, counters = 0): FieldSpell {
-  return {
+  const spell: FieldSpell = {
     instanceId: `exp-s-${seq++}-${cardId}`,
     cardId,
     ownerId: owner,
     controllerId: owner,
     column,
-    counters,
     usedOncePerTurn: false,
   };
+  if (counters > 0) {
+    setCounterCount(spell, cardId === 22 ? 'ash' : 'growth', counters);
+  }
+  return spell;
 }
 
 function mkEquip(cardId: number, owner: PlayerId, attachedToInstanceId: string): AttachedEquipment {
@@ -278,17 +280,14 @@ test('Expansion economy: 8 packs, 700 pts for new archetypes, Seiva 4th-slot zer
   }
 });
 
-test('Art manifest: 75 painted (1..63 + 12 expansion cards) on disk and 75 pending_illustration', () => {
+test('Art manifest: all 150 painted on disk and 0 pending_illustration', () => {
   assert.equal(CARD_ART_MANIFEST.length, 150);
-  assert.equal(PAINTED_CARD_IDS.length, 75);
-  assert.equal(PENDING_CARD_IDS.length, 75);
+  assert.equal(PAINTED_CARD_IDS.length, 150);
+  assert.equal(PENDING_CARD_IDS.length, 0);
   for (const id of [64, 65, 68, 71, 78, 79, 80, 84, 92, 100, 102, 103]) {
     assert.ok(BUILTIN_CARD_ART[id], `Expected painted art for expansion card #${id}`);
     const disk = path.join(process.cwd(), BUILTIN_CARD_ART[id].slice(1));
     assert.ok(fs.existsSync(disk), `Missing painted expansion asset on disk: ${disk}`);
-  }
-  for (const id of PENDING_CARD_IDS) {
-    assert.equal(BUILTIN_CARD_ART[id], undefined);
   }
 });
 
@@ -323,7 +322,7 @@ test('Transformation from deck: #64 Filhote -> #68 Brumálio inherits readiness/
   assert.equal(state.players.player.monsters[0]?.attachedEquipment.length, 1);
 
   const deckLenBefore = state.players.player.deck.length;
-  const piraBefore = state.players.player.spells[0]!.counters;
+  const piraBefore = getCounterCount(state.players.player.spells[0]!, 'ash');
 
   state = act(state, {
     type: 'ACTIVATE_SPELL',
@@ -343,10 +342,14 @@ test('Transformation from deck: #64 Filhote -> #68 Brumálio inherits readiness/
   assert.equal(transformed.isReady, true, 'Must inherit isReady');
   assert.equal(transformed.sawOpponentTurnStart, true, 'Must inherit sawOpponentTurnStart');
   assert.equal(transformed.attachedEquipment.length, 1, 'Must inherit attached equipment');
-  assert.equal(transformed.persistentModifier?.value, 2, 'Must inherit persistent modifier (+2 ATK from #07 Lâmina Rubra)');
+  assert.equal(
+    transformed.atkModifiers.find((m) => m.sourceCardId === 7)?.value,
+    2,
+    'Must inherit equipment modifier (+2 ATK from #07 Lâmina Rubra)'
+  );
   assert.equal(state.players.player.deck.length, deckLenBefore - 1, 'Deck must lose #68');
   assert.ok(state.players.player.discard.some((c) => c.cardId === 64), 'Previous #64 must go to discard');
-  assert.equal(state.players.player.spells[0]!.counters, piraBefore, 'Transformation must NOT increment #22 Pira');
+  assert.equal(getCounterCount(state.players.player.spells[0]!, 'ash'), piraBefore, 'Transformation must NOT increment #22 Pira');
   assert.equal(
     (state.players.player.companhiaLeftColsThisTurn ?? []).includes(0),
     false,
@@ -504,7 +507,7 @@ test('Growth counters: #102 caps at 3 + heals at 3, #103 protects from enemy Mov
   // #22 Pira on col 1 with NO tree -> summoning #121 Vagalume must NOT increment #22
   state = act(state, { type: 'ACTIVATE_SPELL', player: 'player', handInstanceId: handId(state, 'player', 22), target: { col: 1 } });
   state = act(state, { type: 'NORMAL_SUMMON', player: 'player', handInstanceId: handId(state, 'player', 121), col: 0 });
-  assert.equal(state.players.player.spells[1]!.counters, 0, '#121 Vagalume must NEVER increment #22 Pira');
+  assert.equal(getCounterCount(state.players.player.spells[1]!, 'ash'), 0, '#121 Vagalume must NEVER increment #22 Pira');
 
   // Activate #102 Muda da Árvore-Mãe on spell col 0
   state = act(state, { type: 'ACTIVATE_SPELL', player: 'player', handInstanceId: handId(state, 'player', 102), target: { col: 0 } });
@@ -517,7 +520,7 @@ test('Growth counters: #102 caps at 3 + heals at 3, #103 protects from enemy Mov
   }
   const tree = state.players.player.spells[0]!;
   assert.equal(tree.cardId, 102);
-  assert.equal(tree.counters, 3, '#102 must cap at 3 growth counters');
+  assert.equal(getCounterCount(tree, 'growth'), 3, '#102 must cap at 3 growth counters');
   assert.ok(state.players.player.pv > 15, '#102 stage 3 should heal controller PV');
 
   // #103 Bosque de Raízes Cruzadas with 2+ counters protects allied SEIVA monsters in same/adjacent column (not non-Seiva)
@@ -545,8 +548,8 @@ test('#97 Ent scales with tree growth counters; #100 Hero accelerates all allied
   state = act(state, { type: 'ACTIVATE_SPELL', player: 'player', handInstanceId: handId(state, 'player', 102), target: { col: 0 } });
   state = act(state, { type: 'ACTIVATE_SPELL', player: 'player', handInstanceId: handId(state, 'player', 103), target: { col: 1 } });
 
-  const c102Before = state.players.player.spells[0]!.counters;
-  const c103Before = state.players.player.spells[1]!.counters;
+  const c102Before = getCounterCount(state.players.player.spells[0]!, 'growth');
+  const c103Before = getCounterCount(state.players.player.spells[1]!, 'growth');
 
   state = act(state, { type: 'NORMAL_SUMMON', player: 'player', handInstanceId: handId(state, 'player', 100), col: 0 });
   state = passAllResponses(state);
@@ -554,11 +557,11 @@ test('#97 Ent scales with tree growth counters; #100 Hero accelerates all allied
   while (state.pending?.kind === 'choice' && guard++ < 5) {
     state = act(state, { type: 'RESOLVE_CHOICE', player: state.pending.player, optionId: state.pending.options[0].id });
   }
-  assert.ok(state.players.player.spells[0]!.counters > c102Before, '#100 must add growth counter to #102');
-  assert.ok(state.players.player.spells[1]!.counters > c103Before, '#100 must add growth counter to #103');
+  assert.ok(getCounterCount(state.players.player.spells[0]!, 'growth') > c102Before, '#100 must add growth counter to #102');
+  assert.ok(getCounterCount(state.players.player.spells[1]!, 'growth') > c103Before, '#100 must add growth counter to #103');
 
   // #97 Ent scaling with 3-counter tree (summon/place and trigger recalculation via getCombatAtk/END_TURN check)
-  state.players.player.spells[0]!.counters = 3;
+  setCounterCount(state.players.player.spells[0]!, 'growth', 3);
   forceHand(state, 'player', [97]);
   state.players.player.normalSummonsUsed = 0;
   state = act(state, { type: 'NORMAL_SUMMON', player: 'player', handInstanceId: handId(state, 'player', 97), col: 1 });
@@ -582,15 +585,18 @@ test('#91 Chamado de Volta intercepts #63 Quebra-Rocha, returns monster to hand,
   const hero = mkMonster(78, 'player', 0);
   const eq = mkEquip(7, 'player', hero.instanceId);
   hero.attachedEquipment = [eq];
-  hero.persistentModifier = {
-    id: 'mod-eq-7',
-    sourceInstanceId: eq.instanceId,
-    sourceCardId: 7,
-    sourceOwnerId: 'player',
-    value: 1,
-    duration: 'equipment',
-    label: '+1 ATK',
-  };
+  hero.atkModifiers = [
+    {
+      id: 'mod-eq-7',
+      sourceInstanceId: eq.instanceId,
+      sourceCardId: 7,
+      sourceOwnerId: 'player',
+      value: 2,
+      scope: 'normal',
+      duration: 'equipment',
+      label: '+2 ATK',
+    },
+  ];
   state.players.player.monsters[0] = hero;
   state.players.player.spells[0] = mkSpell(22, 'player', 0, 0);
 
@@ -618,7 +624,7 @@ test('#91 Chamado de Volta intercepts #63 Quebra-Rocha, returns monster to hand,
   assert.equal(state.players.player.monsters[0], null, 'Monster left col 0');
   assert.ok(state.players.player.hand.some((c) => c.cardId === 78), '#78 must be returned to hand');
   assert.ok(state.players.player.discard.some((c) => c.cardId === 7), 'Attached equipment #07 must go to discard');
-  assert.equal(state.players.player.spells[0]!.counters, 0, 'Returned monster must NOT increment #22 Pira');
+  assert.equal(getCounterCount(state.players.player.spells[0]!, 'ash'), 0, 'Returned monster must NOT increment #22 Pira');
   assert.ok(
     state.visualEvents.some((ev) => ev.eventType === 'card-returned' && ev.cardId === 78),
     'Must emit card-returned visual event'
@@ -656,15 +662,18 @@ test('#108 Cervo de Espelho swap ability works once per turn and preserves equip
   const deer = mkMonster(108, 'player', 0, { isReady: false, sawOpponentTurnStart: false });
   const eq = mkEquip(7, 'player', deer.instanceId);
   deer.attachedEquipment = [eq];
-  deer.persistentModifier = {
-    id: 'mod-deer-eq',
-    sourceInstanceId: eq.instanceId,
-    sourceCardId: 7,
-    sourceOwnerId: 'player',
-    value: 1,
-    duration: 'equipment',
-    label: '+1 ATK',
-  };
+  deer.atkModifiers = [
+    {
+      id: 'mod-deer-eq',
+      sourceInstanceId: eq.instanceId,
+      sourceCardId: 7,
+      sourceOwnerId: 'player',
+      value: 2,
+      scope: 'normal',
+      duration: 'equipment',
+      label: '+2 ATK',
+    },
+  ];
   state.players.player.monsters[0] = deer;
   state.players.player.monsters[1] = mkMonster(5, 'player', 1, { isReady: false, sawOpponentTurnStart: false });
 

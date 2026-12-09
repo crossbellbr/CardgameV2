@@ -13,6 +13,7 @@ import {
   validateAction,
 } from './engine';
 import { decideAiAction } from './ai';
+import { setCounterCount } from './counters';
 import type { ColumnIndex, FieldMonster, FieldSpell, GameAction, GameState, PlayerId } from './types';
 import {
   BATTLEFIELD_ROWS,
@@ -77,24 +78,25 @@ function mkMonster(cardId: number, owner: PlayerId, column: ColumnIndex, isReady
     cannotVoluntaryMoveThisTurn: false,
     usedOncePerTurn: false,
     atkModifiers: [],
-    persistentModifier: null,
     suspendedSourceIds: [],
     suppressedThisResolution: [],
-    combatModifiers: [],
     suspendPositiveNextCombat: false,
     attachedEquipment: [],
   };
 }
 
 function mkSpell(cardId: number, owner: PlayerId, column: ColumnIndex, counters = 0): FieldSpell {
-  return {
+  const spell: FieldSpell = {
     instanceId: `rux-s-${owner}-${cardId}-${++seq}`,
     cardId,
     ownerId: owner,
     controllerId: owner,
     column,
-    counters,
   };
+  if (counters > 0) {
+    setCounterCount(spell, cardId === 22 ? 'ash' : 'growth', counters);
+  }
+  return spell;
 }
 
 function act(state: GameState, action: GameAction): GameState {
@@ -107,8 +109,8 @@ function act(state: GameState, action: GameAction): GameState {
 // 1. Balanceamento direcionado (9 cartas) + preservação das cartas fora do escopo
 // ---------------------------------------------------------------------------
 
-test('balance patch baseAtk updates (#1, #84, #16, #17, #40) and untouched controls', () => {
-  assert.equal(getCard(1).baseAtk, 6, '#1 Colosso da Bigorna: 7 -> 6');
+test('balance patch baseAtk updates (#84, #16, #17, #40), Hero min 7 (#1), and untouched controls', () => {
+  assert.equal(getCard(1).baseAtk, 7, '#1 Colosso da Bigorna preserves minimum Hero baseAtk 7');
   assert.equal(getCard(84).baseAtk, 5, '#84 Grifo de Carga: 6 -> 5');
   assert.equal(getCard(16).baseAtk, 4, '#16 Piromante da Fenda: 3 -> 4');
   assert.equal(getCard(17).baseAtk, 4, '#17 Rastreador de Brasas: 3 -> 4');
@@ -381,8 +383,8 @@ test('hand arc clamp <= 20px across 1..14 cards for both sides, PV tiers, stack 
 // 6. Retratos transparentes RGBA PNG dos duelistas (§4)
 // ---------------------------------------------------------------------------
 
-test('duelist portraits are genuine RGBA PNGs kept strictly separate from 75 painted cards', () => {
-  assert.equal(BUILTIN_CARD_ART_COUNT, 75, 'Official painted card count remains exactly 75');
+test('duelist portraits are genuine RGBA PNGs kept strictly separate from 150 painted cards', () => {
+  assert.equal(BUILTIN_CARD_ART_COUNT, 150, 'Official painted card count covers all 150 cards');
   assert.equal(DUELIST_PORTRAITS.player, '/src/assets/images/duelist_player_portrait.png');
   assert.equal(DUELIST_PORTRAITS.ai, '/src/assets/images/duelist_opponent_portrait.png');
 

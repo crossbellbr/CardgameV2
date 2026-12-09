@@ -31,6 +31,7 @@ interface TitleScreenProps {
   onOpenCollection: () => void;
   onOpenPacks: () => void;
   onOpenTutorial: () => void;
+  onStartTutorial: () => void;
   onOpenHistory: () => void;
   onOpenSettings: () => void;
   onOpenBalanceLab: () => void;
@@ -84,6 +85,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
   onOpenCollection,
   onOpenPacks,
   onOpenTutorial,
+  onStartTutorial,
   onOpenHistory,
   onOpenSettings,
   onOpenBalanceLab,
@@ -571,12 +573,22 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
         <nav aria-label="Utilitários" className="flex flex-wrap items-center gap-2 sm:gap-2.5">
           <button
             type="button"
-            title="Regras básicas e guia de duelo"
+            data-testid="start-guided-tutorial-btn"
+            title="Jogar partida guiada passo a passo (sem alterar pontos ou coleção)"
+            onClick={onStartTutorial}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[2px] border border-[#D49D4A]/65 bg-[#1D1811]/88 hover:bg-[#2B2216] hover:border-[#F2CE90] text-[11px] font-semibold text-[#F6DFB0] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+          >
+            <Swords size={13} className="text-[#F2B45B]" />
+            <span>Aprender a jogar</span>
+          </button>
+          <button
+            type="button"
+            title="Manual oficial e glossário de regras"
             onClick={onOpenTutorial}
             className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[2px] border border-[#6E6352]/28 bg-[#0E1015]/75 hover:bg-[#171A21]/92 hover:border-[#C89B54]/50 text-[11px] text-[#C8C0B0] hover:text-[#F5EFE4] transition-colors cursor-pointer whitespace-nowrap shrink-0"
           >
             <BookOpen size={13} className="text-[#B8A88A]" />
-            <span>Tutorial</span>
+            <span>Manual e Glossário</span>
           </button>
           <button
             type="button"
