@@ -92,6 +92,65 @@ export const GENERATED_ASSETS = {
   cardGrifoCarga: '/src/assets/images/card_grifo_carga_1796588208631.jpg',
   cardBotaoOrvalho: '/src/assets/images/card_botao_orvalho_1796588210106.jpg',
   cardBosqueRaizes: '/src/assets/images/card_bosque_raizes_1796588210983.jpg',
+  // Novas artes geradas da Expansão 126 (#66, #67, #69, #70, #72, #73, #74, #75, #76)
+  cardPiscoNuvens: '/src/assets/images/card_pisco_nuvens_1796790437571.jpg',
+  cardCriaQuimera: '/src/assets/images/card_cria_quimera_1796790449016.jpg',
+  cardVidralidaPrismatica: '/src/assets/images/card_vidralida_prismatica_1796790461717.jpg',
+  cardGrifoCorrentes: '/src/assets/images/card_grifo_correntes_1796790541347.jpg',
+  cardMensageiroMiriades: '/src/assets/images/card_mensageiro_miriades_1796790542020.jpg',
+  cardGuardiaoCriatura: '/src/assets/images/card_guardiao_criatura_1796790542994.jpg',
+  cardRedeTobas: '/src/assets/images/card_rede_tobas_1796790554399.jpg',
+  cardTrilhasLuz: '/src/assets/images/card_trilhas_luz_1796790553994.jpg',
+  cardTrocaInstantanea: '/src/assets/images/card_troca_instantanea_1796790554893.jpg',
+  // Mais 6 artes geradas (#77, #81, #82, #83, #85, #86)
+  cardMetamorfoseRepentina: '/src/assets/images/card_metamorfose_repentina_1796790743062.jpg',
+  cardCorujaCorreio: '/src/assets/images/card_coruja_correio_1796790742726.jpg',
+  cardCaoRastro: '/src/assets/images/card_cao_rastro_1796790744221.jpg',
+  cardJavaliAcorrentado: '/src/assets/images/card_javali_acorrentado_1796790743826.jpg',
+  cardSalamandraAcampamento: '/src/assets/images/card_salamandra_acampamento_1796790745203.jpg',
+  cardRaposaVeloz: '/src/assets/images/card_raposa_veloz_1796790743587.jpg',
+  // Mais 6 artes geradas agora (#87, #88, #89, #90, #91, #93)
+  cardUrsoCarga: '/src/assets/images/card_urso_carga_1796790955765.jpg',
+  cardPatioCompanheiros: '/src/assets/images/card_patio_companheiros_1796790954927.jpg',
+  cardAssobioReuniao: '/src/assets/images/card_assobio_reuniao_1796790955728.jpg',
+  cardInterposicaoLeal: '/src/assets/images/card_interposicao_leal_1796790957594.jpg',
+  cardChamadoVolta: '/src/assets/images/card_chamado_volta_1796790956874.jpg',
+  cardFadaBrotoLunar: '/src/assets/images/card_fada_broto_lunar_1796790956316.jpg',
+  // Mais 6 artes geradas agora (#94-#99 Seiva)
+  cardGuardiaPolen: '/src/assets/images/card_guardia_polen_1796791098187.jpg',
+  cardSemeadorRaiz: '/src/assets/images/card_semeador_raiz_1796791099081.jpg',
+  cardGuardiaoMusgo: '/src/assets/images/card_guardiao_musgo_1796791098788.jpg',
+  cardEntJovem: '/src/assets/images/card_ent_jovem_1796791098829.jpg',
+  cardFadaOrvalho: '/src/assets/images/card_fada_orvalho_1796791100191.jpg',
+  cardDamaLua: '/src/assets/images/card_dama_lua_1796791099567.jpg',
+  // Mais 6 artes geradas agora (#101, #104, #105, #106, #107, #108)
+  cardGuardiaoOutono: '/src/assets/images/card_guardiao_outono_1796791258788.jpg',
+  cardReacaoPetalas: '/src/assets/images/card_reacao_petalas_1796791261217.jpg',
+  cardRaizAncora: '/src/assets/images/card_raiz_ancora_1796791259646.jpg',
+  cardCorvoPrata: '/src/assets/images/card_corvo_prata_1796791260875.jpg',
+  cardTatuPedra: '/src/assets/images/card_tatu_pedra_1796791260979.jpg',
+  cardCervoVidro: '/src/assets/images/card_cervo_vidro_1796791261421.jpg',
+  // Mais 6 artes geradas agora (#109-#114)
+  cardWyrmPantano: '/src/assets/images/card_wyrm_pantano_1796791424453.jpg',
+  cardNinhoMultiespecie: '/src/assets/images/card_ninho_multiespecie_1796791424405.jpg',
+  cardPocoPedra: '/src/assets/images/card_poco_pedra_1796791424788.jpg',
+  cardEscamasRelicario: '/src/assets/images/card_escamas_relicario_1796791425846.jpg',
+  cardCavaloSelvagem: '/src/assets/images/card_cavalo_selvagem_1796791426096.jpg',
+  cardTexugoFerramentas: '/src/assets/images/card_texugo_ferramentas_1796791426224.jpg',
+  // Mais 6 artes geradas agora (#115-#120)
+  cardLoboTrilha: '/src/assets/images/card_lobo_trilha_1796791582597.jpg',
+  cardFalcaoMensageiro: '/src/assets/images/card_falcao_mensageiro_1796791582244.jpg',
+  cardSelaArtesanal: '/src/assets/images/card_sela_artesanal_1796791582275.jpg',
+  cardSinoViagem: '/src/assets/images/card_sino_viagem_1796791583619.jpg',
+  cardAbrigoViagem: '/src/assets/images/card_abrigo_viagem_1796791584363.jpg',
+  cardCorcaMusgo: '/src/assets/images/card_corca_musgo_1796791583730.jpg',
+  // Mais 6 artes geradas agora (#121-#126 - Final da Expansão)
+  cardVagalumeRamo: '/src/assets/images/card_vagalume_ramo_1796791749866.jpg',
+  cardGuerreiroLirio: '/src/assets/images/card_guerreiro_lirio_1796791749240.jpg',
+  cardAranhaOrvalho: '/src/assets/images/card_aranha_orvalho_1796791749723.jpg',
+  cardClareiraCogumelos: '/src/assets/images/card_clareira_cogumelos_1796791749253.jpg',
+  cardNascenteRaizes: '/src/assets/images/card_nascente_raizes_1796791749637.jpg',
+  cardDriftPolen: '/src/assets/images/card_drift_polen_1796791750949.jpg',
 } as const;
 
 /**
@@ -105,8 +164,6 @@ export const DUELIST_PORTRAITS = {
 
 /**
  * Integrated painted raster artwork indexed by official card ID (1..126).
- * Currently 75/126 cards have genuine static painted image files (all #01–#63 + 12 expansion cards).
- * Remaining 51 expansion cards stay honestly marked as `pending_illustration` in CARD_ART_MANIFEST.
  */
 export const BUILTIN_CARD_ART: Partial<Record<number, string>> = {
   1: GENERATED_ASSETS.heroColosso,
@@ -172,20 +229,79 @@ export const BUILTIN_CARD_ART: Partial<Record<number, string>> = {
   61: GENERATED_ASSETS.cardInstintoSobrevivencia,
   62: GENERATED_ASSETS.cardEsquivaInstintiva,
   63: GENERATED_ASSETS.cardQuebraRocha,
-  // Expansão 126 — Lote 1 (2 por nova facção: 3 Heróis Lendários + 3 ícones)
+  // Expansão 126 — Lote 1
   64: GENERATED_ASSETS.cardFilhoteBrumalio,
   71: GENERATED_ASSETS.heroQuimeraMuitasFormas,
   78: GENERATED_ASSETS.heroMestreLacos,
   80: GENERATED_ASSETS.cardCorcelLuar,
   100: GENERATED_ASSETS.heroCoracaoFloresta,
   102: GENERATED_ASSETS.cardMudaArvoreMae,
-  // Expansão 126 — Lote 2 (2 por nova facção: #65, #68, #79, #84, #92, #103)
+  // Expansão 126 — Lote 2
   65: GENERATED_ASSETS.cardFilhoteVidralida,
   68: GENERATED_ASSETS.cardBrumalioTempestuoso,
   79: GENERATED_ASSETS.cardDomadoraTrilhas,
   84: GENERATED_ASSETS.cardGrifoCarga,
   92: GENERATED_ASSETS.cardBotaoOrvalho,
   103: GENERATED_ASSETS.cardBosqueRaizes,
+  // Novas artes geradas (#66, #67, #69, #70, #72, #73, #74, #75, #76)
+  66: GENERATED_ASSETS.cardPiscoNuvens,
+  67: GENERATED_ASSETS.cardCriaQuimera,
+  69: GENERATED_ASSETS.cardVidralidaPrismatica,
+  70: GENERATED_ASSETS.cardGrifoCorrentes,
+  72: GENERATED_ASSETS.cardMensageiroMiriades,
+  73: GENERATED_ASSETS.cardGuardiaoCriatura,
+  74: GENERATED_ASSETS.cardRedeTobas,
+  75: GENERATED_ASSETS.cardTrilhasLuz,
+  76: GENERATED_ASSETS.cardTrocaInstantanea,
+  // Mais 6 artes geradas (#77, #81, #82, #83, #85, #86)
+  77: GENERATED_ASSETS.cardMetamorfoseRepentina,
+  81: GENERATED_ASSETS.cardCorujaCorreio,
+  82: GENERATED_ASSETS.cardCaoRastro,
+  83: GENERATED_ASSETS.cardJavaliAcorrentado,
+  85: GENERATED_ASSETS.cardSalamandraAcampamento,
+  86: GENERATED_ASSETS.cardRaposaVeloz,
+  // Mais 6 artes geradas agora (#87, #88, #89, #90, #91, #93)
+  87: GENERATED_ASSETS.cardUrsoCarga,
+  88: GENERATED_ASSETS.cardPatioCompanheiros,
+  89: GENERATED_ASSETS.cardAssobioReuniao,
+  90: GENERATED_ASSETS.cardInterposicaoLeal,
+  91: GENERATED_ASSETS.cardChamadoVolta,
+  93: GENERATED_ASSETS.cardFadaBrotoLunar,
+  // Mais 6 artes geradas agora (#94-#99 Seiva)
+  94: GENERATED_ASSETS.cardGuardiaPolen,
+  95: GENERATED_ASSETS.cardSemeadorRaiz,
+  96: GENERATED_ASSETS.cardGuardiaoMusgo,
+  97: GENERATED_ASSETS.cardEntJovem,
+  98: GENERATED_ASSETS.cardFadaOrvalho,
+  99: GENERATED_ASSETS.cardDamaLua,
+  // Mais 6 artes geradas agora (#101, #104, #105, #106, #107, #108)
+  101: GENERATED_ASSETS.cardGuardiaoOutono,
+  104: GENERATED_ASSETS.cardReacaoPetalas,
+  105: GENERATED_ASSETS.cardRaizAncora,
+  106: GENERATED_ASSETS.cardCorvoPrata,
+  107: GENERATED_ASSETS.cardTatuPedra,
+  108: GENERATED_ASSETS.cardCervoVidro,
+  // Mais 6 artes geradas agora (#109-#114)
+  109: GENERATED_ASSETS.cardWyrmPantano,
+  110: GENERATED_ASSETS.cardNinhoMultiespecie,
+  111: GENERATED_ASSETS.cardPocoPedra,
+  112: GENERATED_ASSETS.cardEscamasRelicario,
+  113: GENERATED_ASSETS.cardCavaloSelvagem,
+  114: GENERATED_ASSETS.cardTexugoFerramentas,
+  // Mais 6 artes geradas agora (#115-#120)
+  115: GENERATED_ASSETS.cardLoboTrilha,
+  116: GENERATED_ASSETS.cardFalcaoMensageiro,
+  117: GENERATED_ASSETS.cardSelaArtesanal,
+  118: GENERATED_ASSETS.cardSinoViagem,
+  119: GENERATED_ASSETS.cardAbrigoViagem,
+  120: GENERATED_ASSETS.cardCorcaMusgo,
+  // Mais 6 artes geradas agora (#121-#126 - Final da Expansão)
+  121: GENERATED_ASSETS.cardVagalumeRamo,
+  122: GENERATED_ASSETS.cardGuerreiroLirio,
+  123: GENERATED_ASSETS.cardAranhaOrvalho,
+  124: GENERATED_ASSETS.cardClareiraCogumelos,
+  125: GENERATED_ASSETS.cardNascenteRaizes,
+  126: GENERATED_ASSETS.cardDriftPolen,
 };
 
 /** Balanced default upward-biased focal fallback for custom imported artwork. */
@@ -279,6 +395,64 @@ export const CARD_ART_CROP_CLASS: Partial<Record<number, string>> = {
   84: 'object-[50%_40%]',
   92: 'object-[50%_38%]',
   103: 'object-[50%_46%]',
+  // Expansão 126 — Lote 3 e novas artes geradas (#66, #67, #69, #70, #72, #73, #74, #75, #76)
+  66: 'object-[50%_38%]',
+  67: 'object-[50%_35%]',
+  69: 'object-[50%_42%]',
+  70: 'object-[50%_32%]',
+  72: 'object-[50%_38%]',
+  73: 'object-[50%_40%]',
+  74: 'object-[50%_45%]',
+  75: 'object-[50%_40%]',
+  76: 'object-[50%_42%]',
+  77: 'object-[50%_36%]',
+  81: 'object-[50%_38%]',
+  82: 'object-[50%_42%]',
+  83: 'object-[50%_40%]',
+  85: 'object-[50%_45%]',
+  86: 'object-[50%_42%]',
+  // Mais 6 artes geradas agora (#87, #88, #89, #90, #91, #93)
+  87: 'object-[50%_38%]',
+  88: 'object-[50%_40%]',
+  89: 'object-[50%_42%]',
+  90: 'object-[50%_38%]',
+  91: 'object-[50%_36%]',
+  93: 'object-[50%_40%]',
+  // Mais 6 artes geradas agora (#94-#99 Seiva)
+  94: 'object-[50%_38%]',
+  95: 'object-[50%_42%]',
+  96: 'object-[50%_40%]',
+  97: 'object-[50%_36%]',
+  98: 'object-[50%_38%]',
+  99: 'object-[50%_40%]',
+  // Mais 6 artes geradas agora (#101, #104, #105, #106, #107, #108)
+  101: 'object-[50%_36%]',
+  104: 'object-[50%_40%]',
+  105: 'object-[50%_42%]',
+  106: 'object-[50%_38%]',
+  107: 'object-[50%_42%]',
+  108: 'object-[50%_35%]',
+  // Mais 6 artes geradas agora (#109-#114)
+  109: 'object-[50%_38%]',
+  110: 'object-[50%_40%]',
+  111: 'object-[50%_45%]',
+  112: 'object-[50%_42%]',
+  113: 'object-[50%_36%]',
+  114: 'object-[50%_40%]',
+  // Mais 6 artes geradas agora (#115-#120)
+  115: 'object-[50%_38%]',
+  116: 'object-[50%_35%]',
+  117: 'object-[50%_42%]',
+  118: 'object-[50%_40%]',
+  119: 'object-[50%_38%]',
+  120: 'object-[50%_36%]',
+  // Mais 6 artes geradas agora (#121-#126 - Final da Expansão)
+  121: 'object-[50%_38%]',
+  122: 'object-[50%_35%]',
+  123: 'object-[50%_40%]',
+  124: 'object-[50%_42%]',
+  125: 'object-[50%_38%]',
+  126: 'object-[50%_36%]',
 };
 
 /**
